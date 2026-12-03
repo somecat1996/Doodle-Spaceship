@@ -61,35 +61,35 @@ public class SpawnSettings
 
     [Header("小高峰")]
     [Tooltip("第一次高峰的时间（秒）。<=0 关闭高峰")]
-    public float firstSurgeTime = 50f;
+    public float firstSurgeTime = 75f;
     [Tooltip("两次高峰之间的间隔下限（秒，从上次喘息结束算起）")]
-    public float surgeIntervalMin = 45f;
+    public float surgeIntervalMin = 60f;
     [Tooltip("两次高峰之间的间隔上限（秒）")]
-    public float surgeIntervalMax = 60f;
+    public float surgeIntervalMax = 80f;
     [Tooltip("高峰前的预警时长（秒），期间暂停普通刷怪并在倒计时 UI 上提示")]
     public float surgeWarningSeconds = 3f;
     [Tooltip("每次高峰最少生成数量")]
-    public int surgeMinCount = 3;
+    public int surgeMinCount = 2;
     [Tooltip("每次高峰最多生成数量（含）")]
-    public int surgeMaxCount = 5;
+    public int surgeMaxCount = 4;
     [Tooltip("每经过一次高峰，数量额外增加多少（可为小数，向下取整）")]
-    public float surgeCountGrowth = 0.5f;
+    public float surgeCountGrowth = 0.34f;
     [Tooltip("高峰数量的绝对上限")]
-    public int surgeCountLimit = 7;
+    public int surgeCountLimit = 6;
     [Tooltip("高峰内相邻两只的间隔（秒）")]
-    public float surgeSpawnInterval = 0.6f;
+    public float surgeSpawnInterval = 0.8f;
     [Tooltip("高峰结束后的喘息时间（秒），期间不刷怪")]
-    public float restSeconds = 6f;
+    public float restSeconds = 10f;
 
     [Header("同屏上限")]
     [Tooltip("开局时的同屏敌人上限")]
-    public int maxAliveStart = 5;
+    public int maxAliveStart = 4;
     [Tooltip("每经过这么多秒，上限 +1。<=0 表示不增长")]
-    public float maxAliveGrowthSeconds = 40f;
+    public float maxAliveGrowthSeconds = 60f;
     [Tooltip("同屏上限的最大值")]
-    public int maxAliveLimit = 10;
+    public int maxAliveLimit = 8;
     [Tooltip("高峰期间允许额外超出上限的数量")]
-    public int surgeExtraAlive = 3;
+    public int surgeExtraAlive = 2;
     [Tooltip("达到上限时，隔多久再尝试生成（秒）")]
     public float capRetryDelay = 1f;
 

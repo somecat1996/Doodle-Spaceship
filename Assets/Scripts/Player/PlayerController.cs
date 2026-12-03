@@ -91,10 +91,16 @@ public class PlayerController : MonoBehaviour, Player
         Camera cam = Camera.main;
         Vector2 target = cam.ScreenToWorldPoint(Input.mousePosition + new Vector3(0, 0, 10));
 
-        // 限制在镜头可见范围内（鼠标移出窗口时飞船不会飞出屏幕）
         if (cam.orthographic)
         {
-            Vector2 c = cam.transform.position;
+            // 用"未震动"的镜头位置换算鼠标坐标：Cinemachine 受伤震动会移动摄像机，
+            // 直接用 ScreenToWorldPoint 会让飞船跟着镜头抖动、画出的线也歪掉
+            Vector2 c = StableCameraPosition(cam);
+            Vector3 vp = cam.ScreenToViewportPoint(Input.mousePosition);
+            target = c + new Vector2((vp.x - 0.5f) * 2f * cam.orthographicSize * cam.aspect,
+                                     (vp.y - 0.5f) * 2f * cam.orthographicSize);
+
+            // 限制在镜头可见范围内（鼠标移出窗口时飞船不会飞出屏幕）
             float h = cam.orthographicSize - screenMargin;
             float w = cam.orthographicSize * cam.aspect - screenMargin;
             target.x = Mathf.Clamp(target.x, c.x - w, c.x + w);
@@ -111,6 +117,18 @@ public class PlayerController : MonoBehaviour, Player
         currentSpeedVector = Vector2.Lerp(currentSpeedVector, measured, 1f - Mathf.Exp(-turnSmoothing * Time.deltaTime));
         if (currentSpeedVector.magnitude > 0.05f)
             Turning();
+    }
+
+    Cinemachine.CinemachineBrain cachedBrain;
+
+    /// <summary>镜头不含震动的位置：有 CinemachineBrain 时取当前虚拟相机的 RawPosition（不含 Impulse 修正）。</summary>
+    Vector2 StableCameraPosition(Camera cam)
+    {
+        if (cachedBrain == null || cachedBrain.gameObject != cam.gameObject)
+            cachedBrain = cam.GetComponent<Cinemachine.CinemachineBrain>();
+        if (cachedBrain != null && cachedBrain.ActiveVirtualCamera != null)
+            return cachedBrain.ActiveVirtualCamera.State.RawPosition;
+        return cam.transform.position;
     }
 
     [Header("实时跟随")]

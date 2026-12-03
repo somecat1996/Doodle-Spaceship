@@ -23,9 +23,9 @@ public class GameController : MonoBehaviour
 
     [Header("刷怪加速")]
     [Tooltip("每经过这么多秒，生成速率增加一个基础速率（线性增长）。0 = 不加速")]
-    public float spawnRampSeconds = 30f;
+    public float spawnRampSeconds = 90f;
     [Tooltip("生成间隔的下限（秒）")]
-    public float minGenerateTime = 1f;
+    public float minGenerateTime = 2.5f;
 
     [Header("波次与解锁")]
     [Tooltip("解锁时间/权重/小高峰/同屏上限等参数。解锁表按预制体名称匹配，查不到的用默认值")]

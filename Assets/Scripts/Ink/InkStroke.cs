@@ -74,6 +74,9 @@ public class InkStroke : MonoBehaviour
     static InkStroke CreateBase(InkSystem owner, string name, Color color, float width, bool loop)
     {
         GameObject go = new GameObject(name);
+        // 放到独立层：飞船上的 CinemachineCollisionImpulseSource 只对 Default 层触发震动，
+        // 墨线在 Default 层会导致飞船碰到墨线就震屏（进而让画线和飞船位置偏移）
+        go.layer = owner.strokeLayer;
         go.transform.SetParent(owner.transform, false);
         go.transform.position = Vector3.zero;   // 保证本地坐标 = 世界坐标
         go.transform.rotation = Quaternion.identity;

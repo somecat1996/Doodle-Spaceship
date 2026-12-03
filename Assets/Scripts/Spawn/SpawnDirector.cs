@@ -7,7 +7,7 @@ using System.Collections.Generic;
 /// 节奏：普通 → 预警 → 高峰 → 喘息 → 普通 …
 ///  普通：间隔 = baseInterval / (1 + t / rampSeconds)，不低于 minInterval（与旧版加速公式一致）。
 ///  预警：高峰前 surgeWarningSeconds 秒，暂停普通刷怪，UI 显示 "!" 倒计时。
-///  高峰：每 surgeSpawnInterval 秒生成一只，共 3~5 只（随高峰次数略增）。
+///  高峰：每 surgeSpawnInterval 秒生成一只，共 2~4 只（默认值）（随高峰次数略增）。
 ///  喘息：restSeconds 秒不刷怪，之后回到普通。
 /// 任何时候存活数达到上限都不生成（高峰期间上限额外放宽 surgeExtraAlive）。
 ///

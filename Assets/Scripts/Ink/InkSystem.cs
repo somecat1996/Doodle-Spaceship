@@ -56,6 +56,8 @@ public class InkSystem : MonoBehaviour
     public Color inkColor = new Color(0.08f, 0.12f, 0.38f, 1f);
     [Tooltip("墨线的 Sorting Layer 名称，找不到时用默认层")]
     public string sortingLayerName = "Gameobject";
+    [Tooltip("墨线所在的物理层。默认 2（Ignore Raycast）：不触发飞船的 Cinemachine 碰撞震动，且 2D 碰撞矩阵中与子弹所在的 Default 层可碰撞")]
+    public int strokeLayer = 2;
     public int sortingOrder = 10;
 
     [Header("笔迹质感")]
@@ -107,16 +109,22 @@ public class InkSystem : MonoBehaviour
 
     [Header("画圈")]
     [Tooltip("自动闭合距离：笔尖回到本笔较早位置这么近时，即使没有真正交叉也算画圈（0 关闭）")]
-    public float autoCloseDistance = 0.8f;
+    public float autoCloseDistance = 1.2f;
     [Tooltip("自动闭合时圈的最小\"圆度\"（4πA/P²，圆=1，细长条≈0），防止沿原路折返时误触发")]
     public float autoCloseMinRoundness = 0.25f;
     [Tooltip("敌人中心在圈外但离圈边小于此距离时也算圈中")]
-    public float enemyLoopMargin = 0.3f;
+    public float enemyLoopMargin = 0.5f;
     [Tooltip("一笔长度超过此值后，在起点显示自动闭合范围提示圈（0 不显示）")]
     public float closeHintMinLength = 2f;
     public Color closeHintColor = new Color(0.08f, 0.12f, 0.38f, 0.35f);
     [Tooltip("对圈内敌人造成的伤害")]
-    public int loopDamage = 1;
+    public int loopDamage = 2;
+    [Tooltip("画圈成功时返还的墨水 = 圈周长 × 此比例（鼓励连续画圈）")]
+    public float loopInkRefundRatio = 0.5f;
+    [Tooltip("每圈到一个敌人额外返还的墨水")]
+    public float loopInkRefundPerEnemy = 2f;
+    [Tooltip("自动闭合时排除最近画过的路径长度 = 闭合距离 × 此倍数（越小越容易闭合小圈）")]
+    public float autoCloseRecentPathFactor = 2f;
     [Tooltip("画圈成功时轮廓的颜色")]
     public Color loopFlashColor = new Color(0.25f, 0.45f, 1f, 0.9f);
     [Tooltip("（旧版轮廓闪光时长，现由 loopFillDuration 控制整个画圈特效；保留字段以兼容）")]
@@ -505,7 +513,7 @@ public class InkSystem : MonoBehaviour
 
         int n = pts.Count;
         // 排除最近画的一段（路径长度约 3 倍闭合距离），否则笔尖总是"靠近"刚画的点
-        int gap = Mathf.CeilToInt(autoCloseDistance * 3f / Mathf.Max(0.01f, pointSpacing));
+        int gap = Mathf.CeilToInt(autoCloseDistance * autoCloseRecentPathFactor / Mathf.Max(0.01f, pointSpacing));
         int lastAllowed = n - 1 - gap;
         float maxD2 = autoCloseDistance * autoCloseDistance;
 
@@ -570,6 +578,10 @@ public class InkSystem : MonoBehaviour
             if (gameController != null)
                 gameController.AddMoney(money);
         }
+
+        // 返还墨水：圈越大、圈到的敌人越多返还越多，便于连续画圈
+        float refund = InkGeometry.PolygonPerimeter(poly) * loopInkRefundRatio + loopInkRefundPerEnemy * enemiesHit;
+        ink = Mathf.Min(maxInk, ink + Mathf.Max(0f, refund));
 
         // 屏幕震动：圈到的敌人越多越强
         if (shake != null && loopShakeAmplitude > 0f)
