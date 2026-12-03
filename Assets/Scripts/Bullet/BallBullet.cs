@@ -9,7 +9,11 @@ public class BallBullet : BasicBullet
     {
         lifeTimer += Time.deltaTime;
 
-        if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
+        if (ally)
+        {
+            AllySteer(); // 策反子弹：不追玩家/诱饵（Red Ink 时追敌人）
+        }
+        else if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
         {
             // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
             Transform target = TargetService.GetAimTarget(transform.position);

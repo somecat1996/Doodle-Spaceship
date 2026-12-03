@@ -43,6 +43,15 @@ public class EnemyEraser : EnemyPrism
             return;
         }
 
+        // 策反中不擦玩家的墨线，按普通三棱镜行为（朝最近的原阵营敌人射击）
+        if (IsAlly)
+        {
+            chasing = false;
+            target = null;
+            base.Move();
+            return;
+        }
+
         if (cooldownTimer > 0f)
         {
             cooldownTimer -= Time.deltaTime;

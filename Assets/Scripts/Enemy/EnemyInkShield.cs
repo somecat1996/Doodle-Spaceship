@@ -37,16 +37,18 @@ public class EnemyInkShield : EnemyPrism
     void OnTriggerEnter2D(Collider2D collision)
     {
         if (collision.tag != "Bullet" && collision.tag != "Player") return;
+        if (CombatRules.IgnoreHitOn(this, collision)) return; // 策反中不吃策反子弹、不因碰玩家受伤
         Damage src = collision.gameObject.GetComponent<Damage>();
         if (src == null) return;
-        int dmg = src.Damage();
+        int dmg = src.Damage() + CombatRules.BulletBonusVsEnemy(collision);
 
         if (collision.tag == "Bullet" && ShieldActive)
         {
             BasicBullet b = collision.GetComponentInParent<BasicBullet>();
             if (b == null || !b.IsReflected)
             {
-                // 挡下：子弹自己会在碰到 Enemy 时销毁，这里只做表现
+                // 挡下：子弹自己会在碰到 Enemy 时销毁（有穿透时也在这里强制销毁，护盾不能被穿透）
+                if (b != null) b.Die();
                 flashTimer = blockFlashTime;
                 return;
             }

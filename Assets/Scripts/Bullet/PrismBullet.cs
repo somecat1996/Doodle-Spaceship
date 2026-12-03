@@ -15,9 +15,17 @@ public class PrismBullet : BasicBullet
         rigidbody2D = GetComponent<Rigidbody2D>();
         activate = false;
         lifeTimer = 0;
-        Transform target = TargetService.GetAimTarget(transform.position);
-        if (target != null)
-            currentSpeedVector = (target.position - transform.position).normalized;
+        if (ally)
+        {
+            // 策反子弹：瞄准最近的原阵营敌人
+            currentSpeedVector = AllyAimDirection();
+        }
+        else
+        {
+            Transform target = TargetService.GetAimTarget(transform.position);
+            if (target != null)
+                currentSpeedVector = (target.position - transform.position).normalized;
+        }
         // 散弹：在瞄准方向上偏转 aimOffset 度（默认 0，与原行为一致）
         if (aimOffset != 0f)
             currentSpeedVector = (Vector2)(Quaternion.Euler(0, 0, aimOffset) * currentSpeedVector);
@@ -29,6 +37,12 @@ public class PrismBullet : BasicBullet
     protected override void Update()
     {
         EnsureInit();
+        if (ally && allyHoming && !reflected)
+        {
+            // Red Ink：策反的三棱弹也追踪敌人
+            AllySteer();
+            rigidbody2D.linearVelocity = currentSpeedVector * speed;
+        }
         CheckRange();
     }
 

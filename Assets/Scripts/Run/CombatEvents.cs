@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -14,6 +15,17 @@ public static class CombatEvents
 
     /// <summary>子弹被墨线反弹。参数：子弹、是否是这颗子弹第一次被反弹。</summary>
     public static event Action<BasicBullet, bool> OnBulletReflected;
+
+    /// <summary>
+    /// 画出闭合圈（伤害结算之后）。参数：圈的多边形顶点、圈内敌人（含本次被打死的，health ≤ 0；含策反中的）。
+    /// 两个列表都由发事件方复用，订阅方不要保存引用。
+    /// </summary>
+    public static event Action<List<Vector2>, List<BasicEnemy>> OnLoopClosed;
+
+    public static void RaiseLoopClosed(List<Vector2> polygon, List<BasicEnemy> enemiesInside)
+    {
+        if (OnLoopClosed != null) OnLoopClosed(polygon, enemiesInside);
+    }
 
     public static void RaiseEnemyKilled(Vector3 position, GameObject enemy)
     {

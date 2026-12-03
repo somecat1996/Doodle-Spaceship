@@ -36,6 +36,8 @@ public class PlayerCollider : MonoBehaviour, Damage
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
+        if ((collision.tag == "Bullet" || collision.tag == "Enemy") && CombatRules.IsFriendlyToPlayer(collision))
+            return; // 策反子弹 / 策反敌人的身体不伤玩家
         if (!invensible && (collision.tag == "Bullet" || collision.tag == "Enemy"))
         {
             healthManager.Damage(collision.gameObject.GetComponent<Damage>().Damage());

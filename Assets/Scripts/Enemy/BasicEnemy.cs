@@ -35,6 +35,13 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
 
     public GameObject smoke;
 
+    [Tooltip("能否被涂鸦策反（局内模组 Graffiti Turn）；Boss 等应设为 false")]
+    public bool canFlip = true;
+
+    /// <summary>阵营（局内模组：涂鸦策反）。由 Run/EnemyFaction 设置，默认 Enemy。</summary>
+    public Faction Faction { get; set; }
+    public bool IsAlly { get { return Faction == Faction.Ally; } }
+
     protected GameObject player;
     protected Animator animator;
     protected Vector3 direction;
@@ -46,6 +53,25 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     {
         player = TargetService.Player;
         animator = GetComponent<Animator>();
+    }
+
+    // 注册到 TargetService，供"最近的敌对单位"查询（策反敌人/子弹找目标）
+    protected virtual void OnEnable() { TargetService.RegisterEnemy(this); }
+    protected virtual void OnDisable() { TargetService.UnregisterEnemy(this); }
+
+    /// <summary>
+    /// 就位后朝向的目标：原阵营 = 最近的诱饵，否则玩家；策反中 = 最近的原阵营敌人（没有时返回 null，保持朝向）。
+    /// </summary>
+    protected Transform FacingTarget()
+    {
+        if (IsAlly)
+        {
+            BasicEnemy e = TargetService.NearestHostileEnemy(transform.position, this);
+            return e != null ? e.transform : null;
+        }
+        Transform bait = TargetService.NearestBait(transform.position);
+        if (bait != null) return bait;
+        return player != null ? player.transform : null;
     }
 
     // Update is called once per frame
@@ -71,12 +97,10 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         }
         else
         {
-            // 有诱饵时朝向最近的诱饵，否则朝向玩家
-            Transform bait = TargetService.NearestBait(transform.position);
-            if (bait != null)
-                direction = (bait.position - transform.position).normalized;
-            else if (player)
-                direction = (player.transform.position - transform.position).normalized;
+            // 有诱饵时朝向最近的诱饵，否则朝向玩家；策反中朝向最近的原阵营敌人
+            Transform target = FacingTarget();
+            if (target != null)
+                direction = (target.position - transform.position).normalized;
             Rotate(direction);
         }
         CheckRange();

@@ -50,6 +50,14 @@ public class EnemyDog : BasicEnemy, Sensor
 
             if (!aggressive)
             {
+                // 策反中：只感应最近的原阵营敌人
+                if (IsAlly)
+                {
+                    BasicEnemy foe = TargetService.NearestHostileEnemy(transform.position, this);
+                    if (foe != null && (transform.position - foe.transform.position).magnitude <= sensorRange)
+                        Activate(foe.transform.position);
+                    return;
+                }
                 // 感应：优先诱饵（最近的一个），其次玩家
                 Transform bait = TargetService.NearestBait(transform.position);
                 if (bait != null && (transform.position - bait.position).magnitude <= sensorRange)
@@ -71,11 +79,9 @@ public class EnemyDog : BasicEnemy, Sensor
         }
         else if (inPosition)
         {
-            Transform bait = TargetService.NearestBait(transform.position);
-            if (bait != null)
-                direction = (bait.position - transform.position).normalized;
-            else if (player)
-                direction = (player.transform.position - transform.position).normalized;
+            Transform target = FacingTarget(); // 诱饵 > 玩家；策反中为最近的原阵营敌人
+            if (target != null)
+                direction = (target.position - transform.position).normalized;
             Rotate(direction);
         }
         else
@@ -129,10 +135,11 @@ public class EnemyDog : BasicEnemy, Sensor
     private void OnTriggerEnter2D(Collider2D collision)
     {
         GameController gc = FindController();
+        if (CombatRules.IgnoreHitOn(this, collision)) return; // 策反中不吃策反子弹、不因碰玩家受伤
         if (collision.tag == "Bullet" || collision.tag == "Player")
         {
             Damage d = collision.GetComponentInParent<Damage>();
-            if (d != null) Hurt(d.Damage());
+            if (d != null) Hurt(d.Damage() + CombatRules.BulletBonusVsEnemy(collision));
             if (gc) gc.AddMoney(money);
         }
         else if (aggressive && collision.tag == "Enemy")
@@ -141,6 +148,7 @@ public class EnemyDog : BasicEnemy, Sensor
             Enity other = collision.GetComponentInParent<Enity>();
             if (other == null || ReferenceEquals(other, this)) return;
             BasicEnemy otherEnemy = collision.GetComponentInParent<BasicEnemy>();
+            if (IsAlly && otherEnemy != null && otherEnemy.IsAlly) return; // 策反的狗不撞自己人
             int otherMoney = otherEnemy ? otherEnemy.money : 0;
             Damage otherDamage = collision.GetComponentInParent<Damage>();
 

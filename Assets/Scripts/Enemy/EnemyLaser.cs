@@ -76,8 +76,9 @@ public class EnemyLaser : EnemyPrism
 
     Vector2 TargetDirection()
     {
-        Transform bait = TargetService.NearestBait(transform.position);
-        Vector3 target = bait != null ? bait.position : (player != null ? player.transform.position : transform.position + Vector3.right);
+        // 诱饵 > 玩家；策反中瞄准最近的原阵营敌人
+        Transform t = FacingTarget();
+        Vector3 target = t != null ? t.position : transform.position + (Vector3)aimDir;
         Vector2 d = target - transform.position;
         return d.sqrMagnitude > 1e-6f ? d.normalized : aimDir;
     }
@@ -157,6 +158,7 @@ public class EnemyLaser : EnemyPrism
                 PlayerCollider pc = col.GetComponent<PlayerCollider>();
                 if (pc != null)
                 {
+                    if (IsAlly) continue; // 策反中的激光不伤玩家
                     if (hitThisShot.Add(pc.GetInstanceID()))
                         pc.TakeHit(damage);
                     continue;
@@ -165,6 +167,7 @@ public class EnemyLaser : EnemyPrism
                 BasicEnemy e = col.GetComponentInParent<BasicEnemy>();
                 if (e != null && e != this && e.health > 0)
                 {
+                    if (IsAlly && e.IsAlly) continue; // 策反中的激光不打自己人
                     if (hitThisShot.Add(e.GetInstanceID()))
                     {
                         int money = e.money;
@@ -177,7 +180,7 @@ public class EnemyLaser : EnemyPrism
                 }
 
                 Bait bait = col.GetComponentInParent<Bait>();
-                if (bait != null && hitThisShot.Add(bait.GetInstanceID()))
+                if (bait != null && !IsAlly && hitThisShot.Add(bait.GetInstanceID()))
                     bait.Hurt(damage);
             }
         }

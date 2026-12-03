@@ -24,6 +24,21 @@ public class RunStats
     // ---- 生命 ----
     public int maxHealthBonus = 0;         // 生命上限加成
     public int pendingHeal = 0;            // 待执行的回血量（由 RunManager 消费后清零）
+    public int healEveryLevels = 0;        // 每升 n 级回 1 血（0 = 无；Double Tape）
+
+    // ---- 子弹误伤（第二批） ----
+    public int bulletEnemyDamageBonus = 0; // 子弹误伤敌人时的额外伤害（Heavy Ink）
+    public int bulletPierce = 0;           // 子弹打中敌人后还能再穿透几个（Bleed Through）
+
+    // ---- 擦弹回墨（第二批） ----
+    public bool grazeRefill = false;       // Graze Refill
+
+    // ---- 涂鸦策反（第二批） ----
+    public bool flipOnLoop = false;        // 画圈后圈内存活的敌人被策反（Graffiti Turn）
+    public float flipDuration = 6f;        // 策反时长（秒）
+    public int flipCap = 2;                // 同时策反的敌人上限
+    public bool allyBulletsHome = false;   // 策反敌人的子弹追踪敌人（Red Ink）
+    public float allyXpMult = 1f;          // 策反中的敌人死亡时的铅笔屑（经验）倍率（Yearbook）
 
     // ---- 已获得的模组 ----
     readonly Dictionary<string, int> stacks = new Dictionary<string, int>();

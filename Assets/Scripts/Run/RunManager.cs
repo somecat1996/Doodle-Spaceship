@@ -81,6 +81,22 @@ public class RunManager : MonoBehaviour
     [Tooltip("分裂出的子弹忽略墨线的时间（秒）")]
     public float splitReflectLock = 0.15f;
 
+    [Header("涂鸦策反（Graffiti Turn）")]
+    [Tooltip("一次画圈最多新策反几个（实际还受 RunStats.flipCap 同时上限限制）；0 = 不限")]
+    public int maxFlipsPerLoop = 0;
+
+    [Header("擦弹回墨（Graze Refill）")]
+    [Tooltip("子弹离飞船多近算擦弹（世界单位）")]
+    public float grazeRadius = 0.6f;
+    [Tooltip("每次擦弹回复的墨水")]
+    public float grazeInkPerBullet = 0.75f;
+    [Tooltip("两次擦弹回墨之间的最短间隔（秒）")]
+    public float grazeCooldown = 0.1f;
+    [Tooltip("每秒最多通过擦弹回复多少墨水（滑动窗口 1 秒）")]
+    public float grazeInkCapPerSecond = 3f;
+    [Tooltip("只算已激活（离开发射者后）的敌方子弹；被墨线反弹过的、策反子弹都不算")]
+    public bool grazeOnlyHostile = true;
+
     [Header("调试")]
     public bool debugKeys = true;
     public KeyCode debugLevelUpKey = KeyCode.F3;
@@ -158,6 +174,8 @@ public class RunManager : MonoBehaviour
 
         CombatEvents.OnEnemyKilled += HandleEnemyKilled;
         CombatEvents.OnBulletReflected += HandleBulletReflected;
+        CombatEvents.OnLoopClosed += HandleLoopClosed;
+        CombatEvents.OnLevelUp += HandleLevelUpHeal;
     }
 
     void Start()
@@ -170,6 +188,8 @@ public class RunManager : MonoBehaviour
     {
         CombatEvents.OnEnemyKilled -= HandleEnemyKilled;
         CombatEvents.OnBulletReflected -= HandleBulletReflected;
+        CombatEvents.OnLoopClosed -= HandleLoopClosed;
+        CombatEvents.OnLevelUp -= HandleLevelUpHeal;
         if (IsChoosing)
         {
             // 场景切换时正在选卡：恢复被禁用的组件（多数情况下它们也随场景销毁了）
@@ -184,6 +204,7 @@ public class RunManager : MonoBehaviour
     {
         RefreshRefs();
         ApplyInkStats();
+        UpdateGraze();
 
         if (unblockAtFrame >= 0 && Time.frameCount >= unblockAtFrame)
         {
@@ -272,6 +293,12 @@ public class RunManager : MonoBehaviour
             if (be != null) money = be.money;
         }
         int xp = Mathf.Max(1, xpPerKill + Mathf.FloorToInt(money * xpPerMoney));
+        // Yearbook：策反中的敌人死亡时铅笔屑（经验）翻倍
+        if (enemy != null && Stats.allyXpMult > 1f)
+        {
+            BasicEnemy be = enemy.GetComponent<BasicEnemy>();
+            if (be != null && be.IsAlly) xp = Mathf.Max(1, Mathf.RoundToInt(xp * Stats.allyXpMult));
+        }
 
         if (shavingsAlive >= maxShavingsAlive)
         {
@@ -471,6 +498,7 @@ public class RunManager : MonoBehaviour
             BasicBullet cb = clone.GetComponent<BasicBullet>();
             if (cb == null) continue;
             modifiedBullets.Add(cb); // 复制体不再加成、不再分裂
+            cb.SetAlly(bullet.IsAllyBullet, bullet.AllyHoming); // 阵营是非序列化字段，Instantiate 不会复制
             StartCoroutine(RedirectAfterStart(cb, d));
         }
     }
@@ -481,6 +509,114 @@ public class RunManager : MonoBehaviour
         if (b != null) b.Redirect(dir, splitReflectLock); // 先设一次，第一帧也大致朝对的方向
         yield return null;
         if (b != null) b.Redirect(dir, splitReflectLock);
+    }
+
+    // ---------------- 第二批模组 ----------------
+
+    readonly List<BasicEnemy> flipCandidates = new List<BasicEnemy>();
+
+    /// <summary>Graffiti Turn：画圈结算后，圈内没被擦掉的敌人被策反；已策反的刷新时间。</summary>
+    void HandleLoopClosed(List<Vector2> poly, List<BasicEnemy> inside)
+    {
+        RunStats s = Stats;
+        if (!s.flipOnLoop || inside == null || inside.Count == 0) return;
+
+        Vector2 center = Vector2.zero;
+        if (poly != null && poly.Count > 0)
+        {
+            foreach (Vector2 p in poly) center += p;
+            center /= poly.Count;
+        }
+
+        flipCandidates.Clear();
+        foreach (BasicEnemy e in inside)
+        {
+            if (e == null || e.health <= 0 || !e.canFlip) continue;
+            if (e.IsAlly)
+                EnemyFaction.Flip(e, s.flipDuration); // 已策反：刷新时间，不占新名额
+            else
+                flipCandidates.Add(e);
+        }
+        if (flipCandidates.Count == 0) return;
+
+        int slots = Mathf.Max(0, s.flipCap) - CountAllies();
+        if (maxFlipsPerLoop > 0) slots = Mathf.Min(slots, maxFlipsPerLoop);
+        if (slots <= 0) return;
+
+        // 名额不够时优先策反离圈中心近的
+        flipCandidates.Sort((a, b) =>
+            ((Vector2)a.transform.position - center).sqrMagnitude.CompareTo(((Vector2)b.transform.position - center).sqrMagnitude));
+        for (int i = 0; i < flipCandidates.Count && i < slots; i++)
+            EnemyFaction.Flip(flipCandidates[i], s.flipDuration);
+        flipCandidates.Clear();
+    }
+
+    static int CountAllies()
+    {
+        int n = 0;
+        foreach (EnemyFaction f in FindObjectsByType<EnemyFaction>(FindObjectsSortMode.None))
+            if (f.enabled && f.Remaining > 0f) n++;
+        return n;
+    }
+
+    /// <summary>Double Tape：每升 healEveryLevels 级回 1 血。</summary>
+    void HandleLevelUpHeal(int level)
+    {
+        int every = Stats.healEveryLevels;
+        if (every <= 0 || level % every != 0) return;
+        Stats.pendingHeal += 1;
+        ApplyHealth();
+    }
+
+    // 擦弹回墨状态
+    readonly List<Collider2D> grazeHits = new List<Collider2D>();
+    readonly Queue<KeyValuePair<float, float>> grazeHistory = new Queue<KeyValuePair<float, float>>(); // (时间, 回墨量)
+    float grazeWindowSum;
+    float nextGrazeTime;
+    ContactFilter2D grazeFilter;
+    bool grazeFilterReady;
+
+    /// <summary>
+    /// Graze Refill：子弹进入飞船 grazeRadius 范围时回墨。每颗子弹一生只触发一次（BasicBullet.Grazed，回池重置），
+    /// 两次回墨至少间隔 grazeCooldown 秒，且 1 秒内最多回 grazeInkCapPerSecond 墨水。
+    /// </summary>
+    void UpdateGraze()
+    {
+        if (!Stats.grazeRefill || IsChoosing || Time.timeScale <= 0f || player == null) return;
+        InkSystem ink = InkSystem.Instance;
+        if (ink == null || !ink.inkEnabled) return;
+
+        float now = Time.time;
+        while (grazeHistory.Count > 0 && now - grazeHistory.Peek().Key > 1f)
+            grazeWindowSum -= grazeHistory.Dequeue().Value;
+        if (grazeHistory.Count == 0) grazeWindowSum = 0f;
+
+        if (!grazeFilterReady)
+        {
+            grazeFilter = new ContactFilter2D();
+            grazeFilter.useTriggers = true;
+            grazeFilter.useLayerMask = false;
+            grazeFilterReady = true;
+        }
+        grazeHits.Clear();
+        Physics2D.OverlapCircle(player.position, grazeRadius, grazeFilter, grazeHits);
+
+        foreach (Collider2D c in grazeHits)
+        {
+            if (c == null || !c.CompareTag("Bullet")) continue; // 只算已激活的子弹
+            BasicBullet b = c.GetComponentInParent<BasicBullet>();
+            if (b == null || b.Grazed) continue;
+            if (grazeOnlyHostile && (b.IsAllyBullet || b.IsReflected)) continue;
+            b.Grazed = true; // 即使本次因冷却/上限没回墨，这颗子弹也不再计入
+
+            if (now < nextGrazeTime) continue;
+            float amount = Mathf.Min(grazeInkPerBullet, grazeInkCapPerSecond - grazeWindowSum);
+            if (amount <= 0f) continue;
+            ink.AddInk(amount);
+            grazeWindowSum += amount;
+            grazeHistory.Enqueue(new KeyValuePair<float, float>(now, amount));
+            nextGrazeTime = now + grazeCooldown;
+        }
     }
 
     // ---------------- 结算 ----------------
