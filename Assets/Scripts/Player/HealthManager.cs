@@ -64,6 +64,27 @@ public class HealthManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 局内成长：生命上限 +add 并回复 heal 点生命。新生命格插在护盾格之前，之后重新排列所有格子。
+    /// </summary>
+    public void AddMaxHealth(int add, int heal)
+    {
+        if (healthPoints == null || health <= 0) return;
+        for (int i = 0; i < add; i++)
+        {
+            GameObject tmp = Instantiate(healthPoint, Vector3.zero, Quaternion.Euler(0, 0, 0), transform);
+            healthPoints.Insert(maxHealth, tmp);
+            maxHealth++;
+        }
+        health = Mathf.Min(maxHealth, health + Mathf.Max(0, heal));
+        for (int i = 0; i < healthPoints.Count; i++)
+        {
+            healthPoints[i].transform.localPosition = new Vector3(i * 50, 0, 0);
+            if (i < maxHealth)
+                healthPoints[i].GetComponent<Animator>().SetInteger("Status", i < health ? 1 : 0);
+        }
+    }
+
     public void AddShield(int s = 1)
     {
         for (int i = 0; i < s; i++)

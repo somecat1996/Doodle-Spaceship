@@ -139,9 +139,27 @@ public class BasicBullet : MonoBehaviour, Damage
         normal.Normalize();
         if (Vector2.Dot(v, normal) > 0f) normal = -normal;
 
+        bool first = !reflected;
         currentSpeedVector = Vector2.Reflect(v, normal).normalized;
         reflected = true;
         reflectLockUntil = Time.time + lockTime;
+        rigidbody2D.linearVelocity = currentSpeedVector * speed;
+        Turning();
+        CombatEvents.RaiseBulletReflected(this, first); // 局内成长：反弹加速/加伤/分裂的钩子
+    }
+
+    /// <summary>
+    /// 局内成长（分裂）用：把子弹改为沿 dir 直线飞行，视为已反弹，并在 lockTime 内忽略墨线。
+    /// 已带 Bullet 标签（已激活）的子弹保持激活，用于复制出的子弹。
+    /// </summary>
+    public void Redirect(Vector2 dir, float lockTime)
+    {
+        if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
+        if (rigidbody2D == null || dir.sqrMagnitude < 1e-10f) return;
+        currentSpeedVector = dir.normalized;
+        reflected = true;
+        reflectLockUntil = Time.time + lockTime;
+        if (gameObject.CompareTag("Bullet")) activate = true;
         rigidbody2D.linearVelocity = currentSpeedVector * speed;
         Turning();
     }

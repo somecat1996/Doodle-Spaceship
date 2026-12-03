@@ -52,7 +52,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     void Update()
     {
         if (player == null)
-            Die();
+            Die(false);
         if (activated)
         {
             Move();
@@ -114,12 +114,19 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     {
         if (transform.position.magnitude > range)
         {
-            Die();
+            Die(false); // 飞出范围不算击杀
         }
     }
 
-    protected void Die()
+    bool dead; // 防止同一帧内多次死亡（重复掉落/重复事件）
+
+    /// <summary>死亡统一入口。killed = false 表示飞出范围等非击杀的移除；玩家已死时的清场也不算击杀。</summary>
+    protected void Die(bool killed = true)
     {
+        if (dead) return;
+        dead = true;
+        if (killed && player != null)
+            CombatEvents.RaiseEnemyKilled(transform.position, gameObject);
         Instantiate(smoke, transform.position, transform.rotation);
         Destroy(gameObject);
     }
