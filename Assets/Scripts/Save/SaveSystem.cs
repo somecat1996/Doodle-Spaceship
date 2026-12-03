@@ -97,6 +97,35 @@ public static class SaveSystem
         return true;
     }
 
+    // ===== 飞船属性升级（菜单商店） =====
+
+    /// <summary>升级价格 = UpgradePricePerLevel × (当前等级 + 1)。菜单里的 ShipUpgradeShop 会用自己的 Inspector 值覆盖它。</summary>
+    public static int UpgradePricePerLevel = 50;
+
+    /// <summary>下一级的价格；属性不存在或已满级时返回 -1。</summary>
+    public static int GetUpgradePrice(StatSave stat)
+    {
+        if (stat == null || stat.ClampedLevel >= stat.max) return -1;
+        return Mathf.Max(0, UpgradePricePerLevel) * (stat.ClampedLevel + 1);
+    }
+
+    /// <summary>
+    /// 购买飞船某项属性的下一级（stat 用 ShipSave.Ink / InkRegen 等常量）。
+    /// 飞船必须已解锁、属性未满级、金币足够；成功时扣款、等级加一并写盘，返回 true。
+    /// </summary>
+    public static bool TryUpgradeShipStat(string shipName, string stat)
+    {
+        ShipSave ship = Data.GetShip(shipName);
+        if (ship == null || !ship.unlocked) return false;
+        StatSave s = ship.GetStat(stat);
+        int price = GetUpgradePrice(s);
+        if (price < 0 || Data.coins < price) return false;
+        Data.coins -= price;
+        s.level = s.ClampedLevel + 1;
+        Save();
+        return true;
+    }
+
     public static void SelectShip(string name)
     {
         Data.activeShip = name ?? "";
