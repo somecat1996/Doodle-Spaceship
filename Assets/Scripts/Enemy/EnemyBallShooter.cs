@@ -17,7 +17,7 @@ public class EnemyBallShooter : BasicShooter
 
     public void ShootBall()
     {
-        ObjectPool.Spawn(bullet, transform.position, transform.rotation);
+        SpawnBullet();
     }
 
     public void CanShoot()

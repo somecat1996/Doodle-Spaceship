@@ -12,6 +12,9 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     public GameObject smoke;
 
+    [Tooltip("策反子弹追踪敌人时的转向速度（度/秒，局内模组 Red Ink）")]
+    public float allyTurnRate = 240f;
+
     protected Vector2 direction;
     protected Vector2 targetSpeedVector;
     protected Vector2 currentSpeedVector;
@@ -47,6 +50,13 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         rigidbody2D = GetComponent<Rigidbody2D>();
         activate = false;
         lifeTimer = 0;
+        if (ally)
+        {
+            // 策反子弹：出膛时直接朝最近的原阵营敌人（没有时沿发射者朝向）全速飞出
+            direction = AllyAimDirection();
+            currentSpeedVector = direction.normalized;
+            return;
+        }
         if (player != null)
             direction = player.transform.position - transform.position;
     }
@@ -74,7 +84,9 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     protected virtual void Move()
     {
-        if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
+        if (ally)
+            AllySteer(); // 策反子弹：不追玩家/诱饵
+        else if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
         {
             // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
             Transform target = TargetService.GetAimTarget(transform.position);
@@ -117,11 +129,28 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     private void OnTriggerEnter2D(Collider2D collision)
     {
         EnsureInit(); // 池复用的子弹可能在第一次 Update 前就收到物理回调，先补做初始化（新建实例的 Start 也总在回调之前）
-        if (activate) 
-            if (collision.tag == "Enemy" || collision.tag == "Player" || collision.tag == "Bait")
+        if (!activate) return;
+        if (collision.tag == "Enemy")
+        {
+            if (ally)
             {
-                Die();
+                // 策反子弹穿过策反中的敌人（含自己的发射者）
+                BasicEnemy e = collision.GetComponentInParent<BasicEnemy>();
+                if (e != null && e.IsAlly) return;
             }
+            // 穿透（局内模组 Bleed Through）：还有穿透次数时不销毁，敌人照常在自己的回调里扣血
+            if (piercedCount < CombatRules.BulletPierce)
+            {
+                piercedCount++;
+                return;
+            }
+            Die();
+        }
+        else if (collision.tag == "Player" || collision.tag == "Bait")
+        {
+            if (ally) return; // 策反子弹不伤玩家、不打诱饵
+            Die();
+        }
     }
 
     private void OnTriggerExit2D(Collider2D collision)
@@ -178,6 +207,10 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         lifeTimer = 0f;
         reflected = false;
         reflectLockUntil = -1f;
+        ally = false;
+        allyHoming = false;
+        piercedCount = 0;
+        Grazed = false;
         direction = Vector2.zero;
         targetSpeedVector = Vector2.zero;
         currentSpeedVector = Vector2.zero;
@@ -193,6 +226,60 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
             rigidbody2D.linearVelocity = Vector2.zero;
             rigidbody2D.angularVelocity = 0f;
         }
+    }
+
+    // ===== 局内模组（第二批）：阵营 / 穿透 / 擦弹 =====
+    protected bool ally;         // 策反敌人射出的子弹：只打原阵营敌人，不伤玩家
+    protected bool allyHoming;   // 策反子弹是否追踪敌人（Red Ink）
+    int piercedCount;            // 已穿透的敌人数
+
+    /// <summary>是否是策反敌人射出的子弹（不伤玩家）。</summary>
+    public bool IsAllyBullet { get { return ally; } }
+    public bool AllyHoming { get { return allyHoming; } }
+
+    /// <summary>擦弹回墨（Graze Refill）是否已对这颗子弹触发过；回池时重置。</summary>
+    public bool Grazed { get; set; }
+
+    /// <summary>
+    /// 设为策反子弹。必须在生成后、第一次初始化（新实例的 Start / 复用实例的第一次 Update）之前调用，
+    /// 也可以用于分裂复制体（复制体的非序列化字段不会被 Instantiate 复制）。
+    /// </summary>
+    public void SetAlly(bool isAlly, bool homing)
+    {
+        ally = isAlly;
+        allyHoming = isAlly && homing;
+    }
+
+    /// <summary>策反子弹的瞄准方向：最近的原阵营敌人；没有时沿当前朝向（发射者的朝向）。</summary>
+    protected Vector2 AllyAimDirection()
+    {
+        BasicEnemy target = TargetService.NearestHostileEnemy(transform.position);
+        if (target != null)
+        {
+            Vector2 d = target.transform.position - transform.position;
+            if (d.sqrMagnitude > 1e-8f) return d.normalized;
+        }
+        return transform.right;
+    }
+
+    /// <summary>策反子弹每帧的转向：Red Ink 时朝最近的原阵营敌人转向，否则直线；反弹后直线。</summary>
+    protected void AllySteer()
+    {
+        if (!reflected && allyHoming)
+        {
+            BasicEnemy target = TargetService.NearestHostileEnemy(transform.position);
+            if (target != null)
+            {
+                Vector2 want = ((Vector2)(target.transform.position - transform.position)).normalized;
+                if (currentSpeedVector.sqrMagnitude < 1e-6f)
+                    currentSpeedVector = want;
+                else
+                    currentSpeedVector = Vector3.RotateTowards(currentSpeedVector.normalized, want, allyTurnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
+            }
+        }
+        if (currentSpeedVector.sqrMagnitude > 1e-6f)
+            currentSpeedVector = currentSpeedVector.normalized;
+        Turning();
     }
 
     // ===== 墨线原型新增 =====

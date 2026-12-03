@@ -43,7 +43,7 @@ public class RunMod
     }
 }
 
-/// <summary>模组库：第一批 8 个模组。</summary>
+/// <summary>模组库：第一批 8 个 + 第二批 8 个模组。</summary>
 public static class RunModLibrary
 {
     public const string LongRefill = "long_refill";
@@ -54,6 +54,15 @@ public static class RunModLibrary
     public const string LoopPractice = "loop_practice";
     public const string Blackout = "blackout";
     public const string PaperArmor = "paper_armor";
+    // 第二批
+    public const string GraffitiTurn = "graffiti_turn";
+    public const string RedInk = "red_ink";
+    public const string WholeClass = "whole_class";
+    public const string Yearbook = "yearbook";
+    public const string HeavyInk = "heavy_ink";
+    public const string BleedThrough = "bleed_through";
+    public const string GrazeRefill = "graze_refill";
+    public const string DoubleTape = "double_tape";
 
     static List<RunMod> all;
 
@@ -102,6 +111,32 @@ public static class RunModLibrary
 
             new RunMod(PaperArmor, "Paper Armor", "Max health +1 and heal 1.",
                 T("defense"), null, 3, s => { s.maxHealthBonus += 1; s.pendingHeal += 1; }),
+
+            // ---- 第二批：涂鸦策反流派 ----
+            new RunMod(GraffitiTurn, "Graffiti Turn", "Enemies surviving a loop switch sides for 6s.",
+                T("loop", "ally"), T(LoopPractice), 1, s => s.flipOnLoop = true),
+
+            new RunMod(RedInk, "Red Ink", "Turned enemies' bullets seek enemies.",
+                T("ally"), T(GraffitiTurn), 1, s => s.allyBulletsHome = true),
+
+            new RunMod(WholeClass, "Whole Class", "Turn time +3s. Turn 2 more enemies at once.",
+                T("ally"), T(GraffitiTurn), 1, s => { s.flipDuration += 3f; s.flipCap += 2; }),
+
+            new RunMod(Yearbook, "Yearbook", "Turned enemies drop 2x shavings on death.",
+                T("ally", "xp"), T(WholeClass), 1, s => s.allyXpMult *= 2f),
+
+            // ---- 第二批：误伤 / 生存 ----
+            new RunMod(HeavyInk, "Heavy Ink", "Bullets deal +1 damage to enemies.",
+                T("bullet"), null, 1, s => s.bulletEnemyDamageBonus += 1),
+
+            new RunMod(BleedThrough, "Bleed Through", "Bullets pierce 1 more enemy.",
+                T("bullet"), T(HeavyInk), 1, s => s.bulletPierce += 1),
+
+            new RunMod(GrazeRefill, "Graze Refill", "Bullets grazing you refill ink.",
+                T("ink"), null, 1, s => s.grazeRefill = true),
+
+            new RunMod(DoubleTape, "Double Tape", "Heal 1 every 5 levels.",
+                T("defense"), T(PaperArmor), 1, s => s.healEveryLevels = 5),
         };
     }
 

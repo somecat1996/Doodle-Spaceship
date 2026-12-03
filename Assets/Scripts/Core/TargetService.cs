@@ -19,6 +19,7 @@ public static class TargetService
     static GameController gameController;
     static HealthManager healthManager;
     static readonly List<Bait> baits = new List<Bait>();
+    static readonly List<BasicEnemy> enemies = new List<BasicEnemy>();
 
     static float nextPlayerLookup, nextControllerLookup, nextHealthLookup;
 
@@ -30,6 +31,7 @@ public static class TargetService
         gameController = null;
         healthManager = null;
         baits.Clear();
+        enemies.Clear();
         nextPlayerLookup = nextControllerLookup = nextHealthLookup = 0f;
     }
 
@@ -40,6 +42,10 @@ public static class TargetService
 
     public static void RegisterBait(Bait b) { if (b != null && !baits.Contains(b)) baits.Add(b); }
     public static void UnregisterBait(Bait b) { baits.Remove(b); }
+
+    // 敌人在 BasicEnemy.OnEnable/OnDisable 注册/注销（用于"最近的敌对单位"查询）
+    public static void RegisterEnemy(BasicEnemy e) { if (e != null && !enemies.Contains(e)) enemies.Add(e); }
+    public static void UnregisterEnemy(BasicEnemy e) { enemies.Remove(e); }
 
     public static void RegisterGameController(GameController gc) { if (gc != null) gameController = gc; }
     public static void UnregisterGameController(GameController gc) { if (gameController == gc) gameController = null; }
@@ -130,6 +136,33 @@ public static class TargetService
         if (bait != null) return bait;
         return PlayerTransform;
     }
+
+    /// <summary>
+    /// 距离 from 最近的原阵营（Faction.Enemy）敌人，即策反单位眼中"最近的敌对单位"；
+    /// 跳过 exclude、已死亡（health ≤ 0）的敌人，不区分敌人类型。没有时返回 null。
+    /// 不影响 GetAimTarget（原阵营的子弹/敌人仍然瞄准诱饵或玩家）。
+    /// </summary>
+    public static BasicEnemy NearestHostileEnemy(Vector3 from, BasicEnemy exclude = null)
+    {
+        BasicEnemy best = null;
+        float bestSqr = float.PositiveInfinity;
+        for (int i = enemies.Count - 1; i >= 0; i--)
+        {
+            BasicEnemy e = enemies[i];
+            if (e == null) { enemies.RemoveAt(i); continue; }
+            if (e == exclude || e.IsAlly || e.health <= 0) continue;
+            float d = (e.transform.position - from).sqrMagnitude;
+            if (d < bestSqr)
+            {
+                bestSqr = d;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>当前已注册（激活中）的敌人数（含策反中的）。</summary>
+    public static int EnemyCount { get { return enemies.Count; } }
 
     static bool LookupAllowed(ref float nextTime)
     {

@@ -389,6 +389,15 @@ public class InkSystem : MonoBehaviour
             ink = Mathf.Min(maxInk, ink + inkRegenPerSecond * Time.deltaTime);
     }
 
+    /// <summary>增加墨水（不超过上限），供局内模组（擦弹回墨等）使用。</summary>
+    public void AddInk(float amount)
+    {
+        if (amount <= 0f) return;
+        ink = Mathf.Min(maxInk, ink + amount);
+    }
+
+    readonly List<BasicEnemy> loopEnemies = new List<BasicEnemy>(); // 画圈结算时的圈内敌人（复用）
+
     /// <summary>开/关墨线系统。关闭时清空场上所有墨线。</summary>
     public void SetEnabled(bool on)
     {
@@ -561,6 +570,7 @@ public class InkSystem : MonoBehaviour
             gameController = TargetService.GameController;
 
         int enemiesHit = 0;
+        loopEnemies.Clear();
         BasicEnemy[] enemies = FindObjectsByType<BasicEnemy>(FindObjectsSortMode.None);
         foreach (BasicEnemy e in enemies)
         {
@@ -569,6 +579,8 @@ public class InkSystem : MonoBehaviour
             bool inside = InkGeometry.PointInPolygon(ep, poly)
                           || (enemyLoopMargin > 0f && InkGeometry.DistanceToPolygonEdge(ep, poly) <= enemyLoopMargin);
             if (!inside) continue;
+            loopEnemies.Add(e);
+            if (e.IsAlly) continue; // 策反中的敌人是自己人：画圈不伤害（只刷新策反时间，见 CombatEvents.OnLoopClosed）
             int money = e.money;
             e.Hurt(loopDamage);
             enemiesHit++;
@@ -579,6 +591,9 @@ public class InkSystem : MonoBehaviour
         // 返还墨水：圈越大、圈到的敌人越多返还越多，便于连续画圈
         float refund = InkGeometry.PolygonPerimeter(poly) * loopInkRefundRatio + loopInkRefundPerEnemy * enemiesHit;
         ink = Mathf.Min(maxInk, ink + Mathf.Max(0f, refund));
+
+        // 局内模组钩子：圈内敌人列表（含本次被画圈打死的，订阅方自行按 health 过滤）
+        CombatEvents.RaiseLoopClosed(poly, loopEnemies);
 
         // 屏幕震动：圈到的敌人越多越强
         if (shake != null && loopShakeAmplitude > 0f)
