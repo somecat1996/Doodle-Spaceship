@@ -1,0 +1,174 @@
+using UnityEngine;
+
+/// <summary>
+/// 狗：不射击。就位后一直朝向诱饵（没有诱饵时朝向玩家）；
+/// 诱饵或玩家进入感应范围后蓄力 dashCountdown 秒，然后沿直线冲刺。
+/// 冲刺中撞到其他敌人会对其造成 attackingDamage 点伤害（友伤），自己也会受到对方的接触伤害。
+/// 感应时优先诱饵：诱饵在范围内时冲向诱饵，否则才检查玩家。
+///
+/// 墨线互动：冲刺中碰到墨线时，按线段法线反射冲刺方向，继续冲刺，可以被墨线"引"进敌群。
+/// 每次反射后有 inkBounceCooldown 秒冷却，避免贴着墨线来回抖动。
+/// 墨线关闭（F1）或 InkSystem 不存在时直接穿过，不做任何反射。
+/// </summary>
+public class EnemyDog : BasicEnemy, Sensor
+{
+    [Header("冲刺")]
+    [Tooltip("冲刺速度（世界单位/秒）")]
+    public int dashSpeed = 10;
+    [Tooltip("冲刺状态下的接触伤害（对敌人和玩家）")]
+    public int attackingDamage = 2;
+    [Tooltip("发现目标后蓄力多久才开始冲刺（秒）")]
+    public float dashCountdown = 1;
+    [Tooltip("感应范围（世界单位）")]
+    public float sensorRange = 3;
+    [Tooltip("冲刺撞到敌人时自己是否也受到对方的接触伤害（原设计为是）")]
+    public bool takeRamDamage = true;
+
+    [Header("墨线反射")]
+    [Tooltip("冲刺时是否会被墨线反射")]
+    public bool bounceOffInk = true;
+    [Tooltip("从中心往前多远检测墨线（约等于狗头到中心的距离，世界单位）")]
+    public float inkProbeDistance = 0.45f;
+    [Tooltip("两次反射之间的最短间隔（秒），防止贴线抖动")]
+    public float inkBounceCooldown = 0.12f;
+    [Tooltip("反射后沿法线额外推开的距离（世界单位），防止下一帧又判定在线上")]
+    public float inkPushOut = 0.05f;
+
+    bool aggressive = false;
+    float bounceTimer;
+
+    /// <summary>是否已经开始冲刺（蓄力结束）。</summary>
+    public bool IsDashing { get { return aggressive && dashCountdown < 0; } }
+
+    void Update()
+    {
+        if (player == null)
+            Die();
+        if (activated)
+        {
+            Move();
+
+            if (!aggressive)
+            {
+                // 感应：优先诱饵，其次玩家（每帧只查一次诱饵）
+                GameObject bait = GameObject.FindGameObjectWithTag("Bait");
+                if (bait && (transform.position - bait.transform.position).magnitude <= sensorRange)
+                    Activate(bait.transform.position);
+                else if (player && (transform.position - player.transform.position).magnitude <= sensorRange)
+                    Activate(player.transform.position);
+            }
+        }
+    }
+
+    protected override void Move()
+    {
+        if (aggressive)
+        {
+            if (dashCountdown >= 0)
+                dashCountdown -= Time.deltaTime;
+            else
+                Dash(Time.deltaTime);
+        }
+        else if (inPosition)
+        {
+            GameObject bait = GameObject.FindGameObjectWithTag("Bait");
+            if (bait)
+                direction = (bait.transform.position - transform.position).normalized;
+            else if (player)
+                direction = (player.transform.position - transform.position).normalized;
+            Rotate(direction);
+        }
+        else
+        {
+            transform.position += direction * speed * Time.deltaTime;
+            if ((transform.position - endPosition).magnitude <= 0.1)
+            {
+                inPosition = true;
+            }
+        }
+        CheckRange();
+    }
+
+    /// <summary>沿当前方向冲刺一帧；途中碰到墨线时反射方向。</summary>
+    void Dash(float dt)
+    {
+        float step = dashSpeed * dt;
+        if (bounceTimer > 0f)
+            bounceTimer -= dt;
+        else if (bounceOffInk)
+            TryBounceOffInk(step);
+
+        transform.position += direction * step;
+    }
+
+    void TryBounceOffInk(float step)
+    {
+        InkSystem ink = InkSystem.Instance;
+        if (ink == null || !ink.inkEnabled) return;
+
+        Vector2 origin = transform.position;
+        Vector2 dir = direction;
+        if (dir.sqrMagnitude < 1e-6f) return;
+
+        float hitDist;
+        Vector2 normal;
+        // 从中心向前检测"狗头距离 + 本帧位移"，覆盖本帧会穿过的墨线
+        if (!ink.RaycastInk(origin, dir, inkProbeDistance + step, out hitDist, out normal)) return;
+        if (normal.sqrMagnitude < 1e-6f) return;
+
+        Vector2 reflected = Vector2.Reflect(dir, normal).normalized;
+        if (reflected.sqrMagnitude < 1e-6f) return;
+
+        direction = new Vector3(reflected.x, reflected.y, 0f);
+        // 推离墨线一点（法线朝向来向一侧），避免冷却结束时仍然压在线上
+        transform.position += (Vector3)(normal * inkPushOut);
+        Rotate(direction);
+        bounceTimer = inkBounceCooldown;
+    }
+
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        GameController gc = FindController();
+        if (collision.tag == "Bullet" || collision.tag == "Player")
+        {
+            Damage d = collision.GetComponentInParent<Damage>();
+            if (d != null) Hurt(d.Damage());
+            if (gc) gc.AddMoney(money);
+        }
+        else if (aggressive && collision.tag == "Enemy")
+        {
+            // 冲刺友伤：撞到的敌人扣血，自己也吃对方的接触伤害（保留原设计）
+            Enity other = collision.GetComponentInParent<Enity>();
+            if (other == null || ReferenceEquals(other, this)) return;
+            BasicEnemy otherEnemy = collision.GetComponentInParent<BasicEnemy>();
+            int otherMoney = otherEnemy ? otherEnemy.money : 0;
+            Damage otherDamage = collision.GetComponentInParent<Damage>();
+
+            other.Hurt(Damage());
+            if (takeRamDamage && otherDamage != null) Hurt(otherDamage.Damage());
+            if (gc)
+            {
+                gc.AddMoney(otherMoney);
+                gc.AddMoney(money);
+            }
+        }
+    }
+
+    static GameController FindController()
+    {
+        GameObject go = GameObject.FindGameObjectWithTag("GameController");
+        return go ? go.GetComponent<GameController>() : null;
+    }
+
+    public void Activate(Vector3 dest)
+    {
+        if (!aggressive)
+        {
+            aggressive = true;
+            direction = (dest - transform.position).normalized;
+            Rotate(direction);
+            if (animator) animator.SetTrigger("Aggressive");
+            damage = attackingDamage;
+        }
+    }
+}

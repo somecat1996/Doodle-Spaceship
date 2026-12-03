@@ -34,6 +34,7 @@ public class SpawnSettings
     // 难度判断：
     //  BallShooter   追踪球速度 4、会拐弯，最容易引去误伤敌人，奖励最低(5) → 开局就有
     //  Prism         直线快弹（速度 20），有蓄力前摇，需要反应           → 40 秒
+    //  Dog           不射击，靠近后蓄力直线冲刺，会撞死其他敌人；可用墨线反射 → 70 秒
     //  SpreadShooter 同 Prism 但一次 3 发扇形，覆盖面大                 → 90 秒
     //  LaserShooter  贯穿激光、瞬间命中、可被墨线反射，奖励最高(15)    → 150 秒
     // 不在表里的敌人（例如以后追加到 enemyList 末尾的新预制体）使用 defaultUnlockTime / defaultWeight。
@@ -41,6 +42,7 @@ public class SpawnSettings
     {
         new EnemySpawnRule("BallShooter",   0f,   3f),
         new EnemySpawnRule("Prism",         40f,  3f),
+        new EnemySpawnRule("Dog",           70f,  2f),
         new EnemySpawnRule("SpreadShooter", 90f,  2f),
         new EnemySpawnRule("LaserShooter",  150f, 1.5f),
     };

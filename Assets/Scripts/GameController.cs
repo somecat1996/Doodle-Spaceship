@@ -95,6 +95,8 @@ public class GameController : MonoBehaviour
 
     void InitSpawner()
     {
+        // 不改场景：把 Resources/ExtraEnemies 名单里的敌人（目前是 Dog）追加到 enemyList 末尾
+        enemyList = ExtraEnemyRoster.Merge(enemyList);
         List<string> names = new List<string>();
         if (enemyList != null)
             foreach (GameObject e in enemyList)
