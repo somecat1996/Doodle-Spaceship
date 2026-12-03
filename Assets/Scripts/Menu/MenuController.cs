@@ -11,6 +11,7 @@ public class MenuController : MonoBehaviour
     public Props propsPanel;
 
     int money;
+    ShipUpgradeShop upgradeShop;
     private void Start()
     {
         LoadSave();
@@ -28,9 +29,14 @@ public class MenuController : MonoBehaviour
         propsPanel.SetActiveProp(data.activeSkill);
         propsPanel.SetSelectedProp(data.activeSkill);
         RefreshWallet();
+
+        // 墨水升级按钮：代码生成在飞船面板的属性行旁边（场景里手动挂了 ShipUpgradeShop 就用它的参数）
+        upgradeShop = GetComponent<ShipUpgradeShop>();
+        if (upgradeShop == null) upgradeShop = gameObject.AddComponent<ShipUpgradeShop>();
+        upgradeShop.Build(shipsPanel, this);
     }
 
-    void RefreshWallet()
+    public void RefreshWallet()
     {
         money = SaveSystem.Coins;
         wallet.text = money.ToString();
@@ -57,6 +63,7 @@ public class MenuController : MonoBehaviour
         {
             shipsPanel.Buy(name);
             RefreshWallet();
+            if (upgradeShop != null) upgradeShop.RefreshAll(true);
         }
     }
 
@@ -71,6 +78,7 @@ public class MenuController : MonoBehaviour
         {
             propsPanel.Buy(name);
             RefreshWallet();
+            if (upgradeShop != null) upgradeShop.RefreshAll(true);
         }
     }
 }
