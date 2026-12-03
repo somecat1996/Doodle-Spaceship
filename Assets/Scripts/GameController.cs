@@ -27,6 +27,12 @@ public class GameController : MonoBehaviour
     [Tooltip("生成间隔的下限（秒）")]
     public float minGenerateTime = 1f;
 
+    [Header("波次与解锁")]
+    [Tooltip("解锁时间/权重/小高峰/同屏上限等参数。解锁表按预制体名称匹配，查不到的用默认值")]
+    public SpawnSettings spawnSettings = new SpawnSettings();
+    [Tooltip("随机种子，0 = 每局随机")]
+    public int spawnSeed = 0;
+
     public GameObject activePanel;
     public GameObject pausePanel;
     public GameObject endPanel;
@@ -36,9 +42,11 @@ public class GameController : MonoBehaviour
     public Image countdownImage;
     public Text countdownText;
 
-    float generateTimer;
-    float elapsedTime;       // 本局已进行时间（暂停时不计）
-    float currentGenerateTime;
+    SpawnDirector spawnDirector;                                   // 刷怪调度（纯 C#）
+    readonly List<GameObject> aliveEnemies = new List<GameObject>(); // 本控制器生成且仍存活的敌人
+    readonly List<int> spawnBuffer = new List<int>();
+    Color countdownImageColor = Color.white;
+    Color countdownTextColor = Color.white;
     Dictionary<string, GameObject> shipPrefabDict;
     SkillManager skillManager;
 
@@ -59,7 +67,7 @@ public class GameController : MonoBehaviour
             }
         }
         skillManager = GameObject.FindGameObjectWithTag("SkillManager").GetComponent<SkillManager>();
-        generateTimer = 0;
+        InitSpawner();
         LoadXml();
         pause = false;
         end = false;
@@ -72,16 +80,9 @@ public class GameController : MonoBehaviour
     {
         if (!end)
         {
-            elapsedTime += Time.deltaTime;
-            currentGenerateTime = CurrentGenerateTime();
-            generateTimer  -= Time.deltaTime;
-            countdownImage.fillAmount = generateTimer / currentGenerateTime;
-            countdownText.text = Mathf.Floor(generateTimer).ToString();
-            if (generateTimer <= 0)
-            {
-                GenerateOneEnemy();
-                generateTimer = currentGenerateTime;
-            }
+            // 暂停（timeScale = 0）时不推进刷怪计时
+            if (!pause && Time.timeScale > 0f)
+                UpdateSpawning(Time.deltaTime);
 
             if (Input.GetKeyUp(KeyCode.Escape))
             {
@@ -90,22 +91,76 @@ public class GameController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 当前生成间隔：速率 = 基础速率 × (1 + 已进行时间 / spawnRampSeconds)，
-    /// 即间隔 = generateTime / (1 + t / spawnRampSeconds)，且不低于 minGenerateTime。
-    /// </summary>
-    float CurrentGenerateTime()
+    // ===== 刷怪：波次 + 解锁 =====
+    // 生成间隔仍是 generateTime / (1 + t / spawnRampSeconds)，下限 minGenerateTime；
+    // 在此之上由 SpawnDirector 加入：按时间解锁、按权重选怪、周期小高峰（含预警和喘息）、同屏上限。
+
+    void InitSpawner()
     {
-        if (spawnRampSeconds <= 0f) return generateTime;
-        float t = generateTime / (1f + elapsedTime / spawnRampSeconds);
-        return Mathf.Max(Mathf.Min(minGenerateTime, generateTime), t);
+        List<string> names = new List<string>();
+        if (enemyList != null)
+            foreach (GameObject e in enemyList)
+                names.Add(e != null ? e.name : "");
+        int seed = spawnSeed != 0 ? spawnSeed : System.Environment.TickCount;
+        spawnDirector = new SpawnDirector(spawnSettings, names, generateTime, spawnRampSeconds, minGenerateTime, seed);
+        aliveEnemies.Clear();
+        if (countdownImage != null) countdownImageColor = countdownImage.color;
+        if (countdownText != null) countdownTextColor = countdownText.color;
     }
 
-    void GenerateOneEnemy()
+    void UpdateSpawning(float dt)
     {
+        if (spawnDirector == null) InitSpawner();
+
+        aliveEnemies.RemoveAll(e => e == null); // Destroy 后的对象判等为 null
+        spawnDirector.Tick(dt, aliveEnemies.Count, spawnBuffer);
+        for (int i = 0; i < spawnBuffer.Count; i++)
+            GenerateOneEnemy(spawnBuffer[i]);
+
+        UpdateCountdownUI();
+    }
+
+    /// <summary>
+    /// 复用倒计时 UI：普通/喘息阶段显示下一次生成的倒计时；
+    /// 预警阶段变红并显示 "!3"、"!2"…；高峰中显示 "!!"，填充表示剩余数量。
+    /// </summary>
+    void UpdateCountdownUI()
+    {
+        bool alert = spawnDirector.IsAlert;
+        if (countdownImage != null)
+        {
+            countdownImage.fillAmount = spawnDirector.CountdownFill;
+            countdownImage.color = alert ? spawnSettings.warningColor : countdownImageColor;
+        }
+        if (countdownText != null)
+        {
+            switch (spawnDirector.CurrentPhase)
+            {
+                case SpawnDirector.Phase.Warning:
+                    countdownText.text = "!" + spawnDirector.WarningSecondsLeft;
+                    break;
+                case SpawnDirector.Phase.Surge:
+                    countdownText.text = "!!";
+                    break;
+                default:
+                    countdownText.text = spawnDirector.CountdownSeconds.ToString();
+                    break;
+            }
+            countdownText.color = alert ? spawnSettings.warningColor : countdownTextColor;
+        }
+    }
+
+    void GenerateOneEnemy(int index)
+    {
+        if (enemyList == null || index < 0 || index >= enemyList.Length || enemyList[index] == null) return;
+        if (birthPoint == null || birthPoint.Length == 0 || endRange == null || endRange.Length < 2) return;
+
         Transform birth = birthPoint[Random.Range(0, birthPoint.Length)];
-        GameObject tmp = Instantiate(enemyList[Random.Range(0, enemyList.Length)], birth.position, birth.rotation);
-        tmp.GetComponent<Enemy>().SetPosition(new Vector3(endRange[0].x + (endRange[1].x-endRange[0].x) * Random.value, endRange[0].y + (endRange[1].y - endRange[0].y) * Random.value, 0));
+        GameObject tmp = Instantiate(enemyList[index], birth.position, birth.rotation);
+        Enemy enemy = tmp.GetComponent<Enemy>();
+        if (enemy != null)
+            enemy.SetPosition(new Vector3(endRange[0].x + (endRange[1].x-endRange[0].x) * Random.value, endRange[0].y + (endRange[1].y - endRange[0].y) * Random.value, 0));
+        aliveEnemies.Add(tmp);
     }
 
     public void End()

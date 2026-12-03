@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 单种敌人的刷怪规则：按预制体名称（GameObject.name）匹配。
+/// </summary>
+[Serializable]
+public struct EnemySpawnRule
+{
+    [Tooltip("敌人预制体名称（GameObject.name），区分大小写")]
+    public string name;
+    [Tooltip("开局后多少秒解锁（秒）")]
+    public float unlockTime;
+    [Tooltip("已解锁敌人中的随机权重（<=0 表示不生成）")]
+    public float weight;
+
+    public EnemySpawnRule(string name, float unlockTime, float weight)
+    {
+        this.name = name;
+        this.unlockTime = unlockTime;
+        this.weight = weight;
+    }
+}
+
+/// <summary>
+/// 波次刷怪的全部可调参数（在 GameController 的 Inspector 里展开 Spawn Settings 修改）。
+/// 基础生成间隔仍沿用 GameController.generateTime / spawnRampSeconds / minGenerateTime。
+/// </summary>
+[Serializable]
+public class SpawnSettings
+{
+    // ===== 默认解锁表（代码内置）=====
+    // 难度判断：
+    //  BallShooter   追踪球速度 4、会拐弯，最容易引去误伤敌人，奖励最低(5) → 开局就有
+    //  Prism         直线快弹（速度 20），有蓄力前摇，需要反应           → 40 秒
+    //  SpreadShooter 同 Prism 但一次 3 发扇形，覆盖面大                 → 90 秒
+    //  LaserShooter  贯穿激光、瞬间命中、可被墨线反射，奖励最高(15)    → 150 秒
+    // 不在表里的敌人（例如以后追加到 enemyList 末尾的新预制体）使用 defaultUnlockTime / defaultWeight。
+    public static readonly EnemySpawnRule[] DefaultRules =
+    {
+        new EnemySpawnRule("BallShooter",   0f,   3f),
+        new EnemySpawnRule("Prism",         40f,  3f),
+        new EnemySpawnRule("SpreadShooter", 90f,  2f),
+        new EnemySpawnRule("LaserShooter",  150f, 1.5f),
+    };
+
+    [Header("解锁与权重")]
+    [Tooltip("按名称覆盖内置默认表（可留空）。同名条目以这里为准")]
+    public EnemySpawnRule[] ruleOverrides = new EnemySpawnRule[0];
+    [Tooltip("表里查不到的敌人：解锁时间（秒）")]
+    public float defaultUnlockTime = 120f;
+    [Tooltip("表里查不到的敌人：权重")]
+    public float defaultWeight = 1.5f;
+    [Tooltip("新敌人解锁后，下一次生成必定是它（让玩家看到新面孔）")]
+    public bool introduceNewEnemies = true;
+
+    [Header("开局")]
+    [Tooltip("开局后第一只敌人的生成延迟（秒）")]
+    public float firstSpawnDelay = 1f;
+
+    [Header("小高峰")]
+    [Tooltip("第一次高峰的时间（秒）。<=0 关闭高峰")]
+    public float firstSurgeTime = 50f;
+    [Tooltip("两次高峰之间的间隔下限（秒，从上次喘息结束算起）")]
+    public float surgeIntervalMin = 45f;
+    [Tooltip("两次高峰之间的间隔上限（秒）")]
+    public float surgeIntervalMax = 60f;
+    [Tooltip("高峰前的预警时长（秒），期间暂停普通刷怪并在倒计时 UI 上提示")]
+    public float surgeWarningSeconds = 3f;
+    [Tooltip("每次高峰最少生成数量")]
+    public int surgeMinCount = 3;
+    [Tooltip("每次高峰最多生成数量（含）")]
+    public int surgeMaxCount = 5;
+    [Tooltip("每经过一次高峰，数量额外增加多少（可为小数，向下取整）")]
+    public float surgeCountGrowth = 0.5f;
+    [Tooltip("高峰数量的绝对上限")]
+    public int surgeCountLimit = 7;
+    [Tooltip("高峰内相邻两只的间隔（秒）")]
+    public float surgeSpawnInterval = 0.6f;
+    [Tooltip("高峰结束后的喘息时间（秒），期间不刷怪")]
+    public float restSeconds = 6f;
+
+    [Header("同屏上限")]
+    [Tooltip("开局时的同屏敌人上限")]
+    public int maxAliveStart = 5;
+    [Tooltip("每经过这么多秒，上限 +1。<=0 表示不增长")]
+    public float maxAliveGrowthSeconds = 40f;
+    [Tooltip("同屏上限的最大值")]
+    public int maxAliveLimit = 10;
+    [Tooltip("高峰期间允许额外超出上限的数量")]
+    public int surgeExtraAlive = 3;
+    [Tooltip("达到上限时，隔多久再尝试生成（秒）")]
+    public float capRetryDelay = 1f;
+
+    [Header("预警表现（复用 countdown UI）")]
+    public Color warningColor = new Color(0.9f, 0.15f, 0.15f, 1f);
+
+    /// <summary>按名称查规则：覆盖表 → 默认表 → 默认值。</summary>
+    public EnemySpawnRule GetRule(string prefabName)
+    {
+        string n = CleanName(prefabName);
+        if (ruleOverrides != null)
+            foreach (EnemySpawnRule r in ruleOverrides)
+                if (r.name == n) return r;
+        foreach (EnemySpawnRule r in DefaultRules)
+            if (r.name == n) return r;
+        return new EnemySpawnRule(n, defaultUnlockTime, defaultWeight);
+    }
+
+    static string CleanName(string n)
+    {
+        if (string.IsNullOrEmpty(n)) return "";
+        const string clone = "(Clone)";
+        n = n.Trim();
+        if (n.EndsWith(clone)) n = n.Substring(0, n.Length - clone.Length).Trim();
+        return n;
+    }
+}
