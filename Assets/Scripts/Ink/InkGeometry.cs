@@ -88,6 +88,85 @@ public static class InkGeometry
         return Mathf.Sqrt(best);
     }
 
+    /// <summary>多边形顶点的平均位置（用作填充/缩放脉冲的中心，凹多边形也够用）。</summary>
+    public static Vector2 PolygonCenter(List<Vector2> poly)
+    {
+        Vector2 sum = Vector2.zero;
+        for (int i = 0; i < poly.Count; i++)
+            sum += poly[i];
+        return poly.Count > 0 ? sum / poly.Count : Vector2.zero;
+    }
+
+    /// <summary>
+    /// 耳切法三角化简单多边形（凸/凹均可，顺/逆时针均可），结果为顶点索引三元组写入 tris。
+    /// 多边形自交等退化情况下耳切可能失败，此时退化为以第 0 个顶点为中心的扇形三角化。
+    /// </summary>
+    public static void Triangulate(List<Vector2> poly, List<int> tris)
+    {
+        tris.Clear();
+        int n = poly.Count;
+        if (n < 3) return;
+
+        // 统一成逆时针处理
+        float signed = 0f;
+        for (int i = 0, j = n - 1; i < n; j = i++)
+            signed += Cross(poly[j], poly[i]);
+        bool ccw = signed > 0f;
+
+        List<int> idx = new List<int>(n);
+        for (int i = 0; i < n; i++)
+            idx.Add(ccw ? i : n - 1 - i);
+
+        int guard = 0;
+        while (idx.Count > 3 && guard++ < n * n)
+        {
+            bool clipped = false;
+            int m = idx.Count;
+            for (int k = 0; k < m; k++)
+            {
+                int ia = idx[(k + m - 1) % m];
+                int ib = idx[k];
+                int ic = idx[(k + 1) % m];
+                Vector2 a = poly[ia], b = poly[ib], c = poly[ic];
+                if (Cross(b - a, c - b) <= 1e-7f) continue; // 凹顶点或共线，不是耳朵
+
+                bool contains = false;
+                for (int q = 0; q < m; q++)
+                {
+                    int ip = idx[q];
+                    if (ip == ia || ip == ib || ip == ic) continue;
+                    if (PointInTriangle(poly[ip], a, b, c)) { contains = true; break; }
+                }
+                if (contains) continue;
+
+                tris.Add(ia); tris.Add(ib); tris.Add(ic);
+                idx.RemoveAt(k);
+                clipped = true;
+                break;
+            }
+            if (!clipped) break;
+        }
+
+        if (idx.Count == 3)
+        {
+            tris.Add(idx[0]); tris.Add(idx[1]); tris.Add(idx[2]);
+            return;
+        }
+
+        // 耳切失败：扇形兜底（自交多边形会有重叠，但只是半透明特效，可以接受）
+        tris.Clear();
+        for (int i = 1; i < n - 1; i++)
+        {
+            tris.Add(0); tris.Add(i); tris.Add(i + 1);
+        }
+    }
+
+    /// <summary>点是否在逆时针三角形 abc 内（含边界）。</summary>
+    static bool PointInTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        return Cross(b - a, p - a) >= 0f && Cross(c - b, p - b) >= 0f && Cross(a - c, p - c) >= 0f;
+    }
+
     /// <summary>点 p 到线段 ab 的最近点，t 为参数（0~1）。</summary>
     public static Vector2 ClosestPointOnSegment(Vector2 p, Vector2 a, Vector2 b, out float t)
     {
