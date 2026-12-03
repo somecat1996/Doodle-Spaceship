@@ -11,24 +11,24 @@
       <level resource="5" max="7">0</level>
       <health level="3" max="5" upgrade="1">0</health>
       <shield level="0" max="3" upgrade="1">0</shield>
-      <speed level="2" max="4" upgrade="5">0</speed>
-      <acceleration level="2" max="4" upgrade="5">0</acceleration>
+      <ink level="2" max="4" upgrade="1.5">10</ink>
+      <inkRegen level="2" max="4" upgrade="0.5">3.5</inkRegen>
     </Rocket>
     <Plane name="Plane" available="false">
       <price>100</price>
       <level resource="10" max="7">0</level>
       <health level="2" max="4" upgrade="1">0</health>
       <shield level="1" max="4" upgrade="1">0</shield>
-      <speed level="4" max="6" upgrade="5">0</speed>
-      <acceleration level="4" max="6" upgrade="5">0</acceleration>
+      <ink level="4" max="6" upgrade="1">8</ink>
+      <inkRegen level="4" max="6" upgrade="0.5">5</inkRegen>
     </Plane>
     <UFO name="UFO" available="false">
       <price>500</price>
       <level resource="20" max="12">1</level>
       <health level="1" max="5" upgrade="1">0</health>
       <shield level="1" max="5" upgrade="1">0</shield>
-      <speed level="2" max="6" upgrade="5">0</speed>
-      <acceleration level="7" max="7" upgrade="0">1000</acceleration>
+      <ink level="2" max="6" upgrade="2">16</ink>
+      <inkRegen level="0" max="6" upgrade="0.25">2.5</inkRegen>
     </UFO>
   </ShipSettings>
   <SkillSettings>

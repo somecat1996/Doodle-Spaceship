@@ -25,6 +25,7 @@ public class MenuController : MonoBehaviour
         string path = Path.Combine(Application.streamingAssetsPath, "data.xml");
         xml = new XmlDocument();
         xml.Load(path);
+        ShipSaveData.Migrate(xml); // 旧存档（speed/acceleration）在内存中迁移为 ink/inkRegen，之后保存时写入新结构
         XmlNode root = xml.SelectSingleNode("data");
         XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
         XmlNode shipSettings = root.SelectSingleNode("ShipSettings");

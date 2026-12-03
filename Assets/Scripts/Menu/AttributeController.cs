@@ -2,14 +2,16 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Xml;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 public class AttributeController : MonoBehaviour
 {
     public AttributeUI health;
     public AttributeUI shield;
-    public AttributeUI speed;
-    public AttributeUI acceleration;
+    // 原 speed / acceleration 两行改为墨水上限 / 墨水恢复，保留场景中的引用
+    [FormerlySerializedAs("speed")] public AttributeUI ink;
+    [FormerlySerializedAs("acceleration")] public AttributeUI inkRegen;
 
     public Button select;
     public Button buy;
@@ -50,8 +52,11 @@ public class AttributeController : MonoBehaviour
 
         health.Init(int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("level")), int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("max")));
         shield.Init(int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("level")), int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("max")));
-        speed.Init(int.Parse(((XmlElement)settings.SelectSingleNode("speed")).GetAttribute("level")), int.Parse(((XmlElement)settings.SelectSingleNode("speed")).GetAttribute("max")));
-        acceleration.Init(int.Parse(((XmlElement)settings.SelectSingleNode("acceleration")).GetAttribute("level")), int.Parse(((XmlElement)settings.SelectSingleNode("acceleration")).GetAttribute("max")));
+        int level, max;
+        ShipSaveData.ReadLevel((XmlElement)settings, ShipSaveData.InkNode, out level, out max);
+        ink.Init(level, max);
+        ShipSaveData.ReadLevel((XmlElement)settings, ShipSaveData.InkRegenNode, out level, out max);
+        inkRegen.Init(level, max);
     }
 
     public void Selected()

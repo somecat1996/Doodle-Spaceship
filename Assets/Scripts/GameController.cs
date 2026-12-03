@@ -153,6 +153,7 @@ public class GameController : MonoBehaviour
         string path = Path.Combine(Application.streamingAssetsPath, "data.xml");
         XmlDocument xml = new XmlDocument();
         xml.Load(path);
+        ShipSaveData.Migrate(xml); // 旧存档（speed/acceleration）在内存中迁移为 ink/inkRegen
         XmlNode root = xml.SelectSingleNode("data");
         XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
         XmlNode shipSettings = root.SelectSingleNode("ShipSettings");
@@ -186,15 +187,52 @@ public class GameController : MonoBehaviour
         xml.Save(path);
     }
 
+    // 实时跟随鼠标后 speed 只用于估算朝向（PlayerController.FollowMouse 中归一化移动速度），
+    // 不再来自存档；acceleration 已完全不用。
+    const float FollowSpeedReference = 10f;
+    const float FollowAccelerationUnused = 0f;
+
     void InitShip(XmlElement settings)
     {
         int health = int.Parse(settings.SelectSingleNode("health").InnerText) + int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("upgrade")) * int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("level"));
         int shield = int.Parse(settings.SelectSingleNode("shield").InnerText) + int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("upgrade")) * int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("level"));
-        float speed = float.Parse(settings.SelectSingleNode("speed").InnerText) + int.Parse(((XmlElement)settings.SelectSingleNode("speed")).GetAttribute("upgrade")) * int.Parse(((XmlElement)settings.SelectSingleNode("speed")).GetAttribute("level"));
-        float acceleration = float.Parse(settings.SelectSingleNode("acceleration").InnerText) + int.Parse(((XmlElement)settings.SelectSingleNode("acceleration")).GetAttribute("upgrade")) * int.Parse(((XmlElement)settings.SelectSingleNode("acceleration")).GetAttribute("level"));
+        float maxInk = ShipSaveData.ReadStat(settings, ShipSaveData.InkNode);
+        float inkRegen = ShipSaveData.ReadStat(settings, ShipSaveData.InkRegenNode);
 
         GameObject ship = Instantiate(shipPrefabDict[settings.GetAttribute("name")], Vector3.zero, Quaternion.Euler(0, 0, 0));
-        ship.GetComponent<Player>().Init(health, shield, speed, acceleration);
+        ship.GetComponent<Player>().Init(health, shield, FollowSpeedReference, FollowAccelerationUnused);
+
+        StartCoroutine(ApplyInkStats(maxInk, inkRegen));
+    }
+
+    /// <summary>
+    /// 把飞船的墨水属性写入墨线系统。InkSystem 在场景加载后自动创建，通常此时已存在；
+    /// 若还没创建（或被禁用），最多等待若干帧，仍没有就放弃（墨线系统使用自身默认值）。
+    /// </summary>
+    IEnumerator ApplyInkStats(float maxInk, float inkRegen)
+    {
+        const int maxWaitFrames = 10;
+        for (int i = 0; i < maxWaitFrames && InkSystem.Instance == null; i++)
+            yield return null;
+
+        InkSystem ink = InkSystem.Instance;
+        if (ink == null) yield break;
+
+        ink.maxInk = Mathf.Max(0.1f, maxInk);
+        ink.inkRegenPerSecond = Mathf.Max(0f, inkRegen);
+        RefillInk(ink);
+    }
+
+    /// <summary>
+    /// 开局时让墨水按新的上限装满。InkSystem 在 Awake 中按旧的 maxInk 装满，且没有公开接口修改当前墨水，
+    /// 这里通过反射写入私有字段 ink；字段不存在（被改名）时跳过，墨水会自然恢复到新上限。
+    /// </summary>
+    static void RefillInk(InkSystem ink)
+    {
+        System.Reflection.FieldInfo field = typeof(InkSystem).GetField("ink",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if (field != null && field.FieldType == typeof(float))
+            field.SetValue(ink, ink.maxInk);
     }
 
     public void AddMoney(int n)
