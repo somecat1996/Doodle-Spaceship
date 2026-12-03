@@ -1,0 +1,54 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<data>
+  <ActiveSettings>
+    <ActiveShip>Rocket</ActiveShip>
+    <ActiveSkill>Invensible</ActiveSkill>
+    <Money>2100</Money>
+  </ActiveSettings>
+  <ShipSettings>
+    <Rocket name="Rocket" available="true">
+      <price>0</price>
+      <level resource="5" max="7">0</level>
+      <health level="3" max="5" upgrade="1">0</health>
+      <shield level="0" max="3" upgrade="1">0</shield>
+      <speed level="2" max="4" upgrade="5">0</speed>
+      <acceleration level="2" max="4" upgrade="5">0</acceleration>
+    </Rocket>
+    <Plane name="Plane" available="true">
+      <price>100</price>
+      <level resource="10" max="7">0</level>
+      <health level="2" max="4" upgrade="1">0</health>
+      <shield level="1" max="4" upgrade="1">0</shield>
+      <speed level="4" max="6" upgrade="5">0</speed>
+      <acceleration level="4" max="6" upgrade="5">0</acceleration>
+    </Plane>
+    <UFO name="UFO" available="true">
+      <price>500</price>
+      <level resource="20" max="12">1</level>
+      <health level="1" max="5" upgrade="1">0</health>
+      <shield level="1" max="5" upgrade="1">0</shield>
+      <speed level="2" max="6" upgrade="5">0</speed>
+      <acceleration level="7" max="7" upgrade="0">1000</acceleration>
+    </UFO>
+  </ShipSettings>
+  <SkillSettings>
+    <Shield name="Shield" available="true" price="100">
+      <level max="3">1</level>
+      <cooling upgrade="5">10</cooling>
+      <number upgrade="2">1</number>
+      <price>50</price>
+    </Shield>
+    <Bait name="Bait" available="true" price="200">
+      <level max="3">1</level>
+      <cooling upgrade="5">5</cooling>
+      <health upgrade="1">1</health>
+      <price>20</price>
+    </Bait>
+    <Invensible name="Invensible" available="true" price="400">
+      <level max="3">1</level>
+      <cooling upgrade="5">10</cooling>
+      <time upgrade="2">2</time>
+      <price>50</price>
+    </Invensible>
+  </SkillSettings>
+</data>

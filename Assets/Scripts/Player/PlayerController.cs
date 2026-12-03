@@ -1,0 +1,142 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+interface Player
+{
+    public void Init(int h, int s, float sp, float ac);
+}
+
+public class PlayerController : MonoBehaviour, Player
+{
+    public float decelerateRange = 1f;
+
+    public GameObject playerSprite;
+    public GameObject smoke;
+    public HealthManager healthManager;
+    
+    Rigidbody2D rigidbody2D;
+
+    Vector2 direction;
+    Vector2 targetSpeedVector;
+    protected Vector2 currentSpeedVector;
+
+    int health = 5;
+    int shield = 0;
+    float speed = 5f;
+    float acceleration = 5f;
+
+    void Awake()
+    {
+        rigidbody2D = GetComponent<Rigidbody2D>();
+        healthManager = GameObject.FindGameObjectWithTag("HealthManager").GetComponent<HealthManager>();
+    }
+
+    public void Init(int h, int s, float sp, float ac)
+    {
+        health = h;
+        shield = s;
+        speed = sp;
+        acceleration = ac;
+        healthManager.Initiate(health, shield);
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+        if (followMouseDirectly)
+            FollowMouse();
+        else
+            Move();
+    }
+
+    void Move()
+    {
+        direction = Camera.main.ScreenToWorldPoint(Input.mousePosition + new Vector3(0, 0, 10)) - transform.position;
+        if (direction.magnitude > 0.1f)
+        {
+            Turning();
+            targetSpeedVector = direction.normalized;
+        }
+        else
+        {
+            targetSpeedVector = new Vector2(0, 0);
+        }
+
+        if (direction.magnitude < decelerateRange)
+            targetSpeedVector *= Mathf.Pow(direction.magnitude / decelerateRange, 2);
+
+        //Change Speed Dircetion
+        if ((targetSpeedVector - currentSpeedVector).magnitude < acceleration / speed * Time.deltaTime)
+        {
+            currentSpeedVector = targetSpeedVector;
+        }
+        else
+        {
+            currentSpeedVector += (targetSpeedVector - currentSpeedVector).normalized * acceleration / speed * Time.deltaTime;
+        }
+
+        rigidbody2D.linearVelocity = currentSpeedVector * speed;
+    }
+
+    /// <summary>
+    /// 实时跟随：飞船位置每帧直接等于鼠标位置（限制在镜头内），没有惯性和加速度。
+    /// currentSpeedVector 仍按"实际移动速度 / speed"平滑计算（长度不超过 1），
+    /// 供朝向（Turning）和诱饵技能（CurrentSpeed）使用。
+    /// </summary>
+    void FollowMouse()
+    {
+        if (Time.timeScale <= 0f || Time.deltaTime <= 0f) return; // 暂停时不动
+
+        Camera cam = Camera.main;
+        Vector2 target = cam.ScreenToWorldPoint(Input.mousePosition + new Vector3(0, 0, 10));
+
+        // 限制在镜头可见范围内（鼠标移出窗口时飞船不会飞出屏幕）
+        if (cam.orthographic)
+        {
+            Vector2 c = cam.transform.position;
+            float h = cam.orthographicSize - screenMargin;
+            float w = cam.orthographicSize * cam.aspect - screenMargin;
+            target.x = Mathf.Clamp(target.x, c.x - w, c.x + w);
+            target.y = Mathf.Clamp(target.y, c.y - h, c.y + h);
+        }
+
+        Vector2 delta = target - rigidbody2D.position;
+        rigidbody2D.position = target;
+        transform.position = new Vector3(target.x, target.y, transform.position.z);
+        rigidbody2D.linearVelocity = Vector2.zero;
+
+        // 平滑估算移动方向/速度，避免朝向抖动
+        Vector2 measured = Vector2.ClampMagnitude(delta / Time.deltaTime / Mathf.Max(0.01f, speed), 1f);
+        currentSpeedVector = Vector2.Lerp(currentSpeedVector, measured, 1f - Mathf.Exp(-turnSmoothing * Time.deltaTime));
+        if (currentSpeedVector.magnitude > 0.05f)
+            Turning();
+    }
+
+    [Header("实时跟随")]
+    [Tooltip("true：飞船实时跟随鼠标（无惯性）；false：使用原来的惯性移动")]
+    public bool followMouseDirectly = true;
+    [Tooltip("飞船离屏幕边缘的最小距离")]
+    public float screenMargin = 0.3f;
+    [Tooltip("朝向平滑系数，越大转向越跟手")]
+    public float turnSmoothing = 15f;
+
+    protected virtual void Turning()
+    {
+        if (currentSpeedVector.x > 0)
+            playerSprite.transform.rotation = Quaternion.Euler(0, 0, -Vector2.Angle(Vector2.up, currentSpeedVector));
+        else
+            playerSprite.transform.rotation = Quaternion.Euler(0, 0, Vector2.Angle(Vector2.up, currentSpeedVector));
+    }
+
+    public Vector3 CurrentSpeed()
+    {
+        return currentSpeedVector;
+    }
+
+    public void Die()
+    {
+        Instantiate(smoke, transform.position, transform.rotation);
+        Destroy(gameObject);
+    }
+}

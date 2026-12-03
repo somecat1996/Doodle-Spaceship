@@ -1,0 +1,129 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using System.Xml;
+using UnityEngine.UI;
+
+public class Ships : MonoBehaviour
+{
+    public ShipPrefab[] shipPrefabs;
+    public Button next;
+    public Button previous;
+
+    Dictionary<string, GameObject> shipPrefabDict;
+    List<string> names;
+    int index;
+    // Start is called before the first frame update
+    void Awake()
+    {
+        shipPrefabDict = new Dictionary<string, GameObject>();
+        names = new List<string>();
+        for (int i = 0; i < shipPrefabs.Length; i++)
+        {
+            if (!shipPrefabDict.ContainsKey(shipPrefabs[i].name))
+            {
+                shipPrefabDict.Add(shipPrefabs[i].name, shipPrefabs[i].prefab);
+                names.Add(shipPrefabs[i].name);
+            }
+        }
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+
+    }
+
+    public void InitShip(XmlNode settings)
+    {
+        foreach (XmlNode setting in settings.ChildNodes)
+        {
+            Debug.Log(setting);
+            shipPrefabDict[setting.Name].SetActive(true);
+            shipPrefabDict[setting.Name].GetComponent<AttributeController>().Init(setting);
+        }
+    }
+
+    public void SetActiveShip(string name)
+    {
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (name == names[i])
+            {
+                shipPrefabDict[name].SetActive(true);
+                index = i;
+            }
+            else
+            {
+                shipPrefabDict[names[i]].SetActive(false);
+            }
+        }
+        if (index == 0)
+        {
+            previous.interactable = false;
+        }
+        else
+        {
+            previous.interactable = true;
+        }
+
+        if (index == names.Count - 1)
+        {
+            next.interactable = false;
+        }
+        else
+        {
+            next.interactable = true;
+        }
+    }
+
+    public void SetSelectedShip(string name)
+    {
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (name == names[i])
+            {
+                shipPrefabDict[name].GetComponent<AttributeController>().Selected();
+            }
+            else
+            {
+                shipPrefabDict[names[i]].GetComponent<AttributeController>().UnSelected();
+            }
+        }
+    }
+
+    public void ChangeIndex(int d)
+    {
+        shipPrefabDict[names[index]].SetActive(false);
+        index += d;
+        if (index == 0)
+        {
+            previous.interactable = false;
+        }
+        else
+        {
+            previous.interactable = true;
+        }
+
+        if (index == names.Count - 1)
+        {
+            next.interactable = false;
+        }
+        else
+        {
+            next.interactable = true;
+        }
+
+        shipPrefabDict[names[index]].SetActive(true);
+    }
+
+    public int GetPrice(string name)
+    {
+        return shipPrefabDict[name].GetComponent<AttributeController>().Price();
+    }
+
+    public void Buy(string name)
+    {
+        shipPrefabDict[name].GetComponent<AttributeController>().Buy();
+    }
+}
