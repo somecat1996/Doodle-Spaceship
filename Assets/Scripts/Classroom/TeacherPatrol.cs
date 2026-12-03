@@ -376,10 +376,10 @@ public class TeacherPatrol : MonoBehaviour
     {
         if (player == null)
         {
-            GameObject go = GameObject.FindGameObjectWithTag("Player");
-            if (go != null)
+            Transform t = TargetService.PlayerTransform;
+            if (t != null)
             {
-                player = go.transform;
+                player = t;
                 hadPlayer = true;
             }
         }
@@ -401,7 +401,7 @@ public class TeacherPatrol : MonoBehaviour
         if (hadPlayer && player == null) return true;
         if (gameController == null && !searchedController)
         {
-            gameController = FindAnyObjectByType<GameController>();
+            gameController = TargetService.GameController;
             searchedController = gameController != null || Time.timeSinceLevelLoad > 2f; // 开局后仍找不到就不再每帧找
         }
         if (gameController != null && gameController.endPanel != null && gameController.endPanel.activeInHierarchy) return true;

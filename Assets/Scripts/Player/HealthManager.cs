@@ -12,6 +12,16 @@ public class HealthManager : MonoBehaviour
     GameController gameController;
     List<GameObject> healthPoints;
 
+    void OnEnable()
+    {
+        TargetService.RegisterHealthManager(this);
+    }
+
+    void OnDisable()
+    {
+        TargetService.UnregisterHealthManager(this);
+    }
+
     private void Start()
     {
         gameController = GameObject.FindGameObjectWithTag("GameController").GetComponent<GameController>();
@@ -56,7 +66,9 @@ public class HealthManager : MonoBehaviour
                 healthPoints[health].GetComponent<Animator>().SetInteger("Status", 0);
                 if (health <= 0)
                 {
-                    GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerController>().Die();
+                    GameObject p = TargetService.Player;
+                    PlayerController pc = p != null ? p.GetComponent<PlayerController>() : null;
+                    if (pc != null) pc.Die();
                     gameController.End();
                     return;
                 }

@@ -50,10 +50,10 @@ public class EnemyDog : BasicEnemy, Sensor
 
             if (!aggressive)
             {
-                // 感应：优先诱饵，其次玩家（每帧只查一次诱饵）
-                GameObject bait = GameObject.FindGameObjectWithTag("Bait");
-                if (bait && (transform.position - bait.transform.position).magnitude <= sensorRange)
-                    Activate(bait.transform.position);
+                // 感应：优先诱饵（最近的一个），其次玩家
+                Transform bait = TargetService.NearestBait(transform.position);
+                if (bait != null && (transform.position - bait.position).magnitude <= sensorRange)
+                    Activate(bait.position);
                 else if (player && (transform.position - player.transform.position).magnitude <= sensorRange)
                     Activate(player.transform.position);
             }
@@ -71,9 +71,9 @@ public class EnemyDog : BasicEnemy, Sensor
         }
         else if (inPosition)
         {
-            GameObject bait = GameObject.FindGameObjectWithTag("Bait");
-            if (bait)
-                direction = (bait.transform.position - transform.position).normalized;
+            Transform bait = TargetService.NearestBait(transform.position);
+            if (bait != null)
+                direction = (bait.position - transform.position).normalized;
             else if (player)
                 direction = (player.transform.position - transform.position).normalized;
             Rotate(direction);
@@ -156,8 +156,7 @@ public class EnemyDog : BasicEnemy, Sensor
 
     static GameController FindController()
     {
-        GameObject go = GameObject.FindGameObjectWithTag("GameController");
-        return go ? go.GetComponent<GameController>() : null;
+        return TargetService.GameController;
     }
 
     public void Activate(Vector3 dest)

@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class BasicBullet : MonoBehaviour, Damage
+public class BasicBullet : MonoBehaviour, Damage, IPoolable
 {
     public int damage = 1;
     public int speed = 4;
@@ -19,19 +19,56 @@ public class BasicBullet : MonoBehaviour, Damage
     protected GameObject player;
     protected bool activate;
     protected float lifeTimer;
+
+    // 对象池：出池复用时 Start 不会再执行，用这个标记在第一次 Update 里补做初始化
+    protected bool needsInit;
+    bool dying;              // 本帧已调用过 Die，等待回池/销毁
+    string initialTag;
+    int baseDamage, baseSpeed;
+    bool baseCaptured;
+
+    protected virtual void Awake()
+    {
+        initialTag = gameObject.tag;
+    }
+
     // Start is called before the first frame update
     protected void Start()
     {
-        player = GameObject.FindGameObjectWithTag("Player");
+        InitBullet();
+    }
+
+    /// <summary>原 Start 的初始化逻辑；新建实例在 Start 里调用，池复用的实例在第一次 Update 里调用。</summary>
+    protected virtual void InitBullet()
+    {
+        needsInit = false;
+        CaptureBaseStats();
+        player = TargetService.Player;
         rigidbody2D = GetComponent<Rigidbody2D>();
         activate = false;
         lifeTimer = 0;
-        direction = player.transform.position - transform.position;
+        if (player != null)
+            direction = player.transform.position - transform.position;
+    }
+
+    /// <summary>池复用的实例在第一次 Update 里补做初始化。</summary>
+    protected void EnsureInit()
+    {
+        if (needsInit) InitBullet();
+    }
+
+    protected void CaptureBaseStats()
+    {
+        if (baseCaptured) return;
+        baseCaptured = true;
+        baseDamage = damage;
+        baseSpeed = speed;
     }
 
     // Update is called once per frame
     protected virtual void Update()
     {
+        EnsureInit();
         Move();
     }
 
@@ -39,10 +76,10 @@ public class BasicBullet : MonoBehaviour, Damage
     {
         if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
         {
-            if (GameObject.FindGameObjectWithTag("Bait"))
-                direction = (GameObject.FindGameObjectWithTag("Bait").transform.position - transform.position).normalized;
-            else
-                direction = (player.transform.position - transform.position).normalized;
+            // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
+            Transform target = TargetService.GetAimTarget(transform.position);
+            if (target != null)
+                direction = (target.position - transform.position).normalized;
             Turning();
             targetSpeedVector = direction.normalized;
             
@@ -79,6 +116,7 @@ public class BasicBullet : MonoBehaviour, Damage
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
+        EnsureInit(); // 池复用的子弹可能在第一次 Update 前就收到物理回调，先补做初始化（新建实例的 Start 也总在回调之前）
         if (activate) 
             if (collision.tag == "Enemy" || collision.tag == "Player" || collision.tag == "Bait")
             {
@@ -88,6 +126,7 @@ public class BasicBullet : MonoBehaviour, Damage
 
     private void OnTriggerExit2D(Collider2D collision)
     {
+        EnsureInit();
         if (!activate)
             if (collision.tag == "Enemy")
             {
@@ -107,8 +146,53 @@ public class BasicBullet : MonoBehaviour, Damage
     // 墨线：改为 public，供画圈清除子弹时调用
     public void Die()
     {
-        Instantiate(smoke, transform.position, transform.rotation);
-        Destroy(gameObject);
+        if (dying) return; // 同一帧内重复调用（例如同时碰到敌人和玩家）只生效一次
+        dying = true;
+        ObjectPool.Spawn(smoke, transform.position, transform.rotation);
+        // 反弹过的子弹可能被局内成长（RunManager）按引用记录过，直接销毁，不回池复用，避免复用后被当成"已加成"
+        if (reflected)
+            Destroy(gameObject);
+        else
+            ObjectPool.Release(gameObject, true); // 延迟到本帧末尾回池，和 Destroy 的时机一致
+    }
+
+    // ===== 对象池 =====
+
+    public virtual void OnSpawnedFromPool(bool reused)
+    {
+        if (!reused) return; // 新实例走 Awake/Start
+        ResetPooledState();
+        needsInit = true;
+    }
+
+    public virtual void OnReturnedToPool()
+    {
+        ResetPooledState();
+    }
+
+    /// <summary>把运行中会变的状态恢复成刚从预制体创建时的样子。</summary>
+    protected virtual void ResetPooledState()
+    {
+        dying = false;
+        activate = false;
+        lifeTimer = 0f;
+        reflected = false;
+        reflectLockUntil = -1f;
+        direction = Vector2.zero;
+        targetSpeedVector = Vector2.zero;
+        currentSpeedVector = Vector2.zero;
+        if (baseCaptured)
+        {
+            damage = baseDamage;
+            speed = baseSpeed;
+        }
+        if (initialTag != null && !gameObject.CompareTag(initialTag)) gameObject.tag = initialTag;
+        if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
+        if (rigidbody2D != null)
+        {
+            rigidbody2D.linearVelocity = Vector2.zero;
+            rigidbody2D.angularVelocity = 0f;
+        }
     }
 
     // ===== 墨线原型新增 =====
@@ -129,6 +213,7 @@ public class BasicBullet : MonoBehaviour, Damage
     /// </summary>
     public void Reflect(Vector2 normal, float lockTime = 0.1f)
     {
+        EnsureInit(); // 否则随后补做的初始化会覆盖反弹结果
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null || normal.sqrMagnitude < 1e-10f) return;
 
@@ -154,6 +239,7 @@ public class BasicBullet : MonoBehaviour, Damage
     /// </summary>
     public void Redirect(Vector2 dir, float lockTime)
     {
+        EnsureInit();
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null || dir.sqrMagnitude < 1e-10f) return;
         currentSpeedVector = dir.normalized;

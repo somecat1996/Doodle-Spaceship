@@ -296,7 +296,7 @@ public class InkSystem : MonoBehaviour
         if (!inkEnabled) return;
 
         if (player == null)
-            player = GameObject.FindGameObjectWithTag("Player");
+            player = TargetService.Player; // 玩家死亡后不再每帧按标签查找
 
         UpdatePenSpeed();
         UpdateStroke();
@@ -558,10 +558,7 @@ public class InkSystem : MonoBehaviour
         }
 
         if (gameController == null)
-        {
-            GameObject gc = GameObject.FindGameObjectWithTag("GameController");
-            if (gc != null) gameController = gc.GetComponent<GameController>();
-        }
+            gameController = TargetService.GameController;
 
         int enemiesHit = 0;
         BasicEnemy[] enemies = FindObjectsByType<BasicEnemy>(FindObjectsSortMode.None);

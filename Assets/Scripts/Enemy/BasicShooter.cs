@@ -36,7 +36,8 @@ public class BasicShooter : BasicEnemy, Shooter
         if (collision.tag == "Bullet" || collision.tag == "Player")
         {
             Hurt(collision.gameObject.GetComponent<Damage>().Damage());
-            GameObject.FindGameObjectWithTag("GameController").GetComponent<GameController>().AddMoney(money);
+            GameController gc = TargetService.GameController;
+            if (gc != null) gc.AddMoney(money);
         }
     }
 
@@ -46,7 +47,7 @@ public class BasicShooter : BasicEnemy, Shooter
         if (shootTimer >= shootTime)
         {
             shootTimer = 0;
-            Instantiate(bullet, transform.position, transform.rotation);
+            ObjectPool.Spawn(bullet, transform.position, transform.rotation);
         }
     }
 }

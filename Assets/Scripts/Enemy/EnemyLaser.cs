@@ -76,8 +76,8 @@ public class EnemyLaser : EnemyPrism
 
     Vector2 TargetDirection()
     {
-        GameObject bait = GameObject.FindGameObjectWithTag("Bait");
-        Vector3 target = bait != null ? bait.transform.position : (player != null ? player.transform.position : transform.position + Vector3.right);
+        Transform bait = TargetService.NearestBait(transform.position);
+        Vector3 target = bait != null ? bait.position : (player != null ? player.transform.position : transform.position + Vector3.right);
         Vector2 d = target - transform.position;
         return d.sqrMagnitude > 1e-6f ? d.normalized : aimDir;
     }
@@ -170,10 +170,7 @@ public class EnemyLaser : EnemyPrism
                         int money = e.money;
                         e.Hurt(damage);
                         if (gameController == null)
-                        {
-                            GameObject gc = GameObject.FindGameObjectWithTag("GameController");
-                            if (gc != null) gameController = gc.GetComponent<GameController>();
-                        }
+                            gameController = TargetService.GameController;
                         if (gameController != null) gameController.AddMoney(money);
                     }
                     continue;

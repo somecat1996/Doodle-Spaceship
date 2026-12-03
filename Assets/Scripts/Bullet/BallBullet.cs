@@ -11,10 +11,10 @@ public class BallBullet : BasicBullet
 
         if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
         {
-            if (GameObject.FindGameObjectWithTag("Bait"))
-                direction = (GameObject.FindGameObjectWithTag("Bait").transform.position - transform.position).normalized;
-            else
-                direction = (player.transform.position - transform.position).normalized;
+            // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
+            Transform target = TargetService.GetAimTarget(transform.position);
+            if (target != null)
+                direction = (target.position - transform.position).normalized;
             targetSpeedVector = direction.normalized;
 
             //Change Speed Dircetion

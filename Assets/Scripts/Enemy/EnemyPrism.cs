@@ -18,7 +18,7 @@ public class EnemyPrism : BasicShooter
     // 改为 virtual：散弹/激光敌人复用同一套蓄力动画，在动画事件里各自开火
     public virtual void ShootPrism()
     {
-        Instantiate(bullet, transform.position, transform.rotation);
+        ObjectPool.Spawn(bullet, transform.position, transform.rotation);
     }
 
     public void CanShoot()

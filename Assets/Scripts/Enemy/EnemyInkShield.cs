@@ -55,10 +55,7 @@ public class EnemyInkShield : EnemyPrism
 
         Hurt(dmg);
         if (gameController == null)
-        {
-            GameObject gc = GameObject.FindGameObjectWithTag("GameController");
-            if (gc != null) gameController = gc.GetComponent<GameController>();
-        }
+            gameController = TargetService.GameController;
         if (gameController != null) gameController.AddMoney(money);
     }
 
