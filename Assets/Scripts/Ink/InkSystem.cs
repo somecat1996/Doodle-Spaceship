@@ -183,6 +183,17 @@ public class InkSystem : MonoBehaviour
     public int? SortingLayerId { get { return sortingLayerId; } }
     public float Ink { get { return ink; } }
 
+    /// <summary>
+    /// 设置墨水上限和每秒恢复量（例如由飞船升级决定）。
+    /// refill 为 true 时把当前墨水装满到新上限，否则只把当前墨水截断到新上限以内。
+    /// </summary>
+    public void SetInkStats(float newMaxInk, float newRegenPerSecond, bool refill)
+    {
+        maxInk = Mathf.Max(0.1f, newMaxInk);
+        inkRegenPerSecond = Mathf.Max(0f, newRegenPerSecond);
+        ink = refill ? maxInk : Mathf.Min(ink, maxInk);
+    }
+
     /// <summary>当前场景中的墨线系统（可能为 null）。</summary>
     public static InkSystem Instance { get; private set; }
 

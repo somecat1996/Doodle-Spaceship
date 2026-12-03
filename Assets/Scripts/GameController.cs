@@ -273,21 +273,8 @@ public class GameController : MonoBehaviour
         InkSystem ink = InkSystem.Instance;
         if (ink == null) yield break;
 
-        ink.maxInk = Mathf.Max(0.1f, maxInk);
-        ink.inkRegenPerSecond = Mathf.Max(0f, inkRegen);
-        RefillInk(ink);
-    }
-
-    /// <summary>
-    /// 开局时让墨水按新的上限装满。InkSystem 在 Awake 中按旧的 maxInk 装满，且没有公开接口修改当前墨水，
-    /// 这里通过反射写入私有字段 ink；字段不存在（被改名）时跳过，墨水会自然恢复到新上限。
-    /// </summary>
-    static void RefillInk(InkSystem ink)
-    {
-        System.Reflection.FieldInfo field = typeof(InkSystem).GetField("ink",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        if (field != null && field.FieldType == typeof(float))
-            field.SetValue(ink, ink.maxInk);
+        // 开局按新上限装满墨水
+        ink.SetInkStats(maxInk, inkRegen, true);
     }
 
     public void AddMoney(int n)
