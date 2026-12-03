@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using System.Xml;
-using System.IO;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -12,45 +10,30 @@ public class MenuController : MonoBehaviour
     public Ships shipsPanel;
     public Props propsPanel;
 
-    XmlDocument xml;
     int money;
     private void Start()
     {
-        LoadXml();
+        LoadSave();
     }
 
-    void LoadXml()
+    // 存档统一由 SaveSystem 读写（persistentDataPath/save.json）；菜单的购买、选择会立即写盘，战斗场景读的是同一份数据
+    void LoadSave()
     {
-        // string path = Application.dataPath + "/data.xml";
-        string path = Path.Combine(Application.streamingAssetsPath, "data.xml");
-        xml = new XmlDocument();
-        xml.Load(path);
-        ShipSaveData.Migrate(xml); // 旧存档（speed/acceleration）在内存中迁移为 ink/inkRegen，之后保存时写入新结构
-        XmlNode root = xml.SelectSingleNode("data");
-        XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
-        XmlNode shipSettings = root.SelectSingleNode("ShipSettings");
-        shipsPanel.InitShip(shipSettings);
-        XmlNode skillSettings = root.SelectSingleNode("SkillSettings");
-        propsPanel.InitProp(skillSettings);
+        SaveData data = SaveSystem.Data;
+        shipsPanel.InitShip(data.ships);
+        propsPanel.InitProp(data.skills);
 
-        string activeShip = activeSettings.SelectSingleNode("ActiveShip").InnerText;
-        shipsPanel.SetActiveShip(activeShip);
-        shipsPanel.SetSelectedShip(activeShip);
-        string activeSkill = activeSettings.SelectSingleNode("ActiveSkill").InnerText;
-        propsPanel.SetActiveProp(activeSkill);
-        propsPanel.SetSelectedProp(activeSkill);
-        money = (int.Parse(activeSettings.SelectSingleNode("Money").InnerText));
+        shipsPanel.SetActiveShip(data.activeShip);
+        shipsPanel.SetSelectedShip(data.activeShip);
+        propsPanel.SetActiveProp(data.activeSkill);
+        propsPanel.SetSelectedProp(data.activeSkill);
+        RefreshWallet();
+    }
+
+    void RefreshWallet()
+    {
+        money = SaveSystem.Coins;
         wallet.text = money.ToString();
-    }
-
-    void SaveWallet()
-    {
-        string path = Application.dataPath + "/data.xml";
-        XmlNode root = xml.SelectSingleNode("data");
-        XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
-        activeSettings.SelectSingleNode("Money").InnerText = money.ToString();
-
-        xml.Save(path);
     }
 
     public void StartGame()
@@ -65,69 +48,29 @@ public class MenuController : MonoBehaviour
 
     public void SelectShip(string name)
     {
-
-        XmlNode root = xml.SelectSingleNode("data");
-        XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
-        activeSettings.SelectSingleNode("ActiveShip").InnerText = name;
-
-        string path = Application.dataPath + "/data.xml";
-        xml.Save(path);
+        SaveSystem.SelectShip(name);
     }
-
 
     public void BuyShip(string name)
     {
-        if (money >= shipsPanel.GetPrice(name))
+        if (SaveSystem.TryBuyShip(name))
         {
-            money -= shipsPanel.GetPrice(name);
-            wallet.text = money.ToString();
-            SaveWallet();
             shipsPanel.Buy(name);
-
-            XmlNode root = xml.SelectSingleNode("data");
-            XmlNode shipSettings = root.SelectSingleNode("ShipSettings");
-            ((XmlElement)shipSettings.SelectSingleNode(name)).SetAttribute("available", "true");
-
-            string path = Application.dataPath + "/data.xml";
-            xml.Save(path);
-        }
-        else
-        {
-
+            RefreshWallet();
         }
     }
 
     public void SelectSkill(string name)
     {
-
-        XmlNode root = xml.SelectSingleNode("data");
-        XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
-        activeSettings.SelectSingleNode("ActiveSkill").InnerText = name;
-
-        string path = Application.dataPath + "/data.xml";
-        xml.Save(path);
+        SaveSystem.SelectSkill(name);
     }
-
 
     public void BuySkill(string name)
     {
-        if (money >= propsPanel.GetPrice(name))
+        if (SaveSystem.TryBuySkill(name))
         {
-            money -= propsPanel.GetPrice(name);
-            wallet.text = money.ToString();
-            SaveWallet();
             propsPanel.Buy(name);
-
-            XmlNode root = xml.SelectSingleNode("data");
-            XmlNode shipSettings = root.SelectSingleNode("SkillSettings");
-            ((XmlElement)shipSettings.SelectSingleNode(name)).SetAttribute("available", "true");
-
-            string path = Application.dataPath + "/data.xml";
-            xml.Save(path);
-        }
-        else
-        {
-
+            RefreshWallet();
         }
     }
 }

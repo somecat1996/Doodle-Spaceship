@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using System.Xml;
 using UnityEngine.UI;
 
 public class Props : MonoBehaviour
@@ -34,13 +33,14 @@ public class Props : MonoBehaviour
 
     }
 
-    public void InitProp(XmlNode settings)
+    public void InitProp(List<SkillSave> skills)
     {
-        foreach (XmlNode setting in settings.ChildNodes)
+        foreach (SkillSave skill in skills)
         {
-            Debug.Log(setting);
-            propPrefabDict[setting.Name].SetActive(true);
-            propPrefabDict[setting.Name].GetComponent<PropController>().Init(setting);
+            GameObject go;
+            if (!propPrefabDict.TryGetValue(skill.name, out go) || go == null) continue; // 菜单里没有对应 UI 的技能跳过
+            go.SetActive(true);
+            go.GetComponent<PropController>().Init(skill);
         }
     }
 

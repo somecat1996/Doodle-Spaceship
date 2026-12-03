@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using System.Xml;
 using UnityEngine.UI;
 
 public class PropController : MonoBehaviour
@@ -26,10 +25,10 @@ public class PropController : MonoBehaviour
 
     }
 
-    public void Init(XmlNode settings)
+    public void Init(SkillSave settings)
     {
-        avaliable = ((XmlElement)settings).GetAttribute("available") == "true";
-        price = int.Parse(((XmlElement)settings).GetAttribute("price"));
+        avaliable = settings.unlocked;
+        price = settings.price; // 解锁价格
         if (avaliable)
         {
             select.gameObject.SetActive(true);

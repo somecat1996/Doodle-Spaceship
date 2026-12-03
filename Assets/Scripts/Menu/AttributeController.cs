@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Xml;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
@@ -33,10 +32,10 @@ public class AttributeController : MonoBehaviour
         
     }
 
-    public void Init(XmlNode settings)
+    public void Init(ShipSave settings)
     {
-        avaliable = ((XmlElement)settings).GetAttribute("available") == "true";
-        price = int.Parse(settings.SelectSingleNode("price").InnerText);
+        avaliable = settings.unlocked;
+        price = settings.price;
         if (avaliable)
         {
             select.gameObject.SetActive(true);
@@ -50,13 +49,16 @@ public class AttributeController : MonoBehaviour
             priceText.text = "BUY: " + price.ToString();
         }
 
-        health.Init(int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("level")), int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("max")));
-        shield.Init(int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("level")), int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("max")));
-        int level, max;
-        ShipSaveData.ReadLevel((XmlElement)settings, ShipSaveData.InkNode, out level, out max);
-        ink.Init(level, max);
-        ShipSaveData.ReadLevel((XmlElement)settings, ShipSaveData.InkRegenNode, out level, out max);
-        inkRegen.Init(level, max);
+        InitStat(health, settings.health);
+        InitStat(shield, settings.shield);
+        InitStat(ink, settings.ink);
+        InitStat(inkRegen, settings.inkRegen);
+    }
+
+    static void InitStat(AttributeUI ui, StatSave stat)
+    {
+        if (ui == null || stat == null) return;
+        ui.Init(stat.ClampedLevel, stat.max);
     }
 
     public void Selected()

@@ -3,11 +3,11 @@ using System.Globalization;
 using System.Xml;
 
 /// <summary>
-/// 存档（data.xml）中飞船属性的读取与旧结构迁移。
+/// 旧 XML 存档（data.xml）中飞船属性的结构迁移，以及墨水属性的默认表。
 /// 旧存档的每艘飞船有 speed / acceleration 两项，玩家移动改为实时跟随鼠标后已无效，
 /// 现改为墨水相关的 ink（墨水上限）和 inkRegen（每秒墨水恢复）。
-/// 加载存档后先调用 Migrate：缺少新节点时按默认表补上，并把旧节点删掉。
-/// 菜单和游戏场景都会调用，所以无论读到新旧哪种存档都不会报错。
+/// 现在存档统一由 SaveSystem 读写（JSON），这里只被 LegacySaveImporter 在解析旧 XML 时调用：
+/// Migrate 在内存中补上新节点并删掉旧节点；默认表也被 SaveSystem 用来补齐缺失的属性。
 /// </summary>
 public static class ShipSaveData
 {
@@ -123,29 +123,6 @@ public static class ShipSaveData
             changed = true;
         }
         return changed;
-    }
-
-    /// <summary>读取一项属性的最终值：基础值 + 每级增量 × 等级。节点缺失或格式错误时用默认表。</summary>
-    public static float ReadStat(XmlElement ship, string stat)
-    {
-        StatDefault d = GetDefault(ShipName(ship), stat);
-        XmlElement node = ship.SelectSingleNode(stat) as XmlElement;
-        if (node == null) return d.baseValue;
-
-        float baseValue = ParseFloat(node.InnerText, d.baseValue);
-        float upgrade = ParseFloat(node.GetAttribute("upgrade"), d.upgrade);
-        int max = ParseInt(node.GetAttribute("max"), d.max);
-        int level = Clamp(ParseInt(node.GetAttribute("level"), 0), 0, max);
-        return baseValue + upgrade * level;
-    }
-
-    /// <summary>读取一项属性的等级和最大等级（菜单显示星星用）。</summary>
-    public static void ReadLevel(XmlElement ship, string stat, out int level, out int max)
-    {
-        StatDefault d = GetDefault(ShipName(ship), stat);
-        XmlElement node = ship.SelectSingleNode(stat) as XmlElement;
-        max = node != null ? ParseInt(node.GetAttribute("max"), d.max) : d.max;
-        level = node != null ? Clamp(ParseInt(node.GetAttribute("level"), 0), 0, max) : 0;
     }
 
     static string ShipName(XmlElement ship)

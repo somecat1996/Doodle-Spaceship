@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Xml;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,7 +14,6 @@ public class SkillBait : MonoBehaviour, SkillController
     bool available;
     GameObject player;
     int health;
-    int price;
     // Start is called before the first frame update
     void Start()
     {
@@ -59,16 +57,10 @@ public class SkillBait : MonoBehaviour, SkillController
         }
     }
 
-    public void Init(XmlElement settings)
+    public void Init(SkillSave settings)
     {
-        coolingTime = float.Parse(((XmlNode)settings.SelectSingleNode("cooling")).InnerText);
-        health = int.Parse(((XmlNode)settings.SelectSingleNode("health")).InnerText);
-        price = int.Parse(((XmlNode)settings.SelectSingleNode("price")).InnerText);
-    }
-
-    public int Price()
-    {
-        return price;
+        coolingTime = settings.GetStat("cooling", coolingTime);
+        health = Mathf.RoundToInt(settings.GetStat("health", health));
     }
 
     public bool Available()

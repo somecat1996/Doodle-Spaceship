@@ -1,13 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Xml;
 using UnityEngine;
 
+// 技能释放只看冷却（Available），不再花金币；技能的解锁价格在 SkillSave.price 里，只在菜单购买时使用
 interface SkillController
 {
     public void Enable();
-    public void Init(XmlElement settings);
-    public int Price();
+    public void Init(SkillSave settings);
     public bool Available();
 }
 
@@ -24,11 +23,9 @@ public class SkillManager : MonoBehaviour
 
     SkillController activeController;
     Dictionary<string, GameObject> skillPrefabDict;
-    GameController gameController;
     // Start is called before the first frame update
     void Awake()
     {
-        gameController = GameObject.FindGameObjectWithTag("GameController").GetComponent<GameController>();
         skillPrefabDict = new Dictionary<string, GameObject>();
         for (int i = 0; i < skillList.Length; i++)
         {
@@ -44,22 +41,25 @@ public class SkillManager : MonoBehaviour
     {
         if (activeController != null && Input.GetKeyDown(KeyCode.Mouse0))
         {
-            if (activeController.Available() && gameController.UseSkill(activeController.Price()))
+            if (activeController.Available())
                 activeController.Enable();
         }
     }
 
     public void ActiveSkill(string name)
     {
-        if (name.Length > 0)
+        GameObject go;
+        if (!string.IsNullOrEmpty(name) && skillPrefabDict.TryGetValue(name, out go) && go != null)
         {
             activeController = skillPrefabDict[name].GetComponent<SkillController>();
             skillPrefabDict[name].SetActive(true);
         }
     }
 
-    public void InitSkill(XmlElement settings)
+    public void InitSkill(SkillSave settings)
     {
-        skillPrefabDict[settings.GetAttribute("name")].GetComponent<SkillController>().Init(settings);
+        GameObject go;
+        if (settings == null || !skillPrefabDict.TryGetValue(settings.name, out go) || go == null) return;
+        go.GetComponent<SkillController>().Init(settings);
     }
 }

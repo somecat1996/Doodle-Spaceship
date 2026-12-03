@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Xml;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,7 +12,6 @@ public class SkillShield : MonoBehaviour, SkillController
     bool available;
     HealthManager health;
     int shieldNum;
-    int price;
     // Start is called before the first frame update
     void Start()
     {
@@ -49,16 +47,10 @@ public class SkillShield : MonoBehaviour, SkillController
         }
     }
 
-    public void Init(XmlElement settings)
+    public void Init(SkillSave settings)
     {
-        coolingTime = float.Parse(((XmlNode)settings.SelectSingleNode("cooling")).InnerText);
-        shieldNum = int.Parse(((XmlNode)settings.SelectSingleNode("number")).InnerText);
-        price = int.Parse(((XmlNode)settings.SelectSingleNode("price")).InnerText);
-    }
-
-    public int Price()
-    {
-        return price;
+        coolingTime = settings.GetStat("cooling", coolingTime);
+        shieldNum = Mathf.RoundToInt(settings.GetStat("number", shieldNum));
     }
 
     public bool Available()

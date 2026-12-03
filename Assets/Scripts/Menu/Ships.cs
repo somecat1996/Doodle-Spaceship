@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using System.Xml;
 using UnityEngine.UI;
 
 public class Ships : MonoBehaviour
@@ -34,13 +33,14 @@ public class Ships : MonoBehaviour
 
     }
 
-    public void InitShip(XmlNode settings)
+    public void InitShip(List<ShipSave> ships)
     {
-        foreach (XmlNode setting in settings.ChildNodes)
+        foreach (ShipSave ship in ships)
         {
-            Debug.Log(setting);
-            shipPrefabDict[setting.Name].SetActive(true);
-            shipPrefabDict[setting.Name].GetComponent<AttributeController>().Init(setting);
+            GameObject go;
+            if (!shipPrefabDict.TryGetValue(ship.name, out go) || go == null) continue; // 菜单里没有对应 UI 的飞船跳过
+            go.SetActive(true);
+            go.GetComponent<AttributeController>().Init(ship);
         }
     }
 
