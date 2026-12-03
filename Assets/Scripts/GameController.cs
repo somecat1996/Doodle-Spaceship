@@ -51,6 +51,18 @@ public class GameController : MonoBehaviour
     bool pause;
     bool end;
 
+    // ===== 纸页结构钩子（PageDirector 使用）=====
+    /// <summary>是否推进普通刷怪。纸页的 Boss 阶段/翻页时关闭。</summary>
+    public bool SpawningEnabled { get; set; } = true;
+    /// <summary>本局是否已结束（结算面板已打开）。</summary>
+    public bool IsEnded { get { return end; } }
+    /// <summary>是否处于 Esc 暂停。</summary>
+    public bool IsPaused { get { return pause; } }
+    SpawnSettings activeSpawnSettings;   // 当前页使用的刷怪参数（null = 用 spawnSettings）
+    float activeIntervalScale = 1f;      // 当前页的生成间隔倍率
+    bool enemyListMerged;
+    bool countdownColorsCaptured;
+
     int wallet;
     int score;
     // 目标服务：敌人加钱等通过 TargetService 取 GameController
@@ -90,7 +102,7 @@ public class GameController : MonoBehaviour
         if (!end)
         {
             // 暂停（timeScale = 0）时不推进刷怪计时
-            if (!pause && Time.timeScale > 0f)
+            if (!pause && Time.timeScale > 0f && SpawningEnabled)
                 UpdateSpawning(Time.deltaTime);
 
             if (Input.GetKeyUp(KeyCode.Escape))
@@ -107,16 +119,56 @@ public class GameController : MonoBehaviour
     void InitSpawner()
     {
         // 不改场景：把 Resources/ExtraEnemies 名单里的敌人（目前是 Dog）追加到 enemyList 末尾
-        enemyList = ExtraEnemyRoster.Merge(enemyList);
+        if (!enemyListMerged)
+        {
+            enemyList = ExtraEnemyRoster.Merge(enemyList);
+            enemyListMerged = true;
+        }
         List<string> names = new List<string>();
         if (enemyList != null)
             foreach (GameObject e in enemyList)
                 names.Add(e != null ? e.name : "");
         int seed = spawnSeed != 0 ? spawnSeed : System.Environment.TickCount;
-        spawnDirector = new SpawnDirector(spawnSettings, names, generateTime, spawnRampSeconds, minGenerateTime, seed);
+        SpawnSettings settings = ActiveSpawnSettings;
+        float scale = Mathf.Max(0.05f, activeIntervalScale);
+        spawnDirector = new SpawnDirector(settings, names, generateTime * scale, spawnRampSeconds, minGenerateTime * scale, seed);
         aliveEnemies.Clear();
-        if (countdownImage != null) countdownImageColor = countdownImage.color;
-        if (countdownText != null) countdownTextColor = countdownText.color;
+        // 只在第一次记录原始颜色（换页重建刷怪时 UI 可能还是预警红色）
+        if (!countdownColorsCaptured)
+        {
+            countdownColorsCaptured = true;
+            if (countdownImage != null) countdownImageColor = countdownImage.color;
+            if (countdownText != null) countdownTextColor = countdownText.color;
+        }
+    }
+
+    SpawnSettings ActiveSpawnSettings { get { return activeSpawnSettings ?? spawnSettings; } }
+
+    /// <summary>
+    /// 纸页结构：用新的刷怪参数从 0 秒重新开始刷怪（解锁、高峰、加速都重新计时），并打开刷怪。
+    /// settings 为 null 时用 Inspector 里的 spawnSettings；intervalScale 乘到 generateTime 和 minGenerateTime 上。
+    /// </summary>
+    public void RestartSpawner(SpawnSettings settings, float intervalScale)
+    {
+        activeSpawnSettings = settings;
+        activeIntervalScale = intervalScale;
+        InitSpawner();
+        SpawningEnabled = true;
+    }
+
+    /// <summary>关闭刷怪时把倒计时 UI 清成"空闲"样子。</summary>
+    public void ShowSpawnerIdle()
+    {
+        if (countdownImage != null)
+        {
+            countdownImage.fillAmount = 0f;
+            countdownImage.color = countdownImageColor;
+        }
+        if (countdownText != null)
+        {
+            countdownText.text = "-";
+            countdownText.color = countdownTextColor;
+        }
     }
 
     void UpdateSpawning(float dt)
@@ -141,7 +193,7 @@ public class GameController : MonoBehaviour
         if (countdownImage != null)
         {
             countdownImage.fillAmount = spawnDirector.CountdownFill;
-            countdownImage.color = alert ? spawnSettings.warningColor : countdownImageColor;
+            countdownImage.color = alert ? ActiveSpawnSettings.warningColor : countdownImageColor;
         }
         if (countdownText != null)
         {
@@ -157,7 +209,7 @@ public class GameController : MonoBehaviour
                     countdownText.text = spawnDirector.CountdownSeconds.ToString();
                     break;
             }
-            countdownText.color = alert ? spawnSettings.warningColor : countdownTextColor;
+            countdownText.color = alert ? ActiveSpawnSettings.warningColor : countdownTextColor;
         }
     }
 

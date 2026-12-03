@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 单页（一张纸 = 一关）的难度参数。普通阶段沿用 SpawnDirector，每页开始时用这些参数在
+/// GameController.spawnSettings 的基础上派生出一份新的 SpawnSettings 并从 0 秒重新开始刷怪。
+/// </summary>
+[Serializable]
+public class PageConfig
+{
+    [Tooltip("普通阶段时长（秒），结束后停止刷普通怪，清场后出 Boss")]
+    public float normalDuration = 150f;
+    [Tooltip("生成间隔倍率（乘到 generateTime 和 minGenerateTime 上，越小越密）")]
+    public float intervalScale = 1f;
+    [Tooltip("解锁时间倍率（乘到每种敌人的解锁时间上，越小越早出现强敌）")]
+    public float unlockTimeScale = 1f;
+    [Tooltip("同屏上限加成（加到 maxAliveStart 和 maxAliveLimit 上）")]
+    public int maxAliveBonus = 0;
+    [Tooltip("第一次高峰的时间（秒），<=0 沿用基础设置")]
+    public float firstSurgeTime = 75f;
+    [Tooltip("每次高峰数量加成（加到最少/最多/上限上）")]
+    public int surgeCountBonus = 0;
+
+    public PageConfig() { }
+
+    public PageConfig(float duration, float interval, float unlock, int aliveBonus, float firstSurge, int surgeBonus)
+    {
+        normalDuration = duration;
+        intervalScale = interval;
+        unlockTimeScale = unlock;
+        maxAliveBonus = aliveBonus;
+        firstSurgeTime = firstSurge;
+        surgeCountBonus = surgeBonus;
+    }
+
+    /// <summary>默认 4 页：越往后刷得越密、强敌越早解锁、同屏越多、高峰越早越大。</summary>
+    public static PageConfig[] CreateDefaults()
+    {
+        return new PageConfig[]
+        {
+            new PageConfig(150f, 1.00f, 1.00f, 0, 75f, 0),
+            new PageConfig(150f, 0.85f, 0.60f, 1, 60f, 1),
+            new PageConfig(150f, 0.72f, 0.35f, 2, 50f, 1),
+            new PageConfig(150f, 0.60f, 0.15f, 3, 40f, 2),
+        };
+    }
+
+    /// <summary>在基础刷怪设置上套用本页参数，返回新对象（不修改 baseSettings）。</summary>
+    public SpawnSettings BuildSpawnSettings(SpawnSettings baseSettings)
+    {
+        SpawnSettings b = baseSettings ?? new SpawnSettings();
+        SpawnSettings s = JsonUtility.FromJson<SpawnSettings>(JsonUtility.ToJson(b));
+        float u = Mathf.Max(0f, unlockTimeScale);
+
+        // 解锁表：覆盖表 + 内置默认表合并后整体缩放，写回覆盖表（GetRule 优先查覆盖表）
+        List<EnemySpawnRule> rules = new List<EnemySpawnRule>();
+        HashSet<string> seen = new HashSet<string>();
+        if (b.ruleOverrides != null)
+            foreach (EnemySpawnRule r in b.ruleOverrides)
+            {
+                if (r.name == null || !seen.Add(r.name)) continue;
+                rules.Add(new EnemySpawnRule(r.name, r.unlockTime * u, r.weight));
+            }
+        foreach (EnemySpawnRule r in SpawnSettings.DefaultRules)
+            if (seen.Add(r.name))
+                rules.Add(new EnemySpawnRule(r.name, r.unlockTime * u, r.weight));
+        s.ruleOverrides = rules.ToArray();
+        s.defaultUnlockTime = b.defaultUnlockTime * u;
+
+        s.maxAliveStart = b.maxAliveStart + maxAliveBonus;
+        s.maxAliveLimit = b.maxAliveLimit + maxAliveBonus;
+
+        if (b.firstSurgeTime > 0f && firstSurgeTime > 0f)
+            s.firstSurgeTime = firstSurgeTime;
+        s.surgeMinCount = b.surgeMinCount + surgeCountBonus;
+        s.surgeMaxCount = b.surgeMaxCount + surgeCountBonus;
+        s.surgeCountLimit = b.surgeCountLimit + surgeCountBonus;
+        return s;
+    }
+}
