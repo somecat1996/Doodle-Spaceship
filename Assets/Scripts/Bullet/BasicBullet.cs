@@ -115,6 +115,9 @@ public class BasicBullet : MonoBehaviour, Damage
     protected bool reflected = false;   // 被墨线反弹过后不再追踪
     float reflectLockUntil = -1f;        // 在此时间之前忽略墨线碰撞
 
+    /// <summary>是否被墨线反弹过（墨盾敌人据此判断能否破盾）。</summary>
+    public bool IsReflected { get { return reflected; } }
+
     public bool IsReflectLocked()
     {
         return Time.time < reflectLockUntil;

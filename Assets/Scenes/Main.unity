@@ -1911,6 +1911,8 @@ MonoBehaviour:
   - {fileID: 5232678809729011079, guid: 84b9c3452e5d429abb96b789ab09d3d2, type: 3}
   - {fileID: 5232678809729011079, guid: 21d71b69a25e4c8a8e0c2a35484f750a, type: 3}
   - {fileID: 5232678809729011079, guid: ebbb6b98f9968af41b73ca974ac0b2cc, type: 3}
+  - {fileID: 5232678809729011079, guid: 7d0ca5a4f4a045c591b7d3b2dec47b8c, type: 3}
+  - {fileID: 5232678809729011079, guid: 1c01780118bb4a64a8284626322d539e, type: 3}
   shipPrefabs:
   - name: Rocket
     prefab: {fileID: 663032012527274954, guid: ca120d2ac044c1840a8cf3376b7a655a, type: 3}
