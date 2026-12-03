@@ -16,6 +16,18 @@ public class Bait : MonoBehaviour, Enity
     int health;
 
     Rigidbody2D rigidbody2D;
+
+    // 目标服务：子弹和敌人通过 TargetService 找诱饵，不再按标签全局查找
+    void OnEnable()
+    {
+        TargetService.RegisterBait(this);
+    }
+
+    void OnDisable()
+    {
+        TargetService.UnregisterBait(this);
+    }
+
     // Start is called before the first frame update
     void Start()
     {
@@ -67,7 +79,7 @@ public class Bait : MonoBehaviour, Enity
 
     protected void Die()
     {
-        Instantiate(smoke, transform.position, transform.rotation);
+        ObjectPool.Spawn(smoke, transform.position, transform.rotation);
         Destroy(gameObject);
     }
 

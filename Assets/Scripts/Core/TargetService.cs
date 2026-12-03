@@ -1,0 +1,142 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 目标服务（全局单例，静态实现）：集中保存玩家、诱饵、GameController、HealthManager 的引用，
+/// 取代各处每帧调用 GameObject.FindGameObjectWithTag。
+///
+/// 注册：PlayerController / Bait / GameController / HealthManager 在 OnEnable 注册、OnDisable 注销。
+/// 兜底：某一项没有注册时（例如脚本执行顺序或场景里没放），按标签查找一次并缓存；
+///       查不到时最多每 fallbackInterval 秒再查一次，不会退化成每帧查找。
+/// 没有任何注册、场景里也没有对应对象时，各属性返回 null，调用方需要判空。
+/// </summary>
+public static class TargetService
+{
+    /// <summary>兜底查找的最小间隔（秒，不受 timeScale 影响）。</summary>
+    public static float fallbackInterval = 0.5f;
+
+    static GameObject player;
+    static GameController gameController;
+    static HealthManager healthManager;
+    static readonly List<Bait> baits = new List<Bait>();
+
+    static float nextPlayerLookup, nextControllerLookup, nextHealthLookup;
+
+    // 关闭"进入播放模式时重载域"时，静态字段会残留上一次播放的值，这里清空
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        player = null;
+        gameController = null;
+        healthManager = null;
+        baits.Clear();
+        nextPlayerLookup = nextControllerLookup = nextHealthLookup = 0f;
+    }
+
+    // ---------------- 注册 ----------------
+
+    public static void RegisterPlayer(GameObject p) { if (p != null) player = p; }
+    public static void UnregisterPlayer(GameObject p) { if (player == p) player = null; }
+
+    public static void RegisterBait(Bait b) { if (b != null && !baits.Contains(b)) baits.Add(b); }
+    public static void UnregisterBait(Bait b) { baits.Remove(b); }
+
+    public static void RegisterGameController(GameController gc) { if (gc != null) gameController = gc; }
+    public static void UnregisterGameController(GameController gc) { if (gameController == gc) gameController = null; }
+
+    public static void RegisterHealthManager(HealthManager hm) { if (hm != null) healthManager = hm; }
+    public static void UnregisterHealthManager(HealthManager hm) { if (healthManager == hm) healthManager = null; }
+
+    // ---------------- 查询 ----------------
+
+    /// <summary>玩家飞船根物体（带 PlayerController）；玩家死亡后为 null。</summary>
+    public static GameObject Player
+    {
+        get
+        {
+            if (player == null && LookupAllowed(ref nextPlayerLookup))
+            {
+                GameObject go = GameObject.FindGameObjectWithTag("Player");
+                if (go != null)
+                {
+                    // 飞船根物体和子物体 Sprite 都带 Player 标签，统一取带 PlayerController 的根物体
+                    PlayerController pc = go.GetComponentInParent<PlayerController>();
+                    player = pc != null ? pc.gameObject : go;
+                }
+            }
+            return player;
+        }
+    }
+
+    public static Transform PlayerTransform
+    {
+        get { GameObject p = Player; return p != null ? p.transform : null; }
+    }
+
+    public static GameController GameController
+    {
+        get
+        {
+            if (gameController == null && LookupAllowed(ref nextControllerLookup))
+            {
+                GameObject go = GameObject.FindGameObjectWithTag("GameController");
+                if (go != null) gameController = go.GetComponent<GameController>();
+            }
+            return gameController;
+        }
+    }
+
+    public static HealthManager HealthManager
+    {
+        get
+        {
+            if (healthManager == null && LookupAllowed(ref nextHealthLookup))
+            {
+                GameObject go = GameObject.FindGameObjectWithTag("HealthManager");
+                if (go != null) healthManager = go.GetComponent<HealthManager>();
+            }
+            return healthManager;
+        }
+    }
+
+    /// <summary>当前是否有诱饵。</summary>
+    public static bool HasBait { get { return NearestBait(Vector3.zero) != null; } }
+
+    /// <summary>距离 from 最近的诱饵；没有诱饵时返回 null。</summary>
+    public static Transform NearestBait(Vector3 from)
+    {
+        Transform best = null;
+        float bestSqr = float.PositiveInfinity;
+        for (int i = baits.Count - 1; i >= 0; i--)
+        {
+            Bait b = baits[i];
+            if (b == null) { baits.RemoveAt(i); continue; } // 理论上 OnDisable 已注销，这里防御
+            float d = (b.transform.position - from).sqrMagnitude;
+            if (d < bestSqr)
+            {
+                bestSqr = d;
+                best = b.transform;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// 瞄准目标：有诱饵时返回离 from 最近的诱饵，否则返回玩家；都没有时返回 null。
+    /// </summary>
+    public static Transform GetAimTarget(Vector3 from)
+    {
+        Transform bait = NearestBait(from);
+        if (bait != null) return bait;
+        return PlayerTransform;
+    }
+
+    static bool LookupAllowed(ref float nextTime)
+    {
+        float now = Time.unscaledTime;
+        // 切换场景后 unscaledTime 不会回退，但防御一下时间倒退的情况
+        if (now < nextTime && nextTime - now <= fallbackInterval) return false;
+        nextTime = now + Mathf.Max(0f, fallbackInterval);
+        return true;
+    }
+}

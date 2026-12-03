@@ -26,6 +26,17 @@ public class PlayerController : MonoBehaviour, Player
     float speed = 5f;
     float acceleration = 5f;
 
+    // 目标服务：子弹和敌人通过 TargetService 找玩家
+    void OnEnable()
+    {
+        TargetService.RegisterPlayer(gameObject);
+    }
+
+    void OnDisable()
+    {
+        TargetService.UnregisterPlayer(gameObject);
+    }
+
     void Awake()
     {
         rigidbody2D = GetComponent<Rigidbody2D>();
@@ -154,7 +165,7 @@ public class PlayerController : MonoBehaviour, Player
 
     public void Die()
     {
-        Instantiate(smoke, transform.position, transform.rotation);
+        ObjectPool.Spawn(smoke, transform.position, transform.rotation);
         Destroy(gameObject);
     }
 }

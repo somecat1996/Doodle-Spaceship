@@ -234,18 +234,14 @@ public class RunManager : MonoBehaviour
     void RefreshRefs()
     {
         if (gameController == null)
-        {
-            GameObject gc = GameObject.FindGameObjectWithTag("GameController");
-            if (gc != null) gameController = gc.GetComponent<GameController>();
-        }
+            gameController = TargetService.GameController;
         if (player == null)
         {
             playerSearchTimer -= Time.unscaledDeltaTime;
             if (playerSearchTimer <= 0f)
             {
                 playerSearchTimer = 0.25f;
-                GameObject p = GameObject.FindGameObjectWithTag("Player");
-                if (p != null) player = p.transform;
+                player = TargetService.PlayerTransform;
             }
         }
     }
@@ -432,10 +428,7 @@ public class RunManager : MonoBehaviour
         if (add <= 0 && heal <= 0) return;
 
         if (healthManager == null)
-        {
-            GameObject hm = GameObject.FindGameObjectWithTag("HealthManager");
-            if (hm != null) healthManager = hm.GetComponent<HealthManager>();
-        }
+            healthManager = TargetService.HealthManager;
         if (healthManager == null) return;
 
         healthManager.AddMaxHealth(Mathf.Max(0, add), Mathf.Max(0, heal));

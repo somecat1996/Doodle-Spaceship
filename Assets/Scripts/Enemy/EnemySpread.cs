@@ -17,8 +17,9 @@ public class EnemySpread : EnemyPrism
         float start = -spreadAngle * (n - 1) * 0.5f;
         for (int i = 0; i < n; i++)
         {
-            GameObject b = Instantiate(bullet, transform.position, transform.rotation);
-            // 子弹的 Start 在下一帧才执行，此时设置偏转角即可生效
+            GameObject b = ObjectPool.Spawn(bullet, transform.position, transform.rotation);
+            if (b == null) continue;
+            // 子弹的初始化（新建时在 Start、池复用时在第一次 Update）在此之后才执行，此时设置偏转角即可生效
             PrismBullet pb = b.GetComponent<PrismBullet>();
             if (pb != null)
                 pb.aimOffset = start + spreadAngle * i;

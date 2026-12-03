@@ -53,6 +53,17 @@ public class GameController : MonoBehaviour
 
     int wallet;
     int score;
+    // 目标服务：敌人加钱等通过 TargetService 取 GameController
+    void OnEnable()
+    {
+        TargetService.RegisterGameController(this);
+    }
+
+    void OnDisable()
+    {
+        TargetService.UnregisterGameController(this);
+    }
+
     // Start is called before the first frame update
     void Start()
     {

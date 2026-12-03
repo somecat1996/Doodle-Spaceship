@@ -44,7 +44,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     // Start is called before the first frame update
     protected void Start()
     {
-        player = GameObject.FindGameObjectWithTag("Player");
+        player = TargetService.Player;
         animator = GetComponent<Animator>();
     }
 
@@ -71,8 +71,10 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         }
         else
         {
-            if (GameObject.FindGameObjectWithTag("Bait"))
-                direction = (GameObject.FindGameObjectWithTag("Bait").transform.position - transform.position).normalized;
+            // 有诱饵时朝向最近的诱饵，否则朝向玩家
+            Transform bait = TargetService.NearestBait(transform.position);
+            if (bait != null)
+                direction = (bait.position - transform.position).normalized;
             else if (player)
                 direction = (player.transform.position - transform.position).normalized;
             Rotate(direction);
@@ -127,7 +129,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         dead = true;
         if (killed && player != null)
             CombatEvents.RaiseEnemyKilled(transform.position, gameObject);
-        Instantiate(smoke, transform.position, transform.rotation);
+        ObjectPool.Spawn(smoke, transform.position, transform.rotation); // 烟雾走对象池；敌人本身不池化
         Destroy(gameObject);
     }
 }
