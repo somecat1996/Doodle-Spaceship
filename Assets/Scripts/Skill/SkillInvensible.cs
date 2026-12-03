@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Xml;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,7 +12,6 @@ public class SkillInvensible : MonoBehaviour, SkillController
     bool available;
     PlayerController player;
     int invensibleTime;
-    int price;
     // Start is called before the first frame update
     void Start()
     {
@@ -49,16 +47,10 @@ public class SkillInvensible : MonoBehaviour, SkillController
         }
     }
 
-    public void Init(XmlElement settings)
+    public void Init(SkillSave settings)
     {
-        coolingTime = float.Parse(((XmlNode)settings.SelectSingleNode("cooling")).InnerText);
-        invensibleTime = int.Parse(((XmlNode)settings.SelectSingleNode("time")).InnerText);
-        price = int.Parse(((XmlNode)settings.SelectSingleNode("price")).InnerText);
-    }
-
-    public int Price()
-    {
-        return price;
+        coolingTime = settings.GetStat("cooling", coolingTime);
+        invensibleTime = Mathf.RoundToInt(settings.GetStat("time", invensibleTime));
     }
 
     public bool Available()

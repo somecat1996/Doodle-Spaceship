@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using System.Xml;
-using System.IO;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -68,7 +66,7 @@ public class GameController : MonoBehaviour
         }
         skillManager = GameObject.FindGameObjectWithTag("SkillManager").GetComponent<SkillManager>();
         InitSpawner();
-        LoadXml();
+        LoadSave();
         pause = false;
         end = false;
 
@@ -202,44 +200,25 @@ public class GameController : MonoBehaviour
         }
     }
 
-    void LoadXml()
+    // 存档统一由 SaveSystem 读写（persistentDataPath/save.json），与菜单共用同一份数据
+    void LoadSave()
     {
-        // string path = Application.dataPath + "/data.xml";
-        string path = Path.Combine(Application.streamingAssetsPath, "data.xml");
-        XmlDocument xml = new XmlDocument();
-        xml.Load(path);
-        ShipSaveData.Migrate(xml); // 旧存档（speed/acceleration）在内存中迁移为 ink/inkRegen
-        XmlNode root = xml.SelectSingleNode("data");
-        XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
-        XmlNode shipSettings = root.SelectSingleNode("ShipSettings");
-        XmlNode skillSettings = root.SelectSingleNode("SkillSettings");
-
-
-        string activeShip = activeSettings.SelectSingleNode("ActiveShip").InnerText;
-        string activeSkill = activeSettings.SelectSingleNode("ActiveSkill").InnerText;
-        wallet = int.Parse(activeSettings.SelectSingleNode("Money").InnerText);
+        SaveData data = SaveSystem.Data;
+        wallet = data.coins;
         text.text = wallet.ToString();
 
-        InitShip((XmlElement)shipSettings.SelectSingleNode(activeShip));
-        skillManager.ActiveSkill(activeSkill);
-        
-        foreach (XmlElement skillElement in skillSettings.ChildNodes)
+        InitShip(data.GetShip(data.activeShip));
+        skillManager.ActiveSkill(data.activeSkill);
+
+        foreach (SkillSave skill in data.skills)
         {
-            skillManager.InitSkill(skillElement);
+            skillManager.InitSkill(skill);
         }
     }
 
     void SaveWallet()
     {
-        // string path = Application.dataPath + "/data.xml";
-        string path = Path.Combine(Application.streamingAssetsPath, "data.xml");
-        XmlDocument xml = new XmlDocument();
-        xml.Load(path);
-        XmlNode root = xml.SelectSingleNode("data");
-        XmlNode activeSettings = root.SelectSingleNode("ActiveSettings");
-        activeSettings.SelectSingleNode("Money").InnerText = wallet.ToString();
-
-        xml.Save(path);
+        SaveSystem.SetCoins(wallet);
     }
 
     // 实时跟随鼠标后 speed 只用于估算朝向（PlayerController.FollowMouse 中归一化移动速度），
@@ -247,14 +226,25 @@ public class GameController : MonoBehaviour
     const float FollowSpeedReference = 10f;
     const float FollowAccelerationUnused = 0f;
 
-    void InitShip(XmlElement settings)
+    void InitShip(ShipSave settings)
     {
-        int health = int.Parse(settings.SelectSingleNode("health").InnerText) + int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("upgrade")) * int.Parse(((XmlElement)settings.SelectSingleNode("health")).GetAttribute("level"));
-        int shield = int.Parse(settings.SelectSingleNode("shield").InnerText) + int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("upgrade")) * int.Parse(((XmlElement)settings.SelectSingleNode("shield")).GetAttribute("level"));
-        float maxInk = ShipSaveData.ReadStat(settings, ShipSaveData.InkNode);
-        float inkRegen = ShipSaveData.ReadStat(settings, ShipSaveData.InkRegenNode);
+        if (settings == null)
+        {
+            Debug.LogError("[GameController] Active ship not found in save.");
+            return;
+        }
+        int health = Mathf.RoundToInt(settings.health.Value);
+        int shield = Mathf.RoundToInt(settings.shield.Value);
+        float maxInk = settings.ink.Value;
+        float inkRegen = settings.inkRegen.Value;
 
-        GameObject ship = Instantiate(shipPrefabDict[settings.GetAttribute("name")], Vector3.zero, Quaternion.Euler(0, 0, 0));
+        GameObject prefab;
+        if (!shipPrefabDict.TryGetValue(settings.name, out prefab) || prefab == null)
+        {
+            Debug.LogError("[GameController] No prefab for ship " + settings.name);
+            return;
+        }
+        GameObject ship = Instantiate(prefab, Vector3.zero, Quaternion.Euler(0, 0, 0));
         ship.GetComponent<Player>().Init(health, shield, FollowSpeedReference, FollowAccelerationUnused);
 
         StartCoroutine(ApplyInkStats(maxInk, inkRegen));
@@ -283,17 +273,5 @@ public class GameController : MonoBehaviour
         text.text = wallet.ToString();
 
         score += 1;
-    }
-
-    public bool UseSkill(int p)
-    {
-        if (wallet > p)
-        {
-            wallet -= p;
-            text.text = wallet.ToString();
-            return true;
-        }
-        else
-            return false;
     }
 }
