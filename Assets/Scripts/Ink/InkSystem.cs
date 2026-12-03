@@ -58,6 +58,26 @@ public class InkSystem : MonoBehaviour
     public string sortingLayerName = "Gameobject";
     public int sortingOrder = 10;
 
+    [Header("笔迹质感")]
+    [Tooltip("是否给墨线贴程序生成的墨迹纹理（颗粒/断墨）")]
+    public bool useInkTexture = true;
+    [Tooltip("墨迹颗粒强度：0 纯色，1 很粗糙")]
+    [Range(0f, 1f)] public float inkGrain = 0.55f;
+    [Tooltip("纹理沿线平铺一次对应的长度（单位）")]
+    public float inkTextureTileLength = 0.4f;
+    [Tooltip("线宽随飞船移动速度变化（快细慢粗，只影响显示，不影响碰撞）")]
+    public bool widthBySpeed = true;
+    [Tooltip("速度低于此值时为最粗（单位/秒）")]
+    public float slowPenSpeed = 3f;
+    [Tooltip("速度高于此值时为最细（单位/秒）")]
+    public float fastPenSpeed = 30f;
+    [Tooltip("慢速时的线宽倍率")]
+    public float slowWidthScale = 1.2f;
+    [Tooltip("快速时的线宽倍率")]
+    public float fastWidthScale = 0.7f;
+    [Tooltip("起笔/收笔收细的比例（0 不收细）")]
+    [Range(0f, 1f)] public float strokeTaper = 0.45f;
+
     [Header("墨水")]
     [Tooltip("墨水上限（按线长计）")]
     public float maxInk = 12f;
@@ -80,9 +100,12 @@ public class InkSystem : MonoBehaviour
     [Tooltip("反弹后子弹中心离线的最小距离")]
     public float pushOutDistance = 0.05f;
 
-    [Header("画圈")]
     [Tooltip("闭合多边形的最小面积，小于此值视为手抖，不触发")]
     public float minLoopArea = 0.3f;
+    [Tooltip("拐角处反弹法线的混合半径：子弹最近点离拐点小于此距离时，与相邻线段的法线混合（拐点处为两者平均）")]
+    public float cornerBlendRadius = 0.15f;
+
+    [Header("画圈")]
     [Tooltip("自动闭合距离：笔尖回到本笔较早位置这么近时，即使没有真正交叉也算画圈（0 关闭）")]
     public float autoCloseDistance = 0.8f;
     [Tooltip("自动闭合时圈的最小\"圆度\"（4πA/P²，圆=1，细长条≈0），防止沿原路折返时误触发")]
@@ -94,12 +117,41 @@ public class InkSystem : MonoBehaviour
     public Color closeHintColor = new Color(0.08f, 0.12f, 0.38f, 0.35f);
     [Tooltip("对圈内敌人造成的伤害")]
     public int loopDamage = 1;
+    [Tooltip("画圈成功时轮廓的颜色")]
     public Color loopFlashColor = new Color(0.25f, 0.45f, 1f, 0.9f);
+    [Tooltip("（旧版轮廓闪光时长，现由 loopFillDuration 控制整个画圈特效；保留字段以兼容）")]
     public float loopFlashDuration = 0.35f;
+    [Tooltip("画圈成功时圈内填充的颜色（半透明）")]
+    public Color loopFillColor = new Color(0.3f, 0.5f, 1f, 0.35f);
+    [Tooltip("画圈特效（填充 + 轮廓）的总时长（秒）")]
+    public float loopFillDuration = 0.55f;
+    [Tooltip("画圈特效向外扩张的比例（0.12 = 放大 12%）")]
+    public float loopPulseScale = 0.12f;
+    [Tooltip("画圈成功时的屏幕震动幅度（单位），0 关闭")]
+    public float loopShakeAmplitude = 0.08f;
+    [Tooltip("每伤到一个敌人额外增加的震动幅度")]
+    public float loopShakePerEnemy = 0.04f;
+    [Tooltip("震动幅度上限")]
+    public float loopShakeMax = 0.25f;
+    [Tooltip("震动时长（秒）")]
+    public float loopShakeDuration = 0.2f;
 
-    [Header("界面")]
-    public Vector2 guiOffset = new Vector2(16f, 16f); // 距屏幕左下角
-    public Vector2 inkBarSize = new Vector2(180f, 14f);
+    [Header("界面（uGUI，按 hudReferenceResolution 缩放）")]
+    [Tooltip("距屏幕左下角的偏移（参考分辨率下的像素）")]
+    public Vector2 guiOffset = new Vector2(28f, 24f);
+    public Vector2 inkBarSize = new Vector2(300f, 22f);
+    public Vector2 hudReferenceResolution = new Vector2(1920f, 1080f);
+    public int hudSortingOrder = 50;
+    public int hudFontSize = 30;
+    [Tooltip("HUD 字体；为空时按 hudFontName 找已加载的项目字体，再找不到用 Unity 内置字体")]
+    public Font hudFont;
+    [Tooltip("项目手写字体的资源名（只含英文字符，所以 HUD 用英文）")]
+    public string hudFontName = "MEllybO0_fONt";
+    public Color hudTextColor = new Color(0.08f, 0.12f, 0.38f, 1f);
+    public Color hudBarBackColor = new Color(1f, 1f, 1f, 0.55f);
+    public Color hudTrailColor = new Color(0.45f, 0.55f, 0.85f, 0.7f);
+    [Tooltip("墨水耗尽、等待松开右键时的颜色")]
+    public Color hudExhaustedColor = new Color(0.8f, 0.15f, 0.15f, 1f);
 
     // ---------------- 运行时状态 ----------------
 
@@ -108,13 +160,26 @@ public class InkSystem : MonoBehaviour
     bool waitForRelease;     // 墨水耗尽后需要松开右键才能再画
     GameObject player;
     LineRenderer closeHint;  // 起点处的自动闭合提示圈
-    Material lineMaterial;
+    Material lineMaterial;   // 纯色线材质（提示圈、画圈特效）
+    Material inkMaterial;    // 带墨迹纹理的墨线材质
+    Texture2D inkTexture;
+    InkHud hud;
+    InkCameraShake shake;
+    Vector2 lastPenPos;
+    bool hasLastPen;
+    float penSpeed;          // 平滑后的笔速（单位/秒）
     int? sortingLayerId;
     GameController gameController;
 
     readonly List<Vector2> polyBuffer = new List<Vector2>();
 
     public Material LineMaterial { get { return lineMaterial; } }
+    /// <summary>墨线（可碰撞的笔画）使用的带纹理材质；关闭纹理时等于 LineMaterial。</summary>
+    public Material InkMaterial { get { return inkMaterial; } }
+    /// <summary>墨水耗尽、等待玩家松开画线键。</summary>
+    public bool WaitingForRelease { get { return waitForRelease; } }
+    /// <summary>当前是否正在画一笔。</summary>
+    public bool IsDrawing { get { return current != null; } }
     public int? SortingLayerId { get { return sortingLayerId; } }
     public float Ink { get { return ink; } }
 
@@ -164,6 +229,17 @@ public class InkSystem : MonoBehaviour
         Instance = this;
         ink = maxInk;
         lineMaterial = new Material(Shader.Find("Sprites/Default"));
+        if (useInkTexture)
+        {
+            inkTexture = InkTexture.CreateStrokeTexture(64, 16, inkGrain, 12345);
+            inkMaterial = new Material(lineMaterial);
+            inkMaterial.name = "InkStrokeMaterial";
+            inkMaterial.mainTexture = inkTexture;
+        }
+        else
+        {
+            inkMaterial = lineMaterial;
+        }
 
         sortingLayerId = null;
         foreach (SortingLayer l in SortingLayer.layers)
@@ -174,12 +250,23 @@ public class InkSystem : MonoBehaviour
                 break;
             }
         }
+
+        shake = gameObject.AddComponent<InkCameraShake>();
+    }
+
+    void Start()
+    {
+        // 放在 Start：保证场景里的 UI（引用了项目字体）已加载
+        hud = InkHud.Create(this);
     }
 
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        if (hud != null) Destroy(hud.gameObject);
+        if (inkMaterial != null && inkMaterial != lineMaterial) Destroy(inkMaterial);
         if (lineMaterial != null) Destroy(lineMaterial);
+        if (inkTexture != null) Destroy(inkTexture);
     }
 
     void Update()
@@ -192,8 +279,36 @@ public class InkSystem : MonoBehaviour
         if (player == null)
             player = GameObject.FindGameObjectWithTag("Player");
 
+        UpdatePenSpeed();
         UpdateStroke();
         UpdateCloseHint();
+    }
+
+    /// <summary>平滑估计飞船（笔尖）的移动速度，用于线宽变化。</summary>
+    void UpdatePenSpeed()
+    {
+        if (player == null)
+        {
+            hasLastPen = false;
+            return;
+        }
+        Vector2 p = player.transform.position;
+        float dt = Time.deltaTime;
+        if (hasLastPen && dt > 1e-5f)
+        {
+            float inst = (p - lastPenPos).magnitude / dt;
+            penSpeed = Mathf.Lerp(penSpeed, inst, 1f - Mathf.Exp(-dt * 12f));
+        }
+        lastPenPos = p;
+        hasLastPen = true;
+    }
+
+    /// <summary>当前笔速对应的线宽倍率。</summary>
+    float CurrentWidthScale()
+    {
+        if (!widthBySpeed) return 1f;
+        float k = Mathf.InverseLerp(slowPenSpeed, fastPenSpeed, penSpeed);
+        return Mathf.Lerp(slowWidthScale, fastWidthScale, k);
     }
 
     /// <summary>在当前这一笔的起点显示自动闭合范围，提示玩家"回到这里就能闭合"。</summary>
@@ -304,7 +419,7 @@ public class InkSystem : MonoBehaviour
             if (CheckLoop(last, next))
                 return; // 形成闭合，整笔已销毁
 
-            current.AddPoint(next);
+            current.AddPoint(next, CurrentWidthScale());
 
             if (ink <= 1e-4f)
             {
@@ -414,7 +529,7 @@ public class InkSystem : MonoBehaviour
     /// <summary>圈内子弹销毁，圈内敌人受伤并给钱。</summary>
     void ResolveLoop(List<Vector2> poly)
     {
-        InkStroke.CreateFlash(this, poly);
+        InkLoopEffect.Create(this, poly, lineMaterial);
 
         BasicBullet[] bullets = FindObjectsByType<BasicBullet>(FindObjectsSortMode.None);
         foreach (BasicBullet b in bullets)
@@ -429,6 +544,7 @@ public class InkSystem : MonoBehaviour
             if (gc != null) gameController = gc.GetComponent<GameController>();
         }
 
+        int enemiesHit = 0;
         BasicEnemy[] enemies = FindObjectsByType<BasicEnemy>(FindObjectsSortMode.None);
         foreach (BasicEnemy e in enemies)
         {
@@ -439,41 +555,15 @@ public class InkSystem : MonoBehaviour
             if (!inside) continue;
             int money = e.money;
             e.Hurt(loopDamage);
+            enemiesHit++;
             if (gameController != null)
                 gameController.AddMoney(money);
         }
+
+        // 屏幕震动：圈到的敌人越多越强
+        if (shake != null && loopShakeAmplitude > 0f)
+            shake.Shake(Mathf.Min(loopShakeMax, loopShakeAmplitude + loopShakePerEnemy * enemiesHit), loopShakeDuration);
     }
 
-    // ---------------- 屏幕显示 ----------------
-
-    GUIStyle labelStyle;
-
-    void OnGUI()
-    {
-        if (labelStyle == null)
-        {
-            labelStyle = new GUIStyle(GUI.skin.label);
-            labelStyle.fontSize = 14;
-            labelStyle.normal.textColor = new Color(0.1f, 0.1f, 0.3f, 1f);
-        }
-
-        float x = guiOffset.x;
-        float yBottom = Screen.height - guiOffset.y;
-
-        // 状态
-        string status = inkEnabled ? "墨线：开启 (F1 关闭，右键画线)" : "墨线：关闭 (F1 开启)";
-        GUI.Label(new Rect(x, yBottom - inkBarSize.y - 26f, 320f, 22f), status, labelStyle);
-
-        if (!inkEnabled) return;
-
-        // 墨水条
-        Rect bg = new Rect(x, yBottom - inkBarSize.y, inkBarSize.x, inkBarSize.y);
-        float ratio = maxInk > 0f ? Mathf.Clamp01(ink / maxInk) : 0f;
-        Color old = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.35f);
-        GUI.DrawTexture(bg, Texture2D.whiteTexture);
-        GUI.color = waitForRelease ? new Color(0.6f, 0.2f, 0.2f, 0.9f) : inkColor;
-        GUI.DrawTexture(new Rect(bg.x + 1, bg.y + 1, (bg.width - 2) * ratio, bg.height - 2), Texture2D.whiteTexture);
-        GUI.color = old;
-    }
+    // 屏幕显示（墨水条、状态文字）见 InkHud.cs（uGUI）
 }

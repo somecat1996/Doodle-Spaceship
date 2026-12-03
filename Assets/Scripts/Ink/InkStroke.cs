@@ -23,6 +23,12 @@ public class InkStroke : MonoBehaviour
     bool hasTip;            // 正在画时，笔尖（飞船当前位置）作为显示用的最后一个点
     Vector2 tip;
 
+    // 笔迹粗细（仅影响显示，碰撞半径不变）
+    readonly List<float> widths = new List<float>();
+    bool varyWidth;         // 是否按每个点的粗细生成 widthCurve
+    AnimationCurve widthCurve;
+    Keyframe[] widthKeys;
+
     public List<Vector2> Points { get { return points; } }
     public int Count { get { return points.Count; } }
     /// <summary>是否是可碰撞的墨线（画圈闪光不算）。</summary>
@@ -34,6 +40,15 @@ public class InkStroke : MonoBehaviour
     {
         InkStroke s = CreateBase(owner, "InkStroke", owner.inkColor, owner.lineWidth, false);
 
+        // 笔迹质感：贴程序生成的墨迹纹理，沿线平铺
+        if (owner.InkMaterial != null)
+        {
+            s.line.material = owner.InkMaterial;
+            s.line.textureMode = LineTextureMode.Tile;
+            s.line.textureScale = new Vector2(1f / Mathf.Max(0.01f, owner.inkTextureTileLength), 1f);
+        }
+        s.varyWidth = owner.widthBySpeed || owner.strokeTaper > 0f;
+
         // 碰撞：静态 EdgeCollider2D（子弹是 Dynamic 刚体，可以触发 Trigger 回调）
         s.edge = s.gameObject.AddComponent<EdgeCollider2D>();
         s.edge.isTrigger = true;
@@ -41,6 +56,7 @@ public class InkStroke : MonoBehaviour
         s.edge.enabled = false; // 少于 2 个点时不启用
 
         s.points.Add(start);
+        s.widths.Add(1f);
         s.RefreshLine();
         return s;
     }
@@ -84,10 +100,17 @@ public class InkStroke : MonoBehaviour
         return s;
     }
 
-    /// <summary>追加一个采样点并同步碰撞体。</summary>
+    /// <summary>追加一个采样点并同步碰撞体（粗细沿用上一个点）。</summary>
     public void AddPoint(Vector2 p)
     {
+        AddPoint(p, widths.Count > 0 ? widths[widths.Count - 1] : 1f);
+    }
+
+    /// <summary>追加一个采样点并同步碰撞体；widthScale 为该点的显示粗细倍率（不影响碰撞）。</summary>
+    public void AddPoint(Vector2 p, float widthScale)
+    {
         points.Add(p);
+        widths.Add(widthScale);
         if (edge != null && points.Count >= 2)
         {
             edge.points = points.ToArray();
@@ -130,6 +153,45 @@ public class InkStroke : MonoBehaviour
             line.SetPosition(i, points[i]);
         if (showTip)
             line.SetPosition(n - 1, tip);
+        if (varyWidth && widths.Count == points.Count)
+            RefreshWidth(n, showTip);
+    }
+
+    /// <summary>
+    /// 按每个点的粗细倍率生成 LineRenderer.widthCurve。
+    /// 采样点等间距，所以用点序号的比例近似曲线时间。起笔（以及画完后的收笔）略微收细，像笔尖落纸/提笔。
+    /// </summary>
+    void RefreshWidth(int n, bool showTip)
+    {
+        if (n < 2)
+        {
+            line.widthCurve = AnimationCurve.Constant(0f, 1f, 1f);
+            return;
+        }
+        if (widthKeys == null || widthKeys.Length != n)
+            widthKeys = new Keyframe[n];
+        if (widthCurve == null)
+            widthCurve = new AnimationCurve();
+
+        float taper = owner != null ? Mathf.Clamp01(owner.strokeTaper) : 0f;
+        float inv = 1f / (n - 1);
+        for (int i = 0; i < n; i++)
+        {
+            float w = i < widths.Count ? widths[i] : widths[widths.Count - 1]; // 笔尖沿用最后一个点
+            if (i == 0) w *= 1f - taper;                     // 起笔
+            if (i == n - 1 && finished) w *= 1f - taper;     // 收笔（画完后）
+            widthKeys[i] = new Keyframe(i * inv, w);
+        }
+        // 线性切线，避免关键帧之间鼓包
+        for (int i = 0; i < n; i++)
+        {
+            int a = Mathf.Max(0, i - 1), b = Mathf.Min(n - 1, i + 1);
+            float slope = (widthKeys[b].value - widthKeys[a].value) / Mathf.Max(1e-5f, widthKeys[b].time - widthKeys[a].time);
+            widthKeys[i].inTangent = slope;
+            widthKeys[i].outTangent = slope;
+        }
+        widthCurve.keys = widthKeys;
+        line.widthCurve = widthCurve;
     }
 
     void Update()
@@ -210,14 +272,56 @@ public class InkStroke : MonoBehaviour
         else
         {
             if (seg.sqrMagnitude < 1e-10f) return;
-            normal = new Vector2(-seg.y, seg.x).normalized;
-            // 法线取子弹所在（即来向）的一侧
-            float side = Vector2.Dot(toBullet, normal);
-            if (side < 0f || (Mathf.Abs(side) < 1e-5f && Vector2.Dot(vel, normal) > 0f))
-                normal = -normal;
+            Vector2 nBest = new Vector2(-seg.y, seg.x).normalized;
+            // 法线取子弹所在（即来向）的一侧；sideSign 记录取的是线的哪一侧，相邻线段用同一侧
+            float side = Vector2.Dot(toBullet, nBest);
+            float sideSign = (side < 0f || (Mathf.Abs(side) < 1e-5f && Vector2.Dot(vel, nBest) > 0f)) ? -1f : 1f;
+            nBest *= sideSign;
+            normal = nBest;
+
+            // ---- 拐角平滑：最近点靠近线段端点时，与相邻线段的法线按距离混合 ----
+            // 在顶点处正好是两段法线的平均，离开顶点 cornerBlendRadius（且不超过半段长）后完全用本段法线，
+            // 相邻两段在顶点两侧得到的法线连续，不会因为"最近线段"跳变而出现突兀的反弹角度。
+            bool nearStart = bestT < 0.5f;
+            int nb = nearStart ? best - 1 : best + 1;
+            if (nb >= 0 && nb <= points.Count - 2)
+            {
+                Vector2 vertex = nearStart ? points[best] : points[best + 1];
+                Vector2 nbSeg = points[nb + 1] - points[nb];
+                float radius = Mathf.Min(owner.cornerBlendRadius, 0.5f * seg.magnitude, 0.5f * nbSeg.magnitude);
+                if (radius > 1e-5f && nbSeg.sqrMagnitude > 1e-10f)
+                {
+                    float dv = (bestPoint - vertex).magnitude;
+                    float w = 0.5f * Mathf.Clamp01(1f - dv / radius);
+                    if (w > 0f)
+                    {
+                        Vector2 nNb = new Vector2(-nbSeg.y, nbSeg.x).normalized * sideSign;
+                        Vector2 blended = nBest * (1f - w) + nNb * w;
+                        if (blended.sqrMagnitude > 0.04f)
+                        {
+                            normal = blended.normalized;
+                        }
+                        else
+                        {
+                            // 近乎 180° 的折返尖角：两段法线相互抵消，按"笔帽"处理（尖端指向子弹）
+                            Vector2 fromTip = pos - vertex;
+                            normal = fromTip.sqrMagnitude > 1e-6f ? fromTip.normalized : -vel.normalized;
+                        }
+
+                        // 混合后的法线判定为"远离线"时，按子弹来向在两段中选更迎着它的那段
+                        if (Vector2.Dot(vel, normal) >= 0f)
+                        {
+                            float dBest = Vector2.Dot(vel, nBest);
+                            float dNb = Vector2.Dot(vel, nNb);
+                            if (dBest < 0f || dNb < 0f)
+                                normal = dBest <= dNb ? nBest : nNb;
+                        }
+                    }
+                }
+            }
         }
 
-        // 只有朝线运动时才反弹；反弹后速度背离线，同一段线不会再次触发
+        // 只有朝线运动时才反弹；反弹后速度背离线，同一段线不会再次触发（另有 reflectLockTime 锁定）
         if (Vector2.Dot(vel, normal) >= 0f) return;
 
         bullet.Reflect(normal, owner.reflectLockTime);
