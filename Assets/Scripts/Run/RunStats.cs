@@ -40,6 +40,14 @@ public class RunStats
     public bool allyBulletsHome = false;   // 策反敌人的子弹追踪敌人（Red Ink）
     public float allyXpMult = 1f;          // 策反中的敌人死亡时的铅笔屑（经验）倍率（Yearbook）
 
+    // ---- 装备槽（Pen / Tool / Hull，只影响本局） ----
+    public PenType pen = PenType.Pencil;   // 当前的笔（InkSystem 读取；F5 循环切换）
+    public bool penChosen = false;         // 是否已在 Pen 槽选过笔
+    public string toolSkill = null;        // 局内选中的文具（技能名，覆盖菜单选的技能）；null = 没选
+    public string hullTrait = null;        // 飞船特性 id（RunLoadout.HullXxx）；null = 没选
+    public int loadoutStep = 0;            // 已完成（或跳过）的槽位数，见 RunLoadout.Order
+    public float hitboxScale = 1f;         // 飞船受击碰撞体缩放（UFO Mode）
+
     // ---- 已获得的模组 ----
     readonly Dictionary<string, int> stacks = new Dictionary<string, int>();
     readonly List<string> order = new List<string>(); // 获得顺序（用于结算显示）
@@ -50,9 +58,23 @@ public class RunStats
         return stacks.TryGetValue(id, out n) ? n : 0;
     }
 
+    /// <summary>
+    /// 是否已获得某个模组。也支持"需要某支笔"的前置条件：id 形如 "pen:highlighter"（见 PenRequirement），
+    /// 当前的笔一致时为 true。
+    /// </summary>
     public bool Has(string id)
     {
+        if (id != null && id.StartsWith(PenPrefix))
+            return id == PenRequirement(pen);
         return GetStacks(id) > 0;
+    }
+
+    public const string PenPrefix = "pen:";
+
+    /// <summary>"需要某支笔"的前置条件 id，用在 RunMod 的 prerequisites 里，例如 PenRequirement(PenType.Highlighter) = "pen:highlighter"。</summary>
+    public static string PenRequirement(PenType p)
+    {
+        return PenPrefix + p.ToString().ToLowerInvariant();
     }
 
     /// <summary>按首次获得顺序列出已获得的模组 id。</summary>

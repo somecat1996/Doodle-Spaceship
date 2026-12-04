@@ -182,7 +182,22 @@ public class InkSystem : MonoBehaviour
     int? sortingLayerId;
     GameController gameController;
 
+    InkPens pens;
+
     readonly List<Vector2> polyBuffer = new List<Vector2>();
+
+    /// <summary>四支笔的参数（Awake 时挂在本物体上）。</summary>
+    public InkPens Pens { get { return pens; } }
+
+    /// <summary>当前的笔：本局 RunStats.pen（局内 Pen 槽，F5 循环切换）；没有 RunManager 时为 Pencil。</summary>
+    public PenType CurrentPen
+    {
+        get
+        {
+            RunManager run = RunManager.Instance;
+            return run != null && run.Stats != null ? run.Stats.pen : PenType.Pencil;
+        }
+    }
 
     public Material LineMaterial { get { return lineMaterial; } }
     /// <summary>墨线（可碰撞的笔画）使用的带纹理材质；关闭纹理时等于 LineMaterial。</summary>
@@ -224,7 +239,7 @@ public class InkSystem : MonoBehaviour
         for (int c = 0; c < transform.childCount; c++)
         {
             InkStroke s = transform.GetChild(c).GetComponent<InkStroke>();
-            if (s == null || !s.IsSolid) continue;
+            if (s == null || !s.IsSolid || !s.ReflectsRaycasts) continue; // 钢笔墨线不挡激光和 Dog
             List<Vector2> pts = s.Points;
             for (int i = 0; i < pts.Count - 1; i++)
             {
@@ -274,6 +289,8 @@ public class InkSystem : MonoBehaviour
         }
 
         shake = gameObject.AddComponent<InkCameraShake>();
+        pens = GetComponent<InkPens>();
+        if (pens == null) pens = gameObject.AddComponent<InkPens>();
     }
 
     void Start()
@@ -469,7 +486,10 @@ public class InkSystem : MonoBehaviour
     void EndStroke()
     {
         if (current != null)
-            current.Finish(strokeLifetime, fadeDuration);
+        {
+            PenStyle st = current.Style;
+            current.Finish(strokeLifetime * (st != null ? Mathf.Max(0.1f, st.lifetimeMult) : 1f), fadeDuration);
+        }
         current = null;
     }
 
@@ -486,7 +506,9 @@ public class InkSystem : MonoBehaviour
             if (dist < spacing) break;
 
             // 墨水不足一个间距时，用剩余墨水画最后一小段，然后结束这一笔
-            float step = Mathf.Min(spacing, ink);
+            // 每单位长度消耗 cost 墨水（修正带更费墨）
+            float cost = current.Style != null ? Mathf.Max(0.01f, current.Style.inkCostMult) : 1f;
+            float step = Mathf.Min(spacing, ink / cost);
             if (step <= 1e-4f)
             {
                 waitForRelease = true;
@@ -495,7 +517,7 @@ public class InkSystem : MonoBehaviour
             }
 
             Vector2 next = last + delta / dist * step;
-            ink -= step;
+            ink = Mathf.Max(0f, ink - step * cost);
 
             if (CheckLoop(last, next))
                 return; // 形成闭合，整笔已销毁

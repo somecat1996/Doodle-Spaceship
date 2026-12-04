@@ -25,6 +25,7 @@ public class SkillManager : MonoBehaviour
     public int skillMouseButton = 1;
 
     SkillController activeController;
+    string activeName;
     Dictionary<string, GameObject> skillPrefabDict;
     // Start is called before the first frame update
     void Awake()
@@ -57,7 +58,28 @@ public class SkillManager : MonoBehaviour
         {
             activeController = skillPrefabDict[name].GetComponent<SkillController>();
             skillPrefabDict[name].SetActive(true);
+            activeName = name;
         }
+    }
+
+    /// <summary>当前技能名（没有技能时为 null）。</summary>
+    public string ActiveSkillName { get { return activeName; } }
+
+    /// <summary>场景里是否配置了这个技能。</summary>
+    public bool HasSkill(string name)
+    {
+        GameObject go;
+        return !string.IsNullOrEmpty(name) && skillPrefabDict != null && skillPrefabDict.TryGetValue(name, out go) && go != null;
+    }
+
+    /// <summary>局内换技能（Tool 槽）：隐藏原技能的图标并启用新技能。名字无效时不变。</summary>
+    public void SwitchSkill(string name)
+    {
+        if (!HasSkill(name) || name == activeName) return;
+        GameObject old;
+        if (!string.IsNullOrEmpty(activeName) && skillPrefabDict.TryGetValue(activeName, out old) && old != null)
+            old.SetActive(false);
+        ActiveSkill(name);
     }
 
     public void InitSkill(SkillSave settings)

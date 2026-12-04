@@ -3,7 +3,7 @@
 所有改动只做过编译检查，**都还没在 Unity 里跑过**。建议按下面的顺序测：存档 → 菜单 → 战斗基础 → 局内成长 → 巡视 → 页与 Boss → 长时间。
 
 **操作**：左键按住画线 · 右键放技能 · Esc 暂停（12 月 3 日起左右键互换）
-**调试键**：F1 墨线开关 · F2 老师巡视开关 · F3 立即升级 · F4 跳到本页 Boss
+**调试键**：F1 墨线开关 · F2 老师巡视开关 · F3 立即升级 · F4 跳到本页 Boss · F5 循环切换笔
 **存档工具**：Tools/Doodle → Open Save Folder / Delete Save / Delete Save And Re-migrate Legacy XML
 
 ---
@@ -69,7 +69,7 @@
 - [ ] Paper Armor：多一个生命格并回 1 血；有护盾时护盾格排在后面
 - [ ] 拿了 Speed Strip 之后，敌人**新射出**的子弹仍是原来的速度和伤害（检查对象池有没有重置）
 - [ ] 关掉墨线（F1）后升级、选墨线类模组，再打开 F1：不报错，新数值生效
-- [ ] 结算面板显示 "LEVEL n   MODS: ..."
+- [ ] 结算面板显示 "LEVEL n   PEN: ...   TOOL: ...   HULL: ..."，下一行 "MODS: ..."（装备槽见第 14 节；前三次升级是装备槽，测普通模组时先用 F3 把三个槽选掉）
 - [ ] Restart 后等级回到 1，模组清空
 
 ## 6. 局内成长：第二批模组和倒戈（任务 8）
@@ -225,6 +225,53 @@
 - [ ] Restart、回菜单再进 Main：三种敌人照常出现，没有报错
 - [ ] ⚠️ 难度：墨渍分裂后的小墨渍、图钉弹射、课本骑士的正面都可能偏难或偏易，先调 `EnemyInkBlot.chaseSpeed`、`Thumbtack.burstBulletSpeed`、`EnemyBookKnight.guardHalfAngle` / `turnSpeed`（这些是代码默认值：改代码或在运行时改克隆体）
 
+## 14. 装备槽与新笔（task/loadout-pens）
+建议先在菜单里把 Bait / Shield / Invensible 至少解锁一个（或用 Delete Save And Re-migrate Legacy XML 拿到全解锁存档）。
+
+**升级顺序**
+- [ ] 第 1 次升级：副标题 "Pick your pen"，3 张便利贴 Fountain Pen / Highlighter / Correction Tape，右上角有深蓝底黄字的 "PEN" 标签
+- [ ] 第 2 次升级：副标题 "Pick your tool (right click)"，只出现**已解锁**的技能（Paper Ball = Bait、Tape Shield = Shield、Correction Fluid = Invensible），标签 "TOOL"
+- [ ] 第 3 次升级：副标题 "Pick a hull trait for this run"，Paper Plane / UFO Mode / Pencil Tank，标签 "HULL"
+- [ ] 第 4 次起：普通模组卡片（没有槽位标签，副标题 "Pick one sticky note"）
+- [ ] 删档（Delete Save，没有任何技能）后：第 1 次选笔，第 2 次直接是 HULL，第 3 次起普通模组
+- [ ] 连按三次 F3：PEN → TOOL → HULL 三组卡片依次弹出，副标题带 "(+n more)"，全部选完才恢复时间
+- [ ] 屏幕右下角显示 "PEN: ...   TOOL: ...   HULL: ..."，选完后立即更新；没选文具时 TOOL 显示菜单里的技能
+- [ ] Restart 后笔回到 Pencil，装备槽重新从 PEN 开始
+
+**四支笔**（F5 循环切换，Console 打印 "[RunManager] Pen -> ..."；只影响之后新画的线，场上已有的线保持原效果）
+- [ ] Pencil：深蓝墨线、颗粒纹理，反弹子弹，与以前完全一致（反弹角度、拐角、Split Nib 等）
+- [ ] Fountain Pen：线是更深更纯的蓝色、略粗。子弹**直接穿过**，不反弹
+- [ ] Fountain Pen：在一只 2 血以上的敌人（InkShield 等）身上画一笔：立刻掉 1 血；线还在时约每 1 秒再掉 1 血；换一笔再碰会再掉 1 血（冷却按笔计）；每次掉血加金币，打死会掉铅笔屑
+- [ ] Fountain Pen：倒戈中的敌人碰线不掉血；激光和 Dog 冲刺穿过钢笔线（不反射）
+- [ ] Highlighter：亮黄色、半透明、明显更粗的线
+- [ ] Highlighter：画完一笔后，子弹碰到线被"吸住"，沿线滑到它前进方向那一端，从端点沿切线方向飞出；飞出的子弹不再追踪，能误伤敌人、能打破墨盾
+- [ ] Highlighter：**正在画**的线上，子弹一律滑向起点那一端，不会滑进飞船
+- [ ] Highlighter：拿了 Speed Strip / Split Nib 时，飞出的子弹会加速、分裂（和反弹一样触发）
+- [ ] Highlighter：子弹滑行中线被橡皮怪擦掉、淡出或画圈：子弹从当前位置沿切线飞出，不卡住、不报错
+- [ ] Correction Tape：白色粗线，带灰色描边，在纸上看得清
+- [ ] Correction Tape：子弹撞上直接消失（冒烟），不反弹
+- [ ] Correction Tape：正在飞向就位点的敌人撞到墙会停在墙边，墙消失后继续飞；在敌人身上画墙会把它推到原来那一侧
+- [ ] Correction Tape：留存时间约 7 秒（默认 4 秒 × 1.75）；同样长度的线消耗约 1.8 倍墨水
+- [ ] Correction Tape：Dog 冲刺和激光碰到墙会反射
+- [ ] 四支笔都能画圈：清掉圈内子弹、伤害圈内敌人、返还墨水、画圈特效，和以前一样（修正带画圈更费墨）
+- [ ] 橡皮怪、Eraser King 能擦掉任何笔画的线
+
+**文具（Tool）**
+- [ ] 菜单选 Invensible，局内 TOOL 选 Tape Shield：右键加护盾，屏幕上的技能图标换成 Shield 的，Invensible 的图标消失
+- [ ] 菜单没有选技能、但解锁过技能：TOOL 选完后右键可以用新技能
+- [ ] 选和菜单相同的技能：没有变化，冷却正常
+
+**飞船特性（Hull）**
+- [ ] Paper Plane：生命格少 1 个（例如 5 → 4，满血时当前血也是 4），墨水条变长约 30%
+- [ ] UFO Mode：受击范围明显变小（子弹擦着飞船边缘飞过不再掉血）；Rocket / Plane / UFO 三种飞船都要试
+- [ ] Pencil Tank：多 2 个生命格并回满这 2 格，墨水上限约 -20%
+- [ ] Paper Plane 后再拿 Paper Armor：生命格正常增加，护盾格仍排在最后
+
+**原有模组仍然生效**
+- [ ] 选笔之后再拿 Long Refill / Thick Marker / Quick-Dry Ink：对新笔的线同样生效（更长墨水、更粗、更久）
+- [ ] Loop Practice / Blackout / Graffiti Turn 对所有笔的画圈都生效
+- [ ] 结算面板：第一行 "LEVEL n   PEN: Highlighter   TOOL: Tape Shield   HULL: UFO Mode"，第二行 "MODS: ..."，两行都不出框
+
 ---
 
 ## 设计上可能和你预期不同的地方（不算 bug，但请确认）
@@ -236,3 +283,7 @@
 6. Dog 的冲撞能无视墨盾怪的护盾。
 7. 从暂停菜单直接退出时，本局金币不会保存（和以前一样）。
 8. 发布前要先把 `StreamingAssets/data.xml` 恢复成干净值：新安装的玩家会从它迁移存档。
+9. 装备槽：Pen 槽默认只给三支新笔，不给 Pencil（`RunManager.loadout.offerPencil` 打开后给 4 张）。
+10. 钢笔线不反射激光和 Dog；荧光笔和修正带仍然反射（修正带对激光是反射而不是挡住）。
+11. 修正带画圈也按 1.8 倍扣墨水（画圈的效果和返还不变）。
+12. 荧光笔飞出的子弹算"被墨线反弹"，所以也吃 Speed Strip / Split Nib，也能伤到玩家。

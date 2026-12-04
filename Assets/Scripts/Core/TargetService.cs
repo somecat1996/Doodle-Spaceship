@@ -164,6 +164,18 @@ public static class TargetService
     /// <summary>当前已注册（激活中）的敌人数（含策反中的）。</summary>
     public static int EnemyCount { get { return enemies.Count; } }
 
+    /// <summary>把当前已注册的敌人（跳过已销毁的）复制到 buffer（先清空），供需要遍历全部敌人的系统使用（如笔的效果）。</summary>
+    public static void CopyEnemies(List<BasicEnemy> buffer)
+    {
+        buffer.Clear();
+        for (int i = enemies.Count - 1; i >= 0; i--)
+        {
+            BasicEnemy e = enemies[i];
+            if (e == null) { enemies.RemoveAt(i); continue; }
+            buffer.Add(e);
+        }
+    }
+
     static bool LookupAllowed(ref float nextTime)
     {
         float now = Time.unscaledTime;

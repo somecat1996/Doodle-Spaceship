@@ -97,6 +97,26 @@ public class HealthManager : MonoBehaviour
         }
     }
 
+    /// <summary>局内飞船特性（Paper Plane）：生命上限 -remove（至少保留 1），当前生命不超过新上限。</summary>
+    public void RemoveMaxHealth(int remove)
+    {
+        if (healthPoints == null || health <= 0 || remove <= 0) return;
+        for (int i = 0; i < remove && maxHealth > 1; i++)
+        {
+            int idx = maxHealth - 1;
+            Destroy(healthPoints[idx]);
+            healthPoints.RemoveAt(idx);
+            maxHealth--;
+        }
+        health = Mathf.Min(health, maxHealth);
+        for (int i = 0; i < healthPoints.Count; i++)
+        {
+            healthPoints[i].transform.localPosition = new Vector3(i * 50, 0, 0);
+            if (i < maxHealth)
+                healthPoints[i].GetComponent<Animator>().SetInteger("Status", i < health ? 1 : 0);
+        }
+    }
+
     public void AddShield(int s = 1)
     {
         for (int i = 0; i < s; i++)

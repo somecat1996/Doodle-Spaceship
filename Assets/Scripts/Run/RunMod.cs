@@ -11,9 +11,12 @@ public class RunMod
     public readonly string displayName;
     public readonly string description;
     public readonly string[] tags;
-    public readonly string[] prerequisites; // 前置模组 id，需全部已获得
+    public readonly string[] prerequisites; // 前置模组 id，需全部已获得；也可以是 RunStats.PenRequirement(pen)（需要某支笔）
     public readonly int maxStacks;
     readonly Action<RunStats> apply;
+
+    /// <summary>装备槽卡片的槽位标签（"PEN" / "TOOL" / "HULL"）；普通模组为 null。卡片上显示在右上角。</summary>
+    public string slotLabel;
 
     public RunMod(string id, string displayName, string description, string[] tags, string[] prerequisites, int maxStacks, Action<RunStats> apply)
     {
@@ -139,6 +142,9 @@ public static class RunModLibrary
                 T("defense"), T(PaperArmor), 1, s => s.healEveryLevels = 5),
         };
     }
+
+    /// <summary>"需要某支笔"的前置条件（写进 prerequisites），例如 T(PenReq(PenType.Highlighter))。</summary>
+    public static string PenReq(PenType pen) { return RunStats.PenRequirement(pen); }
 
     /// <summary>不重复地随机抽最多 count 个可用模组。</summary>
     public static List<RunMod> Draw(RunStats stats, int count, Random rng)

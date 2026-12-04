@@ -42,7 +42,7 @@
   - 公开属性和方法：`Ink`、`IsDrawing`（当前正在画一笔）、`WaitingForRelease`、`LineMaterial`、`InkMaterial`、`SetInkStats(...)`、`AddInk(...)`、`RaycastInk(origin, dir, maxDist, out hitDist, out normal)`。
   - 可调参数：`maxInk` 12、`inkRegenPerSecond` 4、`strokeLifetime` 4、`lineWidth` 0.08、`loopDamage` 2、`autoCloseDistance` 1.2、`enemyLoopMargin` 0.5、`loopInkRefundRatio` 0.5、`loopInkRefundPerEnemy` 2 等。
   - 画圈结算后发 `CombatEvents.OnLoopClosed`（圈的顶点、圈内敌人）。
-- `InkStroke`：单笔墨线，负责碰撞和反射（`TryReflect`，拐角处混合法线）。
+- `InkStroke`：单笔墨线，负责显示、碰撞和反射（`TryReflect`，拐角处混合法线）。创建时按 `InkSystem.CurrentPen`（= `RunStats.pen`）取外观（`InkPens` 里的 `PenStyle`：颜色、线宽/碰撞/留存/耗墨倍率）并挂上笔的效果组件 `InkPenEffect`：`PencilPenEffect`（反弹）、`FountainPenEffect`（敌人碰线受伤，不反弹、不挡激光和 Dog）、`HighlighterPenEffect`（子弹沿线滑到一端再沿切线飞出，发 `OnBulletReflected`）、`CorrectionTapePenEffect`（白墙：子弹消失、敌人被挡）。画圈逻辑在 InkSystem 里，不受笔影响。
 - `InkGeometry`：几何工具（耳切三角化、多边形中心等）。
 - `InkHud`：运行时创建的 uGUI 墨水条（Screen Space Overlay，参考分辨率 1920×1080）。
 - `InkTexture`、`InkLoopEffect`、`InkCameraShake`：笔迹纹理、画圈特效、不依赖 Cinemachine 的震屏。
@@ -76,7 +76,10 @@
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
-- 结算面板显示 "LEVEL n   MODS: ..."；Restart 后清空。
+- 结算面板显示 "LEVEL n   PEN/TOOL/HULL" 和 "MODS: ..."；Restart 后清空。
+- **装备槽**（`RunLoadout.cs`，task/loadout-pens）：第 1/2/3 次升级依次选 Pen / Tool / Hull（`RunStats.loadoutStep`；没有可选项的槽跳过，例如没解锁技能时跳过 Tool），之后才抽普通模组。卡片复用 `RunMod`，带 `slotLabel`，不在 `RunModLibrary` 里。数值在 `RunManager.loadout`（`LoadoutTuning`）。
+  - Pen → `RunStats.pen`；Tool → `RunStats.toolSkill`，由 `SkillManager.SwitchSkill` 覆盖菜单技能；Hull → `RunStats.hullTrait`（Paper Plane / UFO Mode 缩放受击碰撞体 `hitboxScale` / Pencil Tank）。
+  - RunMod 前置条件"需要某支笔"：在 prerequisites 里写 `RunModLibrary.PenReq(PenType.Highlighter)`（即 `"pen:highlighter"`，`RunStats.Has` 按当前笔判断）。
 
 ### 老师巡视 `Assets/Scripts/Classroom/`
 - `TeacherPatrol`（单例，Main 场景自动创建）：开局 30 秒后每 25–45 秒一次。预警（屏幕一侧阴影、"TEACHER IS COMING"，约 2 秒）→ 注视（"LOOKING..."）期间移动超过 `moveThresholdPerSecond` 或正在画线（`InkSystem.IsDrawing`）就被抓：走 `PlayerCollider.TakeHit` 扣 1 血，每次巡视最多抓一次。
@@ -112,7 +115,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔。
 
 ## 4. 待办与已知问题
 
