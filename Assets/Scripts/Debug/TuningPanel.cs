@@ -27,7 +27,8 @@ public class TuningPanel : MonoBehaviour
     [Header("当前倍率（本局）")]
     [Tooltip("刷怪间隔倍率：> 1 刷得更慢，< 1 刷得更快。作用于普通生成间隔和高峰内的生成间隔")]
     public float spawnIntervalMultiplier = 1f;
-    [Tooltip("敌人生命倍率：作用于场上和之后生成的普通敌人（BasicEnemy），不含 Boss")]
+    [Tooltip("敌人生命倍率：作用于场上和之后生成的普通敌人（BasicEnemy），不含 Boss。" +
+             "叠加顺序：先加每页整数加成和精英 Bold 的 +1（Pages/EnemyPageScaling，生成时），再乘这个倍率（四舍五入，至少 1）")]
     public float enemyHealthMultiplier = 1f;
     [Tooltip("墨水上限倍率：乘到本局的墨水上限上（与模组叠乘）")]
     public float inkCapacityMultiplier = 1f;
@@ -160,7 +161,8 @@ public class TuningPanel : MonoBehaviour
         Matrix4x4 old = GUI.matrix;
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-        Rect area = new Rect(panelPosition.x, panelPosition.y, panelWidth, 330f);
+        EnemyPageScaling eps = EnemyPageScaling.Instance;
+        Rect area = new Rect(panelPosition.x, panelPosition.y, panelWidth, eps != null ? 380f : 330f);
         GUI.Box(area, "TUNING  (" + toggleKey + " to close)");
         GUILayout.BeginArea(new Rect(area.x + 10f, area.y + 24f, area.width - 20f, area.height - 30f));
 
@@ -170,6 +172,7 @@ public class TuningPanel : MonoBehaviour
         RunManager run = RunManager.Instance;
         GUILayout.Label(run != null ? "Level: " + run.Level + "   XP " + run.Xp + "/" + run.XpToNext : "Level: -");
         GUILayout.Label("Enemies: " + TargetService.EnemyCount + "   Bullets: " + bulletCount);
+        if (eps != null) GUILayout.Label(eps.Describe()); // 每页生命加成在前，下面的 Enemy health 倍率在后
 
         GUILayout.Space(6f);
         float s = Slider("Spawn interval", spawnIntervalMultiplier, maxSpawnIntervalMultiplier);

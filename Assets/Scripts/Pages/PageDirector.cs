@@ -10,6 +10,8 @@ using UnityEngine.SceneManagement;
 ///  清场阶段：停止刷普通怪，等场上 BasicEnemy 清空（或 clearTimeout 秒后强制清掉）；
 ///  Boss 阶段：按 PageConfig.bossId 通过 BossRegistry 生成本页 Boss（默认第 2 页 Inkling，其余 Eraser King；
 ///            Eraser King 血量 = bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)），挂起老师巡视；
+///  课间：Boss 死后 "PAGE CLEAR!" 停顿结束，先暂停进入课间（Intermission："BREAK TIME"，从 3 个节点里选 1 个），
+///        选完（以及 Desk Mate 给的额外选卡选完）才发 PageTurnStarted、开始卷页；最后一页不出课间。
 ///  翻页：Boss 死后短暂停顿，纸从右侧盖上 → 清墨线、子弹、残余敌人 → 显示 "PAGE n" → 纸翻走 → 下一页。
 ///  最后一页的 Boss 死后显示 "CLASS DISMISSED!"，然后调用 GameController.End() 进结算。
 ///
@@ -123,10 +125,13 @@ public class PageDirector : MonoBehaviour
     public int PageCount { get { return pages != null && pages.Length > 0 ? pages.Length : 1; } }
     public float PhaseTimeLeft { get; private set; }
     public PageBoss Boss { get { return boss; } }
+    /// <summary>是否正在课间选择（Phase 仍是 Turning）。</summary>
+    public bool InBreak { get { return intermission != null && intermission.IsOpen; } }
 
     GameController gc;
     PageHud hud;
     PageBoss boss;
+    Intermission intermission;     // 课间选路（同一物体上）
     float clearTimer;
     float clearCheckTimer;
     bool teacherSuspended;
@@ -142,6 +147,10 @@ public class PageDirector : MonoBehaviour
         Instance = this;
         if (pages == null || pages.Length == 0) pages = PageConfig.CreateDefaults();
         Phase = PagePhase.Starting;
+        // 敌人按页加血 + 精英词缀、课间选路：挂在同一物体上（Awake 里加，赶在第一只敌人生成之前）
+        if (GetComponent<EnemyPageScaling>() == null) gameObject.AddComponent<EnemyPageScaling>();
+        intermission = GetComponent<Intermission>();
+        if (intermission == null) intermission = gameObject.AddComponent<Intermission>();
     }
 
     IEnumerator Start()
@@ -236,7 +245,7 @@ public class PageDirector : MonoBehaviour
                 return page + " | " + (t / 60) + ":" + (t % 60).ToString("00");
             case PagePhase.Clearing: return page + " | BOSS INCOMING";
             case PagePhase.Boss: return page + " | BOSS";
-            case PagePhase.Turning: return page + " | CLEAR";
+            case PagePhase.Turning: return page + (InBreak ? " | BREAK" : " | CLEAR");
             case PagePhase.Finished: return "CLASS DISMISSED";
             default: return page;
         }
@@ -250,7 +259,10 @@ public class PageDirector : MonoBehaviour
         PageConfig cfg = pages[PageIndex] ?? new PageConfig();
         Phase = PagePhase.Normal;
         PhaseTimeLeft = Mathf.Max(0f, cfg.normalDuration);
-        gc.RestartSpawner(cfg.BuildSpawnSettings(gc.spawnSettings), cfg.intervalScale);
+        SpawnSettings spawn = cfg.BuildSpawnSettings(gc.spawnSettings);
+        float interval = cfg.intervalScale;
+        if (intermission != null) intermission.ApplyToPage(PageIndex, spawn, ref interval); // 课间的"下一页"修正
+        gc.RestartSpawner(spawn, interval);
         hud.ShowBanner("PAGE " + PageNumber, 1.6f, bannerColor);
         if (PageStarted != null) PageStarted(PageIndex);
     }
@@ -351,6 +363,15 @@ public class PageDirector : MonoBehaviour
             gc.SpawningEnabled = false;
             gc.End();
             yield break;
+        }
+
+        // 课间：先选完再翻页（卷页效果订阅 PageTurnStarted，所以一定在课间之后）
+        if (intermission != null)
+        {
+            yield return intermission.Run(PageIndex);
+            // Desk Mate 给的额外选卡会在时间恢复后的下一帧弹出：等它们选完再翻页
+            yield return null;
+            while (RunManager.Instance != null && RunManager.Instance.IsChoosing) yield return null;
         }
 
         if (PageTurnStarted != null) PageTurnStarted(PageIndex);

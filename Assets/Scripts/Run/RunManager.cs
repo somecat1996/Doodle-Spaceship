@@ -173,6 +173,13 @@ public class RunManager : MonoBehaviour
     /// <summary>当前这组卡片属于哪个装备槽（null = 普通模组）。</summary>
     public LoadoutSlot? CurrentSlot { get; private set; }
 
+    // ---------------- 课间（Pages/Intermission）和精英（Pages/EnemyPageScaling）用的钩子 ----------------
+
+    /// <summary>击杀经验（铅笔屑）倍率：返回值乘到这次击杀的经验上（精英 ×2）。null = 不改。</summary>
+    public static System.Func<GameObject, float> KillXpMultiplier;
+    /// <summary>本局累计拾取的铅笔屑（经验）总量；课间 Snack Shop 用它减去已花掉的数量作为余额。</summary>
+    public int TotalShavingsCollected { get; private set; }
+
     // ---------------- 生命周期 ----------------
 
     void Awake()
@@ -319,6 +326,8 @@ public class RunManager : MonoBehaviour
             BasicEnemy be = enemy.GetComponent<BasicEnemy>();
             if (be != null && be.IsAlly) xp = Mathf.Max(1, Mathf.RoundToInt(xp * Stats.allyXpMult));
         }
+        if (enemy != null && KillXpMultiplier != null)
+            xp = Mathf.Max(1, Mathf.RoundToInt(xp * KillXpMultiplier(enemy)));
 
         if (shavingsAlive >= maxShavingsAlive)
         {
@@ -345,6 +354,7 @@ public class RunManager : MonoBehaviour
     public void AddXp(int amount)
     {
         if (amount <= 0) return;
+        TotalShavingsCollected += amount;
         Xp += amount;
         while (Xp >= XpToNext)
         {
@@ -466,6 +476,23 @@ public class RunManager : MonoBehaviour
         Time.timeScale = savedTimeScale;
         // 下一帧再恢复画线和技能：避免本帧的点击被当成游戏输入
         unblockAtFrame = Time.frameCount + 1;
+    }
+
+    /// <summary>课间（Snack Shop 等）直接给一个模组：和选卡相同的结算，但不消耗升级次数。</summary>
+    public void ApplyModExternally(RunMod mod)
+    {
+        if (mod == null) return;
+        mod.Apply(Stats);
+        CombatEvents.RaiseModPicked(mod);
+        ApplyInkStats();
+        ApplyHealth();
+        ApplyLoadout();
+    }
+
+    /// <summary>课间（Desk Mate）：额外给 n 次选卡（不涨等级），时间恢复后按普通升级弹出。</summary>
+    public void GrantBonusChoices(int n)
+    {
+        if (n > 0) PendingLevelUps += n;
     }
 
     void Block()
