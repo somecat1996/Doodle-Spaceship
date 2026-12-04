@@ -29,19 +29,44 @@ public class InkStroke : MonoBehaviour
     AnimationCurve widthCurve;
     Keyframe[] widthKeys;
 
+    // 笔（局内 Pen 槽）：创建时按 InkSystem.CurrentPen 决定外观和效果
+    PenType pen = PenType.Pencil;
+    PenStyle style;
+    InkPenEffect effect;
+
     public List<Vector2> Points { get { return points; } }
     public int Count { get { return points.Count; } }
     /// <summary>是否是可碰撞的墨线（画圈闪光不算）。</summary>
     public bool IsSolid { get { return edge != null && points.Count >= 2; } }
     public Vector2 LastPoint { get { return points[points.Count - 1]; } }
+    /// <summary>这一笔用的笔。</summary>
+    public PenType Pen { get { return pen; } }
+    /// <summary>这一笔的笔参数（留存时间、墨水消耗倍率等）；画圈闪光为 null。</summary>
+    public PenStyle Style { get { return style; } }
+    /// <summary>是否已画完（开始留存计时）。</summary>
+    public bool IsFinished { get { return finished; } }
+    public Color BaseColor { get { return baseColor; } }
+    /// <summary>激光、Dog 冲刺（InkSystem.RaycastInk）是否会被这笔反射；钢笔不会。</summary>
+    public bool ReflectsRaycasts { get { return effect == null || effect.ReflectsRaycasts; } }
 
     /// <summary>创建一笔可碰撞的墨线。</summary>
     public static InkStroke Create(InkSystem owner, Vector2 start)
     {
-        InkStroke s = CreateBase(owner, "InkStroke", owner.inkColor, owner.lineWidth, false);
+        PenType pen = owner.CurrentPen;
+        PenStyle style = owner.Pens != null ? owner.Pens.Style(pen) : null;
+        Color color = owner.inkColor; // Pencil 沿用 InkSystem 的墨色
+        float width = owner.lineWidth;
+        if (style != null)
+        {
+            if (pen != PenType.Pencil) color = style.color;
+            width *= style.widthMult;
+        }
+        InkStroke s = CreateBase(owner, "InkStroke", color, width, false);
+        s.pen = pen;
+        s.style = style;
 
         // 笔迹质感：贴程序生成的墨迹纹理，沿线平铺
-        if (owner.InkMaterial != null)
+        if (owner.InkMaterial != null && (style == null || style.useInkTexture))
         {
             s.line.material = owner.InkMaterial;
             s.line.textureMode = LineTextureMode.Tile;
@@ -52,12 +77,16 @@ public class InkStroke : MonoBehaviour
         // 碰撞：静态 EdgeCollider2D（子弹是 Dynamic 刚体，可以触发 Trigger 回调）
         s.edge = s.gameObject.AddComponent<EdgeCollider2D>();
         s.edge.isTrigger = true;
-        s.edge.edgeRadius = owner.edgeRadius;
+        s.edge.edgeRadius = owner.edgeRadius * (style != null ? style.colliderMult : 1f);
         s.edge.enabled = false; // 少于 2 个点时不启用
 
         s.points.Add(start);
         s.widths.Add(1f);
         s.RefreshLine();
+
+        // 笔的效果组件（反弹 / 伤敌 / 吸附滑行 / 实墙）
+        if (owner.Pens != null)
+            s.effect = InkPenEffect.Attach(s, pen, owner.Pens);
         return s;
     }
 
@@ -219,17 +248,21 @@ public class InkStroke : MonoBehaviour
 
     // ---------------- 子弹反弹 ----------------
 
+    // 碰撞交给笔的效果组件；没有效果组件时按原来的行为反弹
     void OnTriggerEnter2D(Collider2D other)
     {
-        TryReflect(other);
+        if (effect != null) effect.OnInkTrigger(other);
+        else TryReflect(other);
     }
 
     void OnTriggerStay2D(Collider2D other)
     {
-        TryReflect(other);
+        if (effect != null) effect.OnInkTrigger(other);
+        else TryReflect(other);
     }
 
-    void TryReflect(Collider2D other)
+    /// <summary>按墨线法线反弹子弹（Pencil 的效果）。</summary>
+    public void TryReflect(Collider2D other)
     {
         if (owner == null || !owner.inkEnabled || points.Count < 2) return;
 

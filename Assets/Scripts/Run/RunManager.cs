@@ -97,9 +97,14 @@ public class RunManager : MonoBehaviour
     [Tooltip("只算已激活（离开发射者后）的敌方子弹；被墨线反弹过的、策反子弹都不算")]
     public bool grazeOnlyHostile = true;
 
+    [Header("装备槽（第 1/2/3 次升级依次选 Pen / Tool / Hull）")]
+    public LoadoutTuning loadout = new LoadoutTuning();
+
     [Header("调试")]
     public bool debugKeys = true;
     public KeyCode debugLevelUpKey = KeyCode.F3;
+    [Tooltip("循环切换笔（Pencil → Fountain → Highlighter → Correction Tape）")]
+    public KeyCode debugCyclePenKey = KeyCode.F5;
 
     // ---------------- 运行时状态 ----------------
 
@@ -160,6 +165,14 @@ public class RunManager : MonoBehaviour
     readonly Tracked trRefundPerEnemy = new Tracked();
     int appliedMaxHealthBonus;
 
+    // 装备槽
+    SkillManager skillManager;
+    float skillSearchTimer;
+    Transform hitboxAppliedTo;      // 已按 hitboxScale 缩放过碰撞体的飞船
+    float hitboxApplied = 1f;       // 已应用的缩放
+    /// <summary>当前这组卡片属于哪个装备槽（null = 普通模组）。</summary>
+    public LoadoutSlot? CurrentSlot { get; private set; }
+
     // ---------------- 生命周期 ----------------
 
     void Awake()
@@ -214,6 +227,13 @@ public class RunManager : MonoBehaviour
 
         if (debugKeys && Input.GetKeyDown(debugLevelUpKey))
             GainLevel();
+        if (debugKeys && Input.GetKeyDown(debugCyclePenKey))
+        {
+            Stats.pen = InkPens.Next(Stats.pen); // 只影响之后新画的笔画
+            Debug.Log("[RunManager] Pen -> " + RunLoadout.PenName(Stats.pen));
+        }
+
+        ApplyLoadout();
 
         if (IsChoosing)
         {
@@ -346,9 +366,55 @@ public class RunManager : MonoBehaviour
         CombatEvents.RaiseLevelUp(Level);
     }
 
+    /// <summary>
+    /// 下一组卡片：装备槽还没选完时给当前槽的候选（没有候选的槽跳过，例如没有解锁任何技能时跳过 Tool），
+    /// 否则抽普通模组。slot 为 null 表示普通模组。
+    /// </summary>
+    List<RunMod> NextChoices(out LoadoutSlot? slot)
+    {
+        slot = null;
+        while (loadout.enabled && Stats.loadoutStep < RunLoadout.Order.Length)
+        {
+            LoadoutSlot s = RunLoadout.Order[Stats.loadoutStep];
+            List<RunMod> options = RunLoadout.Options(s, loadout, s == LoadoutSlot.Tool ? UnlockedTools() : null);
+            if (options.Count > 0)
+            {
+                slot = s;
+                return options;
+            }
+            Stats.loadoutStep++; // 这个槽没有可选项：跳过
+        }
+        return RunModLibrary.Draw(Stats, Mathf.Max(1, choicesPerLevel), rng);
+    }
+
+    /// <summary>Tool 槽的候选：存档里已解锁、且场景的 SkillManager 里配置了的技能。</summary>
+    List<string> UnlockedTools()
+    {
+        List<string> list = new List<string>();
+        SkillManager sm = FindSkillManager();
+        SaveData data = SaveSystem.Data;
+        if (data == null || data.skills == null) return list;
+        foreach (SkillSave sk in data.skills)
+        {
+            if (sk == null || !sk.unlocked || string.IsNullOrEmpty(sk.name) || list.Contains(sk.name)) continue;
+            if (sm != null && !sm.HasSkill(sk.name)) continue;
+            list.Add(sk.name);
+        }
+        return list;
+    }
+
+    SkillManager FindSkillManager()
+    {
+        if (skillManager == null)
+            skillManager = FindAnyObjectByType<SkillManager>();
+        return skillManager;
+    }
+
     void OpenChoice()
     {
-        List<RunMod> choices = RunModLibrary.Draw(Stats, Mathf.Max(1, choicesPerLevel), rng);
+        LoadoutSlot? slot;
+        List<RunMod> choices = NextChoices(out slot);
+        CurrentSlot = slot;
         if (choices.Count == 0)
         {
             // 模组全部拿满：不再弹窗
@@ -364,7 +430,18 @@ public class RunManager : MonoBehaviour
             unblockAtFrame = -1;
             Block();
         }
-        if (ui != null) ui.ShowChoices(choices, PendingLevelUps, Stats, Pick);
+        if (ui != null) ui.ShowChoices(choices, PendingLevelUps, Stats, Pick, slot.HasValue ? RunLoadout.SlotSubtitle(slot.Value) : null);
+    }
+
+    /// <summary>还有没有可以弹出的卡片（装备槽或普通模组）。</summary>
+    bool HasMoreChoices()
+    {
+        if (loadout.enabled && Stats.loadoutStep < RunLoadout.Order.Length)
+        {
+            LoadoutSlot? slot;
+            if (NextChoices(out slot).Count > 0) return true;
+        }
+        return RunModLibrary.Draw(Stats, 1, rng).Count > 0;
     }
 
     void Pick(RunMod mod)
@@ -373,9 +450,10 @@ public class RunManager : MonoBehaviour
         mod.Apply(Stats);
         ApplyInkStats();
         ApplyHealth();
+        ApplyLoadout();
         PendingLevelUps = Mathf.Max(0, PendingLevelUps - 1);
 
-        if (PendingLevelUps > 0 && RunModLibrary.Draw(Stats, 1, rng).Count > 0)
+        if (PendingLevelUps > 0 && HasMoreChoices())
         {
             OpenChoice(); // 还有排队的升级：直接换下一组卡片，保持暂停
             return;
@@ -452,12 +530,14 @@ public class RunManager : MonoBehaviour
     {
         int add = Stats.maxHealthBonus - appliedMaxHealthBonus;
         int heal = Stats.pendingHeal;
-        if (add <= 0 && heal <= 0) return;
+        if (add == 0 && heal <= 0) return;
 
         if (healthManager == null)
             healthManager = TargetService.HealthManager;
         if (healthManager == null) return;
 
+        if (add < 0)
+            healthManager.RemoveMaxHealth(-add); // 飞船特性 Paper Plane：生命上限减少
         healthManager.AddMaxHealth(Mathf.Max(0, add), Mathf.Max(0, heal));
         appliedMaxHealthBonus = Stats.maxHealthBonus;
         Stats.pendingHeal = 0;
@@ -619,6 +699,87 @@ public class RunManager : MonoBehaviour
         }
     }
 
+    // ---------------- 装备槽 ----------------
+
+    /// <summary>把装备槽的选择应用到各系统：Tool 覆盖技能，Hull 的碰撞体缩放。每帧检查，飞船或技能管理器晚出现时也能补上。</summary>
+    void ApplyLoadout()
+    {
+        if (skillManager == null)
+        {
+            skillSearchTimer -= Time.unscaledDeltaTime;
+            if (skillSearchTimer <= 0f)
+            {
+                skillSearchTimer = 0.5f;
+                FindSkillManager();
+            }
+        }
+        if (!string.IsNullOrEmpty(Stats.toolSkill) && skillManager != null && skillManager.ActiveSkillName != Stats.toolSkill)
+            skillManager.SwitchSkill(Stats.toolSkill);
+        ApplyHitbox();
+    }
+
+    /// <summary>UFO Mode：按 RunStats.hitboxScale 缩放飞船的受击碰撞体（挂 PlayerCollider 的物体上的 Collider2D）。</summary>
+    void ApplyHitbox()
+    {
+        if (player == null) return;
+        if (hitboxAppliedTo != player)
+        {
+            hitboxAppliedTo = player; // 新飞船：碰撞体是预制体原始大小
+            hitboxApplied = 1f;
+        }
+        float want = Mathf.Max(0.05f, Stats.hitboxScale);
+        if (Mathf.Abs(want - hitboxApplied) < 1e-4f) return;
+        float k = want / hitboxApplied;
+        foreach (PlayerCollider pc in player.GetComponentsInChildren<PlayerCollider>(true))
+            foreach (Collider2D c in pc.GetComponents<Collider2D>())
+                ScaleCollider(c, k);
+        hitboxApplied = want;
+    }
+
+    static void ScaleCollider(Collider2D c, float k)
+    {
+        CircleCollider2D circle = c as CircleCollider2D;
+        if (circle != null) { circle.radius *= k; return; }
+        CapsuleCollider2D capsule = c as CapsuleCollider2D;
+        if (capsule != null) { capsule.size *= k; return; }
+        BoxCollider2D box = c as BoxCollider2D;
+        if (box != null) { box.size *= k; return; }
+        PolygonCollider2D poly = c as PolygonCollider2D;
+        if (poly != null)
+        {
+            for (int p = 0; p < poly.pathCount; p++)
+            {
+                Vector2[] path = poly.GetPath(p);
+                Vector2 center = Vector2.zero;
+                foreach (Vector2 v in path) center += v;
+                if (path.Length > 0) center /= path.Length;
+                for (int i = 0; i < path.Length; i++)
+                    path[i] = center + (path[i] - center) * k; // 绕路径中心缩放
+                poly.SetPath(p, path);
+            }
+        }
+    }
+
+    /// <summary>本局装备槽的选择，例如 "PEN: Highlighter   TOOL: Tape Shield   HULL: UFO Mode"。</summary>
+    public string LoadoutText()
+    {
+        // 每帧被 HUD 调用：内容没变时返回缓存，避免每帧拼字符串
+        string activeSkill = skillManager != null ? skillManager.ActiveSkillName : null;
+        if (loadoutCache != null && cachedPen == Stats.pen && cachedTool == Stats.toolSkill && cachedHull == Stats.hullTrait && cachedActiveSkill == activeSkill)
+            return loadoutCache;
+        cachedPen = Stats.pen;
+        cachedTool = Stats.toolSkill;
+        cachedHull = Stats.hullTrait;
+        cachedActiveSkill = activeSkill;
+        string tool = !string.IsNullOrEmpty(Stats.toolSkill) ? RunLoadout.ToolName(Stats.toolSkill)
+                    : (skillManager != null && !string.IsNullOrEmpty(skillManager.ActiveSkillName) ? RunLoadout.ToolName(skillManager.ActiveSkillName) : "none");
+        loadoutCache = "PEN: " + RunLoadout.PenName(Stats.pen) + "   TOOL: " + tool + "   HULL: " + RunLoadout.HullName(Stats.hullTrait);
+        return loadoutCache;
+    }
+
+    string loadoutCache, cachedTool, cachedHull, cachedActiveSkill;
+    PenType cachedPen;
+
     // ---------------- 结算 ----------------
 
     public string ModListText()
@@ -636,6 +797,7 @@ public class RunManager : MonoBehaviour
 
     string EndSummary()
     {
-        return "LEVEL " + Level + "   MODS: " + ModListText();
+        FindSkillManager();
+        return "LEVEL " + Level + "   " + LoadoutText() + "\nMODS: " + ModListText();
     }
 }

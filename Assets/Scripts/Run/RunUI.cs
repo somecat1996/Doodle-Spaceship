@@ -22,6 +22,7 @@ public class RunUI : MonoBehaviour
     static readonly Color BarFill = new Color(0.33f, 0.33f, 0.38f, 1f); // 铅笔灰
     static readonly Color NoteYellow = new Color(1f, 0.92f, 0.42f, 1f);
     static readonly Color TapeColor = new Color(1f, 1f, 1f, 0.55f);
+    static readonly Color SlotBadgeColor = new Color(0.08f, 0.12f, 0.38f, 0.85f); // 装备槽标签底色
 
     // ---------------- 运行时 ----------------
 
@@ -30,6 +31,9 @@ public class RunUI : MonoBehaviour
     RectTransform xpFill;
     Text levelText;
     Text xpText;
+    Text loadoutText;       // 经验条下方：本局的笔 / 文具 / 飞船特性
+    string loadoutShown;
+    string subtitleOverride; // 装备槽卡片的副标题（null = 普通模组）
     GameObject choiceRoot;
     Text subtitleText;
     RectTransform cardsRoot;
@@ -121,6 +125,15 @@ public class RunUI : MonoBehaviour
         xt.pivot = new Vector2(1f, 0.5f);
         xt.anchoredPosition = Vector2.zero;
         xt.sizeDelta = new Vector2(72f, 0f);
+
+        // 本局装备放在屏幕右下角（顶部中间已有页码和 Boss 血条，左下角是墨水条）
+        loadoutText = NewText("Loadout", transform, 24, TextAnchor.LowerRight);
+        loadoutText.color = new Color(InkColor.r, InkColor.g, InkColor.b, 0.8f);
+        RectTransform lo = loadoutText.rectTransform;
+        lo.anchorMin = lo.anchorMax = new Vector2(1f, 0f);
+        lo.pivot = new Vector2(1f, 0f);
+        lo.anchoredPosition = new Vector2(-28f, 20f);
+        lo.sizeDelta = new Vector2(900f, 34f);
     }
 
     void Update()
@@ -137,6 +150,13 @@ public class RunUI : MonoBehaviour
         shownRatio = Mathf.MoveTowards(shownRatio, ratio, Time.unscaledDeltaTime * 2f);
         xpFill.anchorMax = new Vector2(shownRatio, 1f);
         xpText.text = owner.Xp + "/" + owner.XpToNext;
+
+        string lo = owner.LoadoutText();
+        if (lo != loadoutShown)
+        {
+            loadoutShown = lo;
+            loadoutText.text = lo;
+        }
 
         if (IsVisible) UpdateSubtitle();
     }
@@ -177,11 +197,13 @@ public class RunUI : MonoBehaviour
         choiceRoot.SetActive(false);
     }
 
-    public void ShowChoices(List<RunMod> choices, int pending, RunStats stats, Action<RunMod> pick)
+    /// <summary>显示一组卡片。subtitle 不为空时替换副标题（装备槽："Pick your pen" 等）。</summary>
+    public void ShowChoices(List<RunMod> choices, int pending, RunStats stats, Action<RunMod> pick, string subtitle = null)
     {
         EnsureEventSystem();
         currentChoices = choices;
         onPick = pick;
+        subtitleOverride = subtitle;
 
         foreach (GameObject c in cards) Destroy(c);
         cards.Clear();
@@ -200,7 +222,8 @@ public class RunUI : MonoBehaviour
     void UpdateSubtitle()
     {
         int more = owner != null ? owner.PendingLevelUps - 1 : 0;
-        subtitleText.text = more > 0 ? "Pick one sticky note  (+" + more + " more)" : "Pick one sticky note";
+        string main = string.IsNullOrEmpty(subtitleOverride) ? "Pick one sticky note" : subtitleOverride;
+        subtitleText.text = more > 0 ? main + "  (+" + more + " more)" : main;
     }
 
     GameObject BuildCard(RunMod mod, int index, Vector2 pos, float tilt, RunStats stats)
@@ -245,6 +268,23 @@ public class RunUI : MonoBehaviour
         key.text = "[" + (index + 1) + "]";
         key.color = new Color(InkColor.r, InkColor.g, InkColor.b, 0.55f);
         Place(key.rectTransform, new Vector2(16f, -12f), new Vector2(80f, 34f), new Vector2(0f, 1f));
+
+        // 装备槽标签（右上角）
+        if (!string.IsNullOrEmpty(mod.slotLabel))
+        {
+            RectTransform badge = NewRect("Slot", card);
+            Place(badge, new Vector2(-14f, -12f), new Vector2(96f, 34f), new Vector2(1f, 1f));
+            Image badgeImg = badge.gameObject.AddComponent<Image>();
+            badgeImg.color = SlotBadgeColor;
+            badgeImg.raycastTarget = false;
+            Text slot = NewText("SlotText", badge, 24, TextAnchor.MiddleCenter);
+            slot.text = mod.slotLabel;
+            slot.color = NoteYellow;
+            RectTransform srt = slot.rectTransform;
+            srt.anchorMin = Vector2.zero;
+            srt.anchorMax = Vector2.one;
+            srt.offsetMin = srt.offsetMax = Vector2.zero;
+        }
 
         Text name = NewText("Name", card, 40, TextAnchor.MiddleCenter);
         name.text = mod.displayName;
@@ -301,6 +341,7 @@ public class RunUI : MonoBehaviour
     {
         currentChoices = null;
         onPick = null;
+        subtitleOverride = null;
         choiceRoot.SetActive(false);
         foreach (GameObject c in cards) Destroy(c);
         cards.Clear();
