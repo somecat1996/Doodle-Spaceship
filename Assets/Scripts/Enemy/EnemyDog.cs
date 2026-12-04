@@ -139,6 +139,7 @@ public class EnemyDog : BasicEnemy, Sensor
         if (collision.tag == "Bullet" || collision.tag == "Player")
         {
             Damage d = collision.GetComponentInParent<Damage>();
+            if (d != null && collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
             if (d != null) Hurt(d.Damage() + CombatRules.BulletBonusVsEnemy(collision));
             if (gc) gc.AddMoney(money);
         }

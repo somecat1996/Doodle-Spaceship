@@ -86,12 +86,29 @@ public class SpawnDirector
     public float UnlockTime(int i) { return unlockTimes[i]; }
     public float Weight(int i) { return weights[i]; }
 
+    /// <summary>生成间隔倍率（调参面板用，默认 1）。作用于普通生成间隔和高峰内的生成间隔，不影响解锁和高峰时间点。</summary>
+    public float IntervalMultiplier { get; private set; } = 1f;
+
+    /// <summary>设置生成间隔倍率，并按比例缩放正在进行的倒计时，使改动立即生效。</summary>
+    public void SetIntervalMultiplier(float mult)
+    {
+        mult = Math.Max(0.05f, mult);
+        if (Math.Abs(mult - IntervalMultiplier) < 1e-5f) return;
+        if (CurrentPhase == Phase.Normal || CurrentPhase == Phase.Surge)
+        {
+            float k = mult / IntervalMultiplier;
+            timer *= k;
+            timerLength *= k;
+        }
+        IntervalMultiplier = mult;
+    }
+
     /// <summary>普通阶段的生成间隔（随时间加速）。</summary>
     public float CurrentInterval()
     {
-        if (rampSeconds <= 0f) return baseInterval;
+        if (rampSeconds <= 0f) return baseInterval * IntervalMultiplier;
         float t = baseInterval / (1f + Elapsed / rampSeconds);
-        return Math.Max(Math.Min(minInterval, baseInterval), t);
+        return Math.Max(Math.Min(minInterval, baseInterval), t) * IntervalMultiplier;
     }
 
     /// <summary>当前同屏上限（随时间增长）。</summary>
@@ -176,7 +193,7 @@ public class SpawnDirector
                     if (aliveCount < CurrentMaxAlive() && TryPick(out int surgeIdx))
                         spawns.Add(surgeIdx);
                     surgeRemaining--;
-                    timerLength = Math.Max(0.05f, s.surgeSpawnInterval);
+                    timerLength = Math.Max(0.05f, s.surgeSpawnInterval) * IntervalMultiplier;
                     timer = timerLength;
                     if (surgeRemaining <= 0) StartRest();
                 }
@@ -205,7 +222,7 @@ public class SpawnDirector
         surgeTotal = surgeRemaining = count;
         SurgeIndex++;
         timer = 0f; // 预警结束立刻出第一只
-        timerLength = Math.Max(0.05f, s.surgeSpawnInterval);
+        timerLength = Math.Max(0.05f, s.surgeSpawnInterval) * IntervalMultiplier;
     }
 
     void StartRest()

@@ -350,7 +350,7 @@ public class TeacherPatrol : MonoBehaviour
     {
         caughtThisPatrol = true;
         PlayerCollider pc = FindPlayerCollider();
-        if (pc != null && caughtDamage > 0) pc.TakeHit(caughtDamage); // 遵守受击无敌
+        if (pc != null && caughtDamage > 0) pc.TakeHit(caughtDamage, "Teacher"); // 遵守受击无敌
         SetCenterText(caughtText, caughtTextColor);
         resultTimer = resultTextDuration;
         Raise(OnCaught);

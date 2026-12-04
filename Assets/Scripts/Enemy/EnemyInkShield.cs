@@ -55,6 +55,7 @@ public class EnemyInkShield : EnemyPrism
             dmg *= Mathf.Max(1, reflectedDamageMultiplier);
         }
 
+        if (collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
         Hurt(dmg);
         if (gameController == null)
             gameController = TargetService.GameController;

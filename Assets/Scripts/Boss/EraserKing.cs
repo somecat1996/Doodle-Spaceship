@@ -370,7 +370,10 @@ public class EraserKing : MonoBehaviour, Damage
         if (v.sqrMagnitude < 1e-6f) v = (Vector2)transform.position - bulletPos; // 没有速度时用位置关系近似来向
 
         if (IsBackHit(v))
+        {
+            CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
             TakeHit(dmg);
+        }
         else
             Block(collision, bulletPos, v);
     }

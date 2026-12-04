@@ -160,7 +160,7 @@ public class EnemyLaser : EnemyPrism
                 {
                     if (IsAlly) continue; // 策反中的激光不伤玩家
                     if (hitThisShot.Add(pc.GetInstanceID()))
-                        pc.TakeHit(damage);
+                        pc.TakeHit(damage, "Laser", gameObject);
                     continue;
                 }
 

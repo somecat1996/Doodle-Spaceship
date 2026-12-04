@@ -193,6 +193,11 @@ public class InkSystem : MonoBehaviour
     public bool IsDrawing { get { return current != null; } }
     public int? SortingLayerId { get { return sortingLayerId; } }
     public float Ink { get { return ink; } }
+    /// <summary>本墨线系统创建以来画出的墨线总长度（世界单位，统计用）。</summary>
+    public float TotalInkDrawn { get; private set; }
+    /// <summary>外部（如 F9 调参面板）要求屏蔽画线输入：为 true 时不能开始新的一笔，正在画的一笔立即结束；
+    /// 屏蔽期间按下的画线键要松开后才能再画。</summary>
+    public bool ExternalInputBlock { get; set; }
 
     /// <summary>
     /// 设置墨水上限和每秒恢复量（例如由飞船升级决定）。
@@ -379,6 +384,7 @@ public class InkSystem : MonoBehaviour
     bool StartBlocked()
     {
         if (Time.timeScale <= 0f) return true;
+        if (ExternalInputBlock) return true;
         RunManager run = RunManager.Instance;
         if (run != null && run.IsChoosing) return true;
         return blockOverUI && PointerOverClickableUI();
@@ -423,6 +429,13 @@ public class InkSystem : MonoBehaviour
         {
             // 在 UI / 暂停 / 选卡时按着画线键：这次按住都不落笔，松开后才能画
             waitForInputRelease = true;
+        }
+
+        if (current != null && ExternalInputBlock)
+        {
+            // 外部屏蔽（调参面板打开）：结束当前这一笔，按着的键要松开后才能再画
+            EndStroke();
+            waitForInputRelease = held;
         }
 
         if (current != null)
@@ -496,6 +509,7 @@ public class InkSystem : MonoBehaviour
 
             Vector2 next = last + delta / dist * step;
             ink -= step;
+            TotalInkDrawn += step;
 
             if (CheckLoop(last, next))
                 return; // 形成闭合，整笔已销毁
