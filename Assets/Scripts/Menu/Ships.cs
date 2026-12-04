@@ -15,6 +15,13 @@ public class Ships : MonoBehaviour
     // Start is called before the first frame update
     void Awake()
     {
+        EnsureInit();
+    }
+
+    // 字典按需建立：面板在场景里是未激活时 Awake 不会执行，MenuController 先调用 Init 也不会空引用
+    void EnsureInit()
+    {
+        if (shipPrefabDict != null) return;
         shipPrefabDict = new Dictionary<string, GameObject>();
         names = new List<string>();
         for (int i = 0; i < shipPrefabs.Length; i++)
@@ -35,7 +42,7 @@ public class Ships : MonoBehaviour
 
     public void InitShip(List<ShipSave> ships)
     {
-        Debug.Log("[MenuBuy] Ships.InitShip: dict " + (shipPrefabDict == null ? "NULL (Awake not run, panel inactive?)" : "ok") + " activeInHierarchy=" + gameObject.activeInHierarchy);
+        EnsureInit();
         foreach (ShipSave ship in ships)
         {
             GameObject go;
@@ -47,6 +54,7 @@ public class Ships : MonoBehaviour
 
     public void SetActiveShip(string name)
     {
+        EnsureInit();
         for (int i = 0; i < names.Count; i++)
         {
             if (name == names[i])
@@ -80,6 +88,7 @@ public class Ships : MonoBehaviour
 
     public void SetSelectedShip(string name)
     {
+        EnsureInit();
         for (int i = 0; i < names.Count; i++)
         {
             if (name == names[i])
@@ -95,6 +104,7 @@ public class Ships : MonoBehaviour
 
     public void ChangeIndex(int d)
     {
+        EnsureInit();
         shipPrefabDict[names[index]].SetActive(false);
         index += d;
         if (index == 0)
@@ -120,11 +130,13 @@ public class Ships : MonoBehaviour
 
     public int GetPrice(string name)
     {
+        EnsureInit();
         return shipPrefabDict[name].GetComponent<AttributeController>().Price();
     }
 
     public void Buy(string name)
     {
+        EnsureInit();
         shipPrefabDict[name].GetComponent<AttributeController>().Buy();
     }
 }

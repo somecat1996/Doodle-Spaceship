@@ -11,6 +11,11 @@ public class MenuController : MonoBehaviour
     public Ships shipsPanel;
     public Props propsPanel;
 
+    [Tooltip("Start 时如果飞船 / 技能面板是隐藏的就先显示出来。Menu.unity 里两个面板被存成了未激活，不显示的话 Ships/Props 的 Awake 不会执行，初始化会空引用")]
+    [SerializeField] bool showPanelsOnStart = true;
+    [Tooltip("打印购买流程日志（前缀 [MenuBuy]），并在左键按下时打印 UI 射线命中的对象，排查按钮被挡住用")]
+    [SerializeField] bool debugLog = false;
+
     int money;
     ShipUpgradeShop upgradeShop;
     private void Start()
@@ -21,14 +26,19 @@ public class MenuController : MonoBehaviour
     // 存档统一由 SaveSystem 读写（persistentDataPath/save.json）；菜单的购买、选择会立即写盘，战斗场景读的是同一份数据
     void LoadSave()
     {
+        SaveSystem.LogPurchases = debugLog;
+        // 面板未激活时 Ships/Props 的 Awake 不会执行（字典为空），下面的初始化会抛空引用并中断整个 LoadSave，
+        // 结果是购买/选择按钮停留在场景里的默认状态、价格为 0、墨水升级按钮也不会生成。先把面板显示出来。
+        if (showPanelsOnStart)
+        {
+            if (shipsPanel != null && !shipsPanel.gameObject.activeSelf) shipsPanel.gameObject.SetActive(true);
+            if (propsPanel != null && !propsPanel.gameObject.activeSelf) propsPanel.gameObject.SetActive(true);
+        }
+
         SaveData data = SaveSystem.Data;
-        // [临时诊断] 面板激活状态和存档内容
-        Debug.Log("[MenuBuy] LoadSave: coins=" + data.coins
-            + " shipsPanel=" + (shipsPanel != null ? ("activeSelf=" + shipsPanel.gameObject.activeSelf + " activeInHierarchy=" + shipsPanel.gameObject.activeInHierarchy) : "null")
-            + " propsPanel=" + (propsPanel != null ? ("activeSelf=" + propsPanel.gameObject.activeSelf + " activeInHierarchy=" + propsPanel.gameObject.activeInHierarchy) : "null")
-            + " save=" + SaveSystem.SavePath);
-        foreach (ShipSave s in data.ships) Debug.Log("[MenuBuy]   ship " + s.name + " price=" + s.price + " unlocked=" + s.unlocked);
-        foreach (SkillSave s in data.skills) Debug.Log("[MenuBuy]   skill " + s.name + " price=" + s.price + " unlocked=" + s.unlocked);
+        if (debugLog)
+            Debug.Log("[MenuBuy] LoadSave: coins=" + data.coins + " shipsPanel active=" + (shipsPanel != null && shipsPanel.gameObject.activeInHierarchy)
+                + " propsPanel active=" + (propsPanel != null && propsPanel.gameObject.activeInHierarchy) + " save=" + SaveSystem.SavePath);
         shipsPanel.InitShip(data.ships);
         propsPanel.InitProp(data.skills);
 
@@ -42,20 +52,19 @@ public class MenuController : MonoBehaviour
         upgradeShop = GetComponent<ShipUpgradeShop>();
         if (upgradeShop == null) upgradeShop = gameObject.AddComponent<ShipUpgradeShop>();
         upgradeShop.Build(shipsPanel, this);
-        Debug.Log("[MenuBuy] LoadSave finished");
     }
 
-    // [临时诊断] 左键按下时打印 UI 射线命中的前几个对象，确认购买按钮有没有被挡住
+    // 调试：左键按下时打印 UI 射线命中的前几个对象（只在 debugLog 打开时）
     void Update()
     {
-        if (!Input.GetMouseButtonDown(0)) return;
+        if (!debugLog || !Input.GetMouseButtonDown(0)) return;
         EventSystem es = EventSystem.current;
         if (es == null) { Debug.Log("[MenuBuy] Click: no EventSystem"); return; }
         PointerEventData ped = new PointerEventData(es) { position = Input.mousePosition };
         List<RaycastResult> hits = new List<RaycastResult>();
         es.RaycastAll(ped, hits);
         string s = "[MenuBuy] Click at " + Input.mousePosition + " hits=" + hits.Count;
-        for (int i = 0; i < hits.Count && i < 4; i++)
+        for (int i = 0; i < hits.Count && i < 3; i++)
             s += " | #" + i + " " + PathOf(hits[i].gameObject.transform);
         Debug.Log(s);
     }
@@ -90,10 +99,10 @@ public class MenuController : MonoBehaviour
 
     public void BuyShip(string name)
     {
-        Debug.Log("[MenuBuy] BuyShip(" + name + ") clicked, coins=" + SaveSystem.Coins);
-        if (SaveSystem.TryBuyShip(name))
+        bool ok = SaveSystem.TryBuyShip(name);
+        if (debugLog) Debug.Log("[MenuBuy] BuyShip(" + name + ") -> " + (ok ? "ok" : "failed") + ", coins=" + SaveSystem.Coins);
+        if (ok)
         {
-            Debug.Log("[MenuBuy] BuyShip(" + name + ") ok, coins now=" + SaveSystem.Coins);
             shipsPanel.Buy(name);
             RefreshWallet();
             if (upgradeShop != null) upgradeShop.RefreshAll(true);
@@ -107,10 +116,10 @@ public class MenuController : MonoBehaviour
 
     public void BuySkill(string name)
     {
-        Debug.Log("[MenuBuy] BuySkill(" + name + ") clicked, coins=" + SaveSystem.Coins);
-        if (SaveSystem.TryBuySkill(name))
+        bool ok = SaveSystem.TryBuySkill(name);
+        if (debugLog) Debug.Log("[MenuBuy] BuySkill(" + name + ") -> " + (ok ? "ok" : "failed") + ", coins=" + SaveSystem.Coins);
+        if (ok)
         {
-            Debug.Log("[MenuBuy] BuySkill(" + name + ") ok, coins now=" + SaveSystem.Coins);
             propsPanel.Buy(name);
             RefreshWallet();
             if (upgradeShop != null) upgradeShop.RefreshAll(true);
