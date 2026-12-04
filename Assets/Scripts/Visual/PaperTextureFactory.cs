@@ -16,9 +16,19 @@ public static class PaperTextureFactory
     public const int Grid = 0, Lined = 1, Scratch = 2, ExamBack = 3;
     public const int MaxTextureSize = 4096;
 
+    /// <summary>
+    /// 课间 Swap Paper 用：页序号 → 指定的纸面样式（返回 &lt; 0 表示不改）。由 Pages/Intermission 设置，销毁时清空。
+    /// </summary>
+    public static System.Func<int, int> StyleOverride;
+
     /// <summary>页序号 → 纸面样式（超过 4 页时循环）。</summary>
     public static int StyleForPage(int pageIndex)
     {
+        if (StyleOverride != null)
+        {
+            int o = StyleOverride(pageIndex);
+            if (o >= 0) return o % 4;
+        }
         return ((pageIndex % 4) + 4) % 4;
     }
 

@@ -55,8 +55,24 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         animator = GetComponent<Animator>();
     }
 
+    /// <summary>
+    /// 敌人第一次启用时调用一次（在 Instantiate 里同步执行，早于 Start 和第一帧 Update）。
+    /// 纸页系统（Pages/EnemyPageScaling）用它按页加生命、掷精英词缀；不改各敌人的行为逻辑。
+    /// </summary>
+    public static System.Action<BasicEnemy> SpawnInitialized;
+    // 序列化（会被 Instantiate 复制）：从场上敌人复制出来的分身（墨渍分裂、Layered 分裂）不再触发 SpawnInitialized
+    [SerializeField, HideInInspector] bool spawnInitialized;
+
     // 注册到 TargetService，供"最近的敌对单位"查询（策反敌人/子弹找目标）
-    protected virtual void OnEnable() { TargetService.RegisterEnemy(this); }
+    protected virtual void OnEnable()
+    {
+        TargetService.RegisterEnemy(this);
+        if (!spawnInitialized)
+        {
+            spawnInitialized = true;
+            if (SpawnInitialized != null) SpawnInitialized(this);
+        }
+    }
     protected virtual void OnDisable() { TargetService.UnregisterEnemy(this); }
 
     /// <summary>

@@ -89,6 +89,8 @@
 - `PageDirector`（单例）：一局 4 页。每页：普通阶段（默认 150 秒，按 `PageConfig` 重建刷怪）→ 清场阶段（停刷，等场上清空，最多 10 秒后强制清场）→ Boss 阶段 → "PAGE CLEAR!" → 翻页（清墨线、子弹、残余敌人，墨水回满，铅笔屑保留）→ 下一页。第 4 页打完显示 "CLASS DISMISSED!" 并结算。**F4** 跳到本页 Boss（Boss 战、翻页、暂停、选卡时无效）。
 - `PageConfig`：每页的时长、刷怪间隔倍率、解锁时间倍率、同屏上限加成、高峰参数；`CreateDefaults()` 给出 4 页默认值。Boss 血量 = `bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)`（第 1 页 40，第 4 页 76）。
 - `PageHud`：页码和倒计时、Boss 名字和血条、翻页遮罩（全部 `raycastTarget = false`）。
+- **课间选路**（`Intermission` + `IntermissionUI`，task/intermission）：PageDirector 在 Awake 时挂到自己身上。第 1–3 页 Boss 死后 "PAGE CLEAR!" 停顿结束 → `Intermission.Run(页)`（暂停、禁用 InkSystem/SkillManager、清敌方子弹，"BREAK TIME" 随机 3 个节点：Snack Shop / Desk Mate / Swap Paper / Nap）→ 等 Desk Mate 给的额外选卡选完 → 才发 `PageTurnStarted`（卷页）。最后一页不出课间。"下一页"修正（敌人 +20%、射手/冲撞偏向、纸面样式、精英概率加成）按页序号记在 Intermission 里，`BeginPage` 调 `ApplyToPage` 套到刷怪设置上；纸面样式通过 `PaperTextureFactory.StyleOverride`。铅笔屑余额 = `RunManager.TotalShavingsCollected` − 已花掉的（不扣经验）。
+- **敌人按页加血 + 精英词缀**（`EnemyPageScaling` + `EliteAffix`）：`BasicEnemy.SpawnInitialized`（第一次 OnEnable，Instantiate 内同步）时生命 += `pageHealthBonus[页]`（默认 0/1/1/2），再按概率挂 `EliteAffix`（第 2 页起 10%，每页 +5%；Bold / Sketchy / Layered / Crayon）。F9 的敌人生命倍率在这之后乘上。从场上敌人 Instantiate 出来的分身（墨渍分裂、Layered 分裂）带序列化标记，不再加血、不再掷词缀；复制来的 `EliteAffix` 在 Awake 里自行还原并移除。精英击杀经验 ×2 走 `RunManager.KillXpMultiplier`。**F6** 循环强制词缀。
 - Boss 按页配置：`PageConfig.bossId`（默认第 2 页 `Inkling`，其余 `EraserKing`）→ `BossRegistry.Spawn(id, BossSpawnContext)`。Boss 都继承 `PageBoss`（`DisplayName`、`HealthRatio`、`Enraged`、`Defeated` 事件）；加新 Boss = 继承 `PageBoss` + 在 `BossRegistry` 静态构造里 `Register`。**Shift+F4** 跳到第 `debugJumpPageNumber`（默认 2）页的 Boss。
 - `Inkling`（第 2 页）：倒扣的墨水瓶停在中上部，4 条触手（`InklingTentacle`，各 10 血）是独立受击部位，每 3 秒从末端吐染黑的 BallShooter 子弹（独立对象池）；触手全断后本体（30 血）才能受伤，每 8 秒喷墨团（`InklingSplat`，只挡视线）、每 10 秒召唤 2 只 Dog。贴图由 `BossDoodle` 程序生成。
 - `EraserKing`：第 1、3、4 页。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）。
@@ -121,7 +123,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔；`F9` 调参面板。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔；`F6` 循环强制精英词缀；`F9` 调参面板。课间：`1/2/3` 选、`Backspace` 返回。
 
 ## 4. 待办与已知问题
 
