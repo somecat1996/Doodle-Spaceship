@@ -48,6 +48,19 @@ public class RunStats
     public int loadoutStep = 0;            // 已完成（或跳过）的槽位数，见 RunLoadout.Order
     public float hitboxScale = 1f;         // 飞船受击碰撞体缩放（UFO Mode）
 
+    // ---- 第三批：主题模组（和老师巡视联动，见 Run/Batch3/ThemeMods.cs） ----
+    public bool actNatural = false;        // 注视期间没被抓：周围的敌方子弹减速（Act Natural）
+    public bool deskCover = false;         // 被老师抓到时扣护盾而不是生命，每页 1 次（Desk Cover）
+    public bool passingNotes = false;      // 巡视期间敌人停火（Passing Notes）
+
+    // ---- 第三批：超级模组（第 10/20/30 级，见 Run/Batch3/SuperMods.cs） ----
+    public int pendingSuperPicks = 0;      // 待弹出的超级模组选择次数（升到第 10/20/30 级或 F6 时 +1，选完 -1）
+    public bool doodleMaster = false;      // 敌方子弹飞行 1 秒后变友方并追踪敌人
+    public bool oneStrokeArt = false;      // 画圈后留下持续的倒戈区域
+    public bool rulerCompass = false;      // 松开画线键时把这一笔拉直；直线反弹的子弹伤害翻倍
+    public bool carbonCopy = false;        // 镜像分身
+    public bool passedNoteNetwork = false; // 巡视时画线不会被抓
+
     // ---- 已获得的模组 ----
     readonly Dictionary<string, int> stacks = new Dictionary<string, int>();
     readonly List<string> order = new List<string>(); // 获得顺序（用于结算显示）

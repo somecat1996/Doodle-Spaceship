@@ -76,6 +76,9 @@
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
+  - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
+- **超级模组**（`Run/Batch3/RunSuperMods.cs` + `SuperModRunner.cs`）：升到 `RunManager.superModLevels`（默认 10/20/30）级时那次升级改为粉色便利贴三选一（`RunStats.pendingSuperPicks`，**F6** 直接给一次）；每个只能选一次。Doodle Master（子弹 1 秒后变友方，`BasicBullet.TurnFriendly`；刷怪间隔走 `GameController.ModSpawnIntervalMultiplier`）、One-Stroke Art（画圈留下 `LoopZone` 倒戈区）、Ruler & Compass（`InkStroke.Straighten`，直线反弹伤害翻倍）、Carbon Copy（`CarbonCopyClone` 镜像分身 + 镜像墨线；子弹用 `TargetService.GetAimTarget(from, seed)` 在玩家和分身间二选一）、Passed Note Network（前置 Passing Notes，在 ThemeMods 里）。
+  - 子弹新钩子：`BasicBullet.CopyActive(list)`（激活子弹登记表，代替 FindObjectsByType）、`Age`、`AimSeed`、`Slow(factor, duration)`、`TurnFriendly(homing, tint)`；`InkSystem.CurrentStroke`；`HealthManager.Shield`。
 - 结算面板显示 "LEVEL n   PEN/TOOL/HULL" 和 "MODS: ..."；Restart 后清空。
 - **装备槽**（`RunLoadout.cs`，task/loadout-pens）：第 1/2/3 次升级依次选 Pen / Tool / Hull（`RunStats.loadoutStep`；没有可选项的槽跳过，例如没解锁技能时跳过 Tool），之后才抽普通模组。卡片复用 `RunMod`，带 `slotLabel`，不在 `RunModLibrary` 里。数值在 `RunManager.loadout`（`LoadoutTuning`）。
   - Pen → `RunStats.pen`；Tool → `RunStats.toolSkill`，由 `SkillManager.SwitchSkill` 覆盖菜单技能；Hull → `RunStats.hullTrait`（Paper Plane / UFO Mode 缩放受击碰撞体 `hitboxScale` / Pencil Tank）。
@@ -121,7 +124,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔；`F9` 调参面板。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F9` 调参面板。
 
 ## 4. 待办与已知问题
 

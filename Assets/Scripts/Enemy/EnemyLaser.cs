@@ -47,6 +47,7 @@ public class EnemyLaser : EnemyPrism
     public override void ShootPrism()
     {
         charging = false;
+        if (CombatRules.HoldFire(this)) return; // Passing Notes：巡视期间不放激光
         beamTimer = beamDuration;
         hitThisShot.Clear();
     }

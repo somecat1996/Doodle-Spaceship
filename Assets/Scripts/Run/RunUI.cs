@@ -235,7 +235,7 @@ public class RunUI : MonoBehaviour
         card.localRotation = Quaternion.Euler(0f, 0f, tilt);
 
         Image bg = card.gameObject.AddComponent<Image>();
-        bg.color = NoteYellow;
+        bg.color = mod.noteColor.HasValue ? mod.noteColor.Value : NoteYellow; // 超级模组：粉色便利贴
         bg.raycastTarget = true;
         Shadow sh = card.gameObject.AddComponent<Shadow>();
         sh.effectColor = new Color(0f, 0f, 0f, 0.35f);

@@ -147,6 +147,15 @@ public static class CombatRules
         get { RunStats s = Stats; return s != null ? Mathf.Max(0, s.bulletPierce) : 0; }
     }
 
+    /// <summary>Passing Notes：老师巡视期间原阵营敌人停火。由 ThemeMods 按巡视事件设置。</summary>
+    public static bool EnemyFireHeld { get; set; }
+
+    /// <summary>这个敌人现在是否应该停火（Passing Notes）；策反中的敌人照常开火。</summary>
+    public static bool HoldFire(BasicEnemy e)
+    {
+        return EnemyFireHeld && e != null && !e.IsAlly;
+    }
+
     /// <summary>策反敌人新射出的子弹是否追踪敌人（Red Ink）。</summary>
     public static bool AllyBulletsHome
     {

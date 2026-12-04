@@ -206,6 +206,8 @@ public class InkSystem : MonoBehaviour
     public bool WaitingForRelease { get { return waitForRelease; } }
     /// <summary>当前是否正在画一笔。</summary>
     public bool IsDrawing { get { return current != null; } }
+    /// <summary>正在画的这一笔（没在画时为 null）；局内模组（Ruler &amp; Compass、Carbon Copy）读取。</summary>
+    public InkStroke CurrentStroke { get { return current; } }
     public int? SortingLayerId { get { return sortingLayerId; } }
     public float Ink { get { return ink; } }
     /// <summary>本墨线系统创建以来画出的墨线总长度（世界单位，统计用）。</summary>

@@ -68,9 +68,22 @@ public class GameController : MonoBehaviour
         set
         {
             spawnIntervalMultiplier = Mathf.Max(0.05f, value);
-            if (spawnDirector != null) spawnDirector.SetIntervalMultiplier(spawnIntervalMultiplier);
+            if (spawnDirector != null) spawnDirector.SetIntervalMultiplier(CombinedIntervalMultiplier);
         }
     }
+    float modSpawnIntervalMultiplier = 1f; // 局内模组（Doodle Master）设置的生成间隔倍率，和调参面板的倍率相乘
+
+    /// <summary>局内模组用：生成间隔倍率（默认 1，Doodle Master 为 0.75），与调参面板的倍率相乘，换页后保留。</summary>
+    public float ModSpawnIntervalMultiplier
+    {
+        get { return modSpawnIntervalMultiplier; }
+        set
+        {
+            modSpawnIntervalMultiplier = Mathf.Max(0.05f, value);
+            if (spawnDirector != null) spawnDirector.SetIntervalMultiplier(CombinedIntervalMultiplier);
+        }
+    }
+    float CombinedIntervalMultiplier { get { return spawnIntervalMultiplier * modSpawnIntervalMultiplier; } }
     float activeIntervalScale = 1f;      // 当前页的生成间隔倍率
     bool enemyListMerged;
     bool countdownColorsCaptured;
@@ -144,7 +157,7 @@ public class GameController : MonoBehaviour
         SpawnSettings settings = ActiveSpawnSettings;
         float scale = Mathf.Max(0.05f, activeIntervalScale);
         spawnDirector = new SpawnDirector(settings, names, generateTime * scale, spawnRampSeconds, minGenerateTime * scale, seed);
-        spawnDirector.SetIntervalMultiplier(spawnIntervalMultiplier);
+        spawnDirector.SetIntervalMultiplier(CombinedIntervalMultiplier);
         aliveEnemies.Clear();
         // 只在第一次记录原始颜色（换页重建刷怪时 UI 可能还是预警红色）
         if (!countdownColorsCaptured)

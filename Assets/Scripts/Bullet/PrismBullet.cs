@@ -22,7 +22,7 @@ public class PrismBullet : BasicBullet
         }
         else
         {
-            Transform target = TargetService.GetAimTarget(transform.position);
+            Transform target = TargetService.GetAimTarget(transform.position, AimSeed); // 有分身时按种子在玩家和分身之间二选一
             if (target != null)
                 currentSpeedVector = (target.position - transform.position).normalized;
         }

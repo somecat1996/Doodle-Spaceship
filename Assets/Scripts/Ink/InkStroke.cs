@@ -161,6 +161,51 @@ public class InkStroke : MonoBehaviour
         RefreshLine();
     }
 
+    // ---------------- 局内模组（第三批） ----------------
+
+    /// <summary>是否已被拉直成线段（Ruler &amp; Compass）。</summary>
+    public bool IsStraight { get; private set; }
+
+    /// <summary>第 i 个采样点的显示粗细倍率（Carbon Copy 复制笔画用）。</summary>
+    public float WidthAt(int i)
+    {
+        return i >= 0 && i < widths.Count ? widths[i] : 1f;
+    }
+
+    /// <summary>
+    /// 把整笔拉直成起点→终点的线段（Ruler &amp; Compass），按 spacing 重新等距采样，
+    /// 碰撞体和显示同步更新。太短（起终点几乎重合）时不处理，返回 false。
+    /// </summary>
+    public bool Straighten(float spacing)
+    {
+        if (points.Count < 2) return false;
+        Vector2 a = points[0], b = points[points.Count - 1];
+        float len = (b - a).magnitude;
+        if (len < 1e-3f) return false;
+
+        float avgWidth = 0f;
+        foreach (float w in widths) avgWidth += w;
+        avgWidth = widths.Count > 0 ? avgWidth / widths.Count : 1f;
+
+        int n = Mathf.Max(2, Mathf.CeilToInt(len / Mathf.Max(0.01f, spacing)) + 1);
+        points.Clear();
+        widths.Clear();
+        for (int i = 0; i < n; i++)
+        {
+            points.Add(Vector2.Lerp(a, b, i / (float)(n - 1)));
+            widths.Add(avgWidth);
+        }
+        hasTip = false;
+        IsStraight = true;
+        if (edge != null)
+        {
+            edge.points = points.ToArray();
+            edge.enabled = true;
+        }
+        RefreshLine();
+        return true;
+    }
+
     /// <summary>设置显示用的笔尖位置（不参与碰撞）。</summary>
     public void SetTip(Vector2 p)
     {
