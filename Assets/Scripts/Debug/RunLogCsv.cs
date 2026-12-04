@@ -70,7 +70,7 @@ public static class RunLogCsv
 
         List<string> header = new List<string>
         {
-            "file", "date", "result", "ship", "skill", "loadout",
+            "file", "date", "result", "ship", "skill", "pen", "penChosen", "tool", "hullTrait",
             "durationSeconds", "realSeconds", "pageReached", "pagesCleared",
         };
         for (int i = 1; i <= maxPages; i++)
@@ -101,7 +101,10 @@ public static class RunLogCsv
             row.Add(r.result);
             row.Add(r.ship);
             row.Add(r.skill);
-            row.Add(r.loadout != null ? string.Join(";", r.loadout) : "");
+            row.Add(r.pen);
+            row.Add(r.penChosen ? "1" : "0");
+            row.Add(r.tool);
+            row.Add(r.hullTrait);
             row.Add(F(r.durationSeconds));
             row.Add(F(r.realSeconds));
             row.Add(I(r.pageReached));

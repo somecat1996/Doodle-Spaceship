@@ -17,8 +17,12 @@ public class RunRecord
     public string dateUtc = "";         // ISO 8601
     public string result = "";          // Death / Victory / Abandoned
     public string ship = "";
-    public string skill = "";
-    public List<string> loadout = new List<string>(); // 选择的笔和文具（存档里有这些字段时才有，"字段名=值"）
+    public string skill = "";           // 菜单里选的技能
+    // ---- 局内装备槽（结束时读取 RunManager.Stats；没选的槽为空）----
+    public string pen = "";             // 结束时的笔（F5 切换过就记最后一支）
+    public bool penChosen;              // 是否在 Pen 槽正式选过笔（false = 一直是默认 Pencil）
+    public string tool = "";            // 局内选的文具（技能名，覆盖菜单技能）
+    public string hullTrait = "";       // 飞船特性显示名，例如 "Paper Plane"
 
     // ---- 时长与页数 ----
     public float durationSeconds;       // 游戏时间

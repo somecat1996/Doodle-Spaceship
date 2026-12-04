@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -48,8 +47,6 @@ public class RunLogger : MonoBehaviour
     public bool logAbandonedRuns = false;
     [Tooltip("短于这么多秒（游戏时间）的局不写记录，0 = 都写")]
     public float minDurationToLog = 0f;
-    [Tooltip("存档里名字包含这些词（不分大小写）的字段记为装备（笔和文具），没有就留空")]
-    public string[] loadoutFieldKeywords = { "pen", "tool", "loadout", "stationer", "equip" };
 
     // ---------------- 状态 ----------------
 
@@ -362,7 +359,6 @@ public class RunLogger : MonoBehaviour
             if (data == null) return;
             rec.ship = data.activeShip ?? "";
             rec.skill = data.activeSkill ?? "";
-            CollectLoadout(data, rec.loadout);
         }
         catch (Exception e)
         {
@@ -370,36 +366,16 @@ public class RunLogger : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 笔和文具（装备槽）还没合并到 main：用反射找存档里名字像装备的公开字段，有就记"字段名=值"，没有就留空。
-    /// </summary>
-    void CollectLoadout(SaveData data, List<string> output)
+    /// <summary>局内装备槽（笔、文具、飞船特性）：一局结束时从 RunManager.Stats 读取。</summary>
+    void CollectLoadout()
     {
-        if (loadoutFieldKeywords == null || loadoutFieldKeywords.Length == 0) return;
-        foreach (FieldInfo f in typeof(SaveData).GetFields(BindingFlags.Public | BindingFlags.Instance))
-        {
-            string lower = f.Name.ToLowerInvariant();
-            bool match = false;
-            foreach (string k in loadoutFieldKeywords)
-                if (!string.IsNullOrEmpty(k) && lower.Contains(k.ToLowerInvariant())) { match = true; break; }
-            if (!match) continue;
-            output.Add(f.Name + "=" + Describe(f.GetValue(data)));
-        }
-    }
-
-    static string Describe(object v)
-    {
-        if (v == null) return "";
-        if (v is string s) return s;
-        if (v.GetType().IsPrimitive || v is Enum) return Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
-        if (v is IEnumerable list)
-        {
-            List<string> parts = new List<string>();
-            foreach (object o in list) parts.Add(Describe(o));
-            return string.Join("|", parts.ToArray());
-        }
-        try { return JsonUtility.ToJson(v); }
-        catch { return v.ToString(); }
+        RunManager run = RunManager.Instance;
+        RunStats st = run != null ? run.Stats : null;
+        if (st == null) return;
+        rec.pen = st.pen.ToString();
+        rec.penChosen = st.penChosen;
+        rec.tool = st.toolSkill ?? "";
+        rec.hullTrait = string.IsNullOrEmpty(st.hullTrait) ? "" : RunLoadout.HullName(st.hullTrait);
     }
 
     // ---------------- 写文件 ----------------
@@ -415,6 +391,7 @@ public class RunLogger : MonoBehaviour
         ClosePage(now, victory);
 
         rec.result = result;
+        CollectLoadout();
         rec.durationSeconds = now;
         rec.realSeconds = Time.realtimeSinceStartup - startReal;
         rec.pageReached = rec.pages.Count > 0 ? rec.pages[rec.pages.Count - 1].page : (pd != null ? pd.PageNumber : 1);

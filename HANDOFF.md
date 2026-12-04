@@ -102,7 +102,7 @@
 - `ShipSaveData`：墨水上限和墨水恢复的等级。
 
 ### 每局记录与调参 `Assets/Scripts/Debug/`
-- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔和文具：存档里名字含 pen/tool/loadout/stationer/equip 的字段用反射记下（没有就留空）。
+- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔、文具和飞船特性：一局结束时从 `RunManager.Stats`（`pen`、`penChosen`、`toolSkill`、`hullTrait`）读取，记到 `pen` / `tool` / `hullTrait` 字段，CSV 里各占一列。
 - `TuningPanel`：**F9** 开关的 OnGUI 面板，显示页码、时长、等级、同屏敌人和子弹数；三个本局有效的倍率：刷怪间隔（`GameController.SpawnIntervalMultiplier` → `SpawnDirector.SetIntervalMultiplier`）、普通敌人生命、墨水上限（乘到 `RunStats.inkCapacityMult`）。面板打开时设置 `InkSystem.ExternalInputBlock`，不能画线。
 - 编辑器菜单 Tools/Doodle：Open Run Logs / Summarize Run Logs（`RunLogCsv` 汇总成 runs/summary.csv，每局一行）。
 - 新增的统计钩子：`PlayerCollider.TakeHit(d, kind, source)`（后两个参数可省略，只用于统计；老师传 "Teacher"，激光传 "Laser"）。新敌人如果自己写子弹碰撞回调，请在扣血前调用 `CombatEvents.RaiseBulletHitTarget`，否则它的反弹击杀会算进 "other"。

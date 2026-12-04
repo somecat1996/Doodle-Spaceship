@@ -290,6 +290,8 @@
 - [ ] `killsByReflected + killsByLoop + killsByEnemyBullet + killsByAllyBullet + killsByOther` 等于 `kills`
 - [ ] 被子弹、撞敌人、老师各打一次：`damageBySource` 分别有 `Bullet:...`、`Collision:...`、`Teacher`，`damageTaken` 等于各项之和；无敌期间被打不计
 - [ ] 被老师抓一次：`teacherCaught` 为 1，`teacherPatrols` 等于出现过的预警次数
+- [ ] 记录里的 `pen` / `tool` / `hullTrait` 是本局在装备槽里选的（例如 Highlighter / Shield / Paper Plane）；用 F5 换过笔则记最后一支；没到第 3 次升级就死，没选的槽为空，`penChosen` 为 false 时 `pen` 是默认 Pencil
+- [ ] Summarize Run Logs 生成的 CSV 里有 pen、penChosen、tool、hullTrait 四列，和 JSON 一致
 - [ ] `inkDrawn` 随画线变多（一整条墨水默认 12 单位），`strokes` 等于画了几笔
 - [ ] Tools/Doodle → Summarize Run Logs：在 runs 目录生成 `summary.csv` 并在资源管理器里选中；每局一行，Excel 能直接打开，列包括每页用时（`pageN_seconds`）、每种敌人击杀（`kill_xxx`）、每种伤害来源（`dmg_xxx`）
 - [ ] runs 目录为空时 Summarize 弹出提示，CSV 只有表头，不报错
