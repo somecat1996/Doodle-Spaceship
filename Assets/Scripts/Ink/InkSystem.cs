@@ -46,8 +46,10 @@ public class InkSystem : MonoBehaviour
     [Tooltip("墨线系统是否开启（F1 切换）")]
     public bool inkEnabled = true;
     public KeyCode toggleKey = KeyCode.F1;
-    [Tooltip("画线用的鼠标键：0 左 1 右 2 中（左键已被技能占用）")]
-    public int drawMouseButton = 1;
+    [Tooltip("画线用的鼠标键：0 左 1 右 2 中（右键用于技能）")]
+    public int drawMouseButton = 0;
+    [Tooltip("鼠标在可点击的 UI（按钮等）上时不开始画线")]
+    public bool blockOverUI = true;
 
     [Header("画线")]
     [Tooltip("相邻采样点间距（单位）")]
@@ -165,7 +167,8 @@ public class InkSystem : MonoBehaviour
 
     float ink;
     InkStroke current;
-    bool waitForRelease;     // 墨水耗尽后需要松开右键才能再画
+    bool waitForRelease;     // 墨水耗尽后需要松开画线键才能再画
+    bool waitForInputRelease; // 被 UI / 暂停 / 选卡挡住时按下的画线键：松开后才允许落笔
     GameObject player;
     LineRenderer closeHint;  // 起点处的自动闭合提示圈
     Material lineMaterial;   // 纯色线材质（提示圈、画圈特效）
@@ -366,11 +369,61 @@ public class InkSystem : MonoBehaviour
         }
     }
 
+    void OnEnable()
+    {
+        // 选卡面板关闭后 RunManager 会重新启用本组件：若画线键仍按着（刚点完卡片），等松开再落笔
+        waitForInputRelease = Input.GetMouseButton(drawMouseButton);
+    }
+
+    /// <summary>当前是否禁止开始新的一笔：暂停、选卡，或鼠标在可点击的 UI 上。</summary>
+    bool StartBlocked()
+    {
+        if (Time.timeScale <= 0f) return true;
+        RunManager run = RunManager.Instance;
+        if (run != null && run.IsChoosing) return true;
+        return blockOverUI && PointerOverClickableUI();
+    }
+
+    static readonly List<UnityEngine.EventSystems.RaycastResult> uiHits = new List<UnityEngine.EventSystems.RaycastResult>();
+    static UnityEngine.EventSystems.PointerEventData uiPointer;
+    static UnityEngine.EventSystems.EventSystem uiPointerOwner;
+
+    /// <summary>
+    /// 鼠标是否在可交互的 UI 上。只认 Selectable（按钮、滑条等），
+    /// 避免 HUD 上某张 raycastTarget 的装饰图片把整个画面挡住导致永远画不了线。
+    /// </summary>
+    static bool PointerOverClickableUI()
+    {
+        UnityEngine.EventSystems.EventSystem es = UnityEngine.EventSystems.EventSystem.current;
+        if (es == null || !es.IsPointerOverGameObject()) return false;
+        if (uiPointer == null || uiPointerOwner != es) { uiPointer = new UnityEngine.EventSystems.PointerEventData(es); uiPointerOwner = es; }
+        uiPointer.position = Input.mousePosition;
+        uiHits.Clear();
+        es.RaycastAll(uiPointer, uiHits);
+        for (int i = 0; i < uiHits.Count; i++)
+        {
+            GameObject go = uiHits[i].gameObject;
+            if (go == null) continue;
+            UnityEngine.UI.Selectable sel = go.GetComponentInParent<UnityEngine.UI.Selectable>();
+            if (sel != null && sel.IsInteractable()) return true;
+        }
+        return false;
+    }
+
     void UpdateStroke()
     {
 
         bool held = player != null && Input.GetMouseButton(drawMouseButton);
-        if (!held) waitForRelease = false;
+        if (!held)
+        {
+            waitForRelease = false;
+            waitForInputRelease = false;
+        }
+        else if (current == null && !waitForInputRelease && StartBlocked())
+        {
+            // 在 UI / 暂停 / 选卡时按着画线键：这次按住都不落笔，松开后才能画
+            waitForInputRelease = true;
+        }
 
         if (current != null)
         {
@@ -379,7 +432,7 @@ public class InkSystem : MonoBehaviour
             else
                 ExtendStroke(player.transform.position);
         }
-        else if (held && !waitForRelease && ink >= minInkToStart)
+        else if (held && !waitForRelease && !waitForInputRelease && ink >= minInkToStart)
         {
             current = InkStroke.Create(this, player.transform.position);
         }

@@ -6,10 +6,11 @@
 
 - Unity 6000.3.6f1，2D，内置渲染管线。场景：`Menu`（build index 0）、`Main`（战斗，index 1）。`Menu 1.unity` 是旧场景，不在流程里。
 - 主题：学生上课走神在纸上涂鸦。玩家**没有武器**，靠诱导敌方子弹误伤敌人，再用"墨线"作战：
-  - 按住**右键**画线；墨线反弹子弹，反弹后的子弹直线飞行、不再追踪。
+  - 按住**左键**画线；墨线反弹子弹，反弹后的子弹直线飞行、不再追踪。
   - 画出闭合圈：清掉圈内敌方子弹，对圈内敌人造成伤害，并返还部分墨水。
   - 墨线消耗墨水，墨水随时间恢复；每笔有留存时间，到时淡出。
-- 飞船实时跟随鼠标。左键释放当前技能（Bait 诱饵 / Shield 护盾 / Invensible 无敌）。
+- 飞船实时跟随鼠标。**右键**释放当前技能（Bait 诱饵 / Shield 护盾 / Invensible 无敌）。（12 月 3 日起左右键互换，之前是右键画线、左键技能。）
+- 一局 = 4 页纸，每页普通阶段 2:30，之后出 Boss；击杀掉铅笔屑，升级时三选一模组；老师会不定期巡视。
 - 字体 `MEllybO0_fONt` 只有 ASCII 字符，所以**游戏内文字一律用英文**。
 - 仓库：`main` 分支；git 历史从"基线"提交 `86cb794` 开始。
 
@@ -24,19 +25,23 @@
 | 刷怪 | 波次 + 按时间解锁 + 权重 + 周期高峰 + 同屏上限（`Assets/Scripts/Spawn/`） |
 | 敌人缩放 | 敌人和子弹都按 0.7 倍缩放（基线里统一缩小过） |
 | 墨线层 | 墨线放在 Ignore Raycast 层（layer 2），避免触发 Cinemachine 碰撞震屏 |
-| **Dog 要还原** | 基线提交 `86cb794` 删掉了 Dog，现在决定还原（任务 2） |
-| **第 1 页 Boss** | 橡皮怪 Eraser 的放大版 **"Eraser King"**（任务 6） |
+| Dog 已还原 | 接入刷怪，冲刺能被墨线反射 |
+| Boss 不继承 BasicEnemy | 天然免疫画圈伤害、激光和 Dog 冲撞；画圈仍能清掉 Boss 附近的子弹 |
 | **只用英文** | 游戏内文字暂时只用英文；代码注释用中文 |
-| **技能不再扣金币** | 技能释放只看冷却；技能的购买（解锁）价格不变（任务 1 落实） |
+| 技能不扣金币 | 技能释放只看冷却；技能的购买（解锁）价格不变 |
+| **左键画线、右键技能** | 12 月 3 日互换。鼠标在可点击的 UI（按钮）上、暂停或选卡时按下左键不会落笔，要松开后再按 |
+| 存档只走 SaveSystem | `data.xml` 只作为只读的默认模板，运行时不再写 XML |
+| 新对象用代码创建 | 新系统大多用 `[RuntimeInitializeOnLoadMethod]` 在 `Main` 场景自动创建，尽量不改场景和预制体 |
 
 ## 3. 当前系统一览
 
 ### 墨线 `Assets/Scripts/Ink/`
 - `InkSystem`：单例 `InkSystem.Instance`，进入场景时用 `[RuntimeInitializeOnLoadMethod]` 自动创建（场景里已有就不重复创建）。
   - **F1** 开关墨线（`inkEnabled` / `SetEnabled(bool)`）。
-  - 公开属性和方法：`Ink`、`IsDrawing`（当前正在画一笔）、`WaitingForRelease`、`LineMaterial`、`InkMaterial`、`SetInkStats(...)`、`RaycastInk(origin, dir, maxDist, out hitDist, out normal)`。
+  - 画线键 `drawMouseButton` 默认 0（左键）；`blockOverUI`（默认 true）：鼠标在可交互的 UI（`Selectable`）上时不落笔。暂停（`timeScale = 0`）、`RunManager.IsChoosing` 时也不落笔；被挡住的这次按住要松开后才能画（不显示 "OUT OF INK"）。选卡期间 RunManager 会直接禁用 InkSystem 组件，重新启用时如果左键还按着，也要等松开。
+  - 公开属性和方法：`Ink`、`IsDrawing`（当前正在画一笔）、`WaitingForRelease`、`LineMaterial`、`InkMaterial`、`SetInkStats(...)`、`AddInk(...)`、`RaycastInk(origin, dir, maxDist, out hitDist, out normal)`。
   - 可调参数：`maxInk` 12、`inkRegenPerSecond` 4、`strokeLifetime` 4、`lineWidth` 0.08、`loopDamage` 2、`autoCloseDistance` 1.2、`enemyLoopMargin` 0.5、`loopInkRefundRatio` 0.5、`loopInkRefundPerEnemy` 2 等。
-  - 画圈结算时用 `FindObjectsByType` 找到所有 `BasicBullet` 和 `BasicEnemy`，对圈内敌人调用 `Hurt(loopDamage)`。
+  - 画圈结算后发 `CombatEvents.OnLoopClosed`（圈的顶点、圈内敌人）。
 - `InkStroke`：单笔墨线，负责碰撞和反射（`TryReflect`，拐角处混合法线）。
 - `InkGeometry`：几何工具（耳切三角化、多边形中心等）。
 - `InkHud`：运行时创建的 uGUI 墨水条（Screen Space Overlay，参考分辨率 1920×1080）。
@@ -45,58 +50,89 @@
 ### 敌人 `Assets/Scripts/Enemy/`
 - 接口（定义在 `BasicEnemy.cs`）：`Damage`、`Enemy.SetPosition`、`Enity.Hurt`、`Sensor.Activate`。
 - `BasicEnemy`：飞到 `endPosition` 就位，之后朝向 Bait 或玩家。**死亡的统一入口是 `BasicEnemy.Die()`**（protected，生成烟雾并销毁自身），血量走 `Hurt(int)`。
-- 子类：`BasicShooter` → `EnemyBallShooter`、`EnemyPrism`、`EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）。
-- `SensorCollider.cs` 仍然存在（原本给 Dog 用）。
-- 预制体：`Assets/Prefabs/Enemy/` 下有 BallShooter、Prism、SpreadShooter、LaserShooter、Eraser、InkShield（以及测试用的 TestShooter）。
+- 子类：`BasicShooter` → `EnemyBallShooter`、`EnemyPrism`、`EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）、`EnemyDog`（不射击，进入约 3 单位感应范围后蓄力冲刺，优先冲诱饵；冲刺撞敌人造成友伤；碰到墨线按法线反射，有冷却防抖；用 `SensorCollider` 感应）。
+- 敌人在 `OnEnable/OnDisable` 向 `TargetService` 注册；被击杀时发 `CombatEvents.OnEnemyKilled`（飞出范围和清场不发）。
+- 阵营：`BasicEnemy.Faction`（`Enemy` / `Ally`）。倒戈由 `EnemyFaction.Flip(enemy, duration)` 挂组件实现（染红、到时恢复）；子弹和碰撞是否伤玩家统一问 `CombatRules`（`IsFriendlyToPlayer`、`IgnoreHitOn`、`BulletBonusVsEnemy`、`BulletPierce`、`AllyBulletsHome`）。
+- 预制体：`Assets/Prefabs/Enemy/` 下有 BallShooter、Prism、SpreadShooter、LaserShooter、Eraser、InkShield、Dog（以及测试用的 TestShooter）。
 
 ### 子弹 `Assets/Scripts/Bullet/`
 - `BasicBullet`：追踪 Bait 或玩家，`lifeTimer` 到期后直线飞。离开发射者的碰撞体后才激活（tag 变成 `Bullet`），之后碰到 Enemy、Player 或 Bait 就销毁，敌人在自己的碰撞回调里扣血（友伤）。
-  - 墨线钩子：`Reflect(normal, lockTime)`、`IsReflected`、`IsReflectLocked()`；`Die()` 是 public。
+  - 墨线钩子：`Reflect(normal, lockTime)`、`IsReflected`、`IsReflectLocked()`；`Die()` 是 public。反弹时发 `CombatEvents.OnBulletReflected`。
+  - 敌方子弹走对象池；实现 `IPooledObject` 的出池/回池回调里必须把速度、伤害、阵营等状态重置。
 - `BallBullet`、`PrismBullet`。
 
 ### 刷怪 `Assets/Scripts/Spawn/`
 - `SpawnDirector`（纯 C#）+ `SpawnSettings`（在 GameController Inspector 里调）。按**预制体名称**匹配规则。
-- 默认解锁表：BallShooter 0s/权重 3 → Prism 40s/3 → SpreadShooter 90s/2 → LaserShooter 150s/1.5。表外的敌人（Eraser、InkShield 等）用默认值 120s / 1.5。
-- `GameController` 持有 `enemyList`，新敌人追加到列表末尾。
+- 默认解锁表：BallShooter 0s/权重 3 → Prism 40s/3 → Dog 约 70s → SpreadShooter 90s/2 → LaserShooter 150s/1.5。表外的敌人（Eraser、InkShield 等）用默认值 120s / 1.5。每页由 `PageConfig` 在这份设置上派生（间隔、解锁时间缩放等）。
+- `GameController` 持有 `enemyList`。**新敌人不要改场景**：把预制体加进 `Resources/ExtraEnemies.asset`（`ExtraEnemyRoster`），初始化刷怪时会按名称去重后追加到 `enemyList` 末尾；解锁时间和权重在 `SpawnSettings` 规则表里按名称配。
+
+### 核心服务 `Assets/Scripts/Core/`
+- `TargetService`（静态）：玩家、诱饵、GameController、HealthManager、敌人列表的注册表，取代每帧 `FindGameObjectWithTag`。常用：`Player`、`PlayerTransform`、`GetAimTarget(from)`（有诱饵时返回最近的诱饵）、`NearestBait`、`NearestHostileEnemy(from, exclude)`、`EnemyCount`。属性可能为 null，要判空。
+- `ObjectPool`（静态）：`Spawn(prefab, pos, rot)` 代替 Instantiate，`Release(go)` / `Release(go, deferred: true)` 代替 Destroy。池子挂在场景里自动创建的 `[ObjectPool]` 下，换场景随之销毁。组件实现 `IPooledObject` 接收出池/回池回调；`PooledParticle` 让烟雾播完自动回池。
+
+### 局内成长 `Assets/Scripts/Run/`
+- `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
+- `RunManager`（单例 `RunManager.Instance`，在 Main 场景自动创建）：铅笔屑经验（`PencilShaving`，靠近约 2 单位被吸）、升级、便利贴三选一（`RunUI`）。`IsChoosing` 为 true 时 `timeScale = 0`，并禁用 InkSystem 和 SkillManager，选完后下一帧才恢复。**F3** 立即升级。`RunStats` 存本局的各项倍率，`ApplyInkStats` 每帧把它写进 InkSystem。
+- `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
+  - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
+  - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
+- 结算面板显示 "LEVEL n   MODS: ..."；Restart 后清空。
+
+### 老师巡视 `Assets/Scripts/Classroom/`
+- `TeacherPatrol`（单例，Main 场景自动创建）：开局 30 秒后每 25–45 秒一次。预警（屏幕一侧阴影、"TEACHER IS COMING"，约 2 秒）→ 注视（"LOOKING..."）期间移动超过 `moveThresholdPerSecond` 或正在画线（`InkSystem.IsDrawing`）就被抓：走 `PlayerCollider.TakeHit` 扣 1 血，每次巡视最多抓一次。
+- 静态事件：`OnPatrolWarning`、`OnPatrolLookStart`、`OnPatrolLookEnd(bool caught)`、`OnCaught`。Boss 战期间挂起。**F2** 开关。
+
+### 纸页与 Boss `Assets/Scripts/Pages/`、`Assets/Scripts/Boss/`
+- `PageDirector`（单例）：一局 4 页。每页：普通阶段（默认 150 秒，按 `PageConfig` 重建刷怪）→ 清场阶段（停刷，等场上清空，最多 10 秒后强制清场）→ Boss 阶段 → "PAGE CLEAR!" → 翻页（清墨线、子弹、残余敌人，墨水回满，铅笔屑保留）→ 下一页。第 4 页打完显示 "CLASS DISMISSED!" 并结算。**F4** 跳到本页 Boss（Boss 战、翻页、暂停、选卡时无效）。
+- `PageConfig`：每页的时长、刷怪间隔倍率、解锁时间倍率、同屏上限加成、高峰参数；`CreateDefaults()` 给出 4 页默认值。Boss 血量 = `bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)`（第 1 页 40，第 4 页 76）。
+- `PageHud`：页码和倒计时、Boss 名字和血条、翻页遮罩（全部 `raycastTarget = false`）。
+- `EraserKing`：目前**每页都是它**。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）。
+
+### 存档 `Assets/Scripts/Save/`
+- `SaveSystem`（静态）：唯一的存档入口，JSON 存在 `persistentDataPath/save.json`，写入是原子的（`.tmp` 替换，旧文件留 `.bak`）。常用：`Data`、`Coins`、`SetCoins`、`TryBuyShip`、`TryBuySkill`、`TryUpgradeShipStat`、`GetUpgradePrice`、`SelectShip`、`SelectSkill`、`Save`、`DeleteSave`。
+- `SaveData`：`CurrentVersion = 1`。新增字段要给默认值；结构不兼容的改动要加版本号并在 `SaveSystem.Upgrade` 里写迁移；不要重命名或删除已有字段。
+- 没有 `save.json` 时，第一次会从旧 XML 迁移（`LegacySaveImporter`）；之后再没有存档就用默认值。
+- **`Assets/StreamingAssets/data.xml` 现在只是只读的默认模板**（价格、属性配置；进度清零），运行时不再写它。`Assets/data.xml`、`Assets/dataClean.xml` 是历史遗留。
+- 编辑器菜单 Tools/Doodle：Open Save Folder / Delete Save / Delete Save And Re-migrate Legacy XML。
+- `ShipSaveData`：墨水上限和墨水恢复的等级。
 
 ### 玩家 `Assets/Scripts/Player/`
 - `PlayerController`（Rocket / Plane / UFO 子类）、`PlayerCollider`（受击 + 无敌时间 1 秒；**非碰撞伤害走 `PlayerCollider.TakeHit(int)`，会遵守无敌**）、`HealthManager`（生命和护盾 UI；`Damage(int)` 本身不检查无敌）。
 
 ### 技能 `Assets/Scripts/Skill/`
-- `SkillManager`：左键释放；目前 `gameController.UseSkill(price)` 会扣金币，**这一点要按新决定改掉**（任务 1）。
+- `SkillManager`：**右键**释放（`skillMouseButton` 默认 1），只看冷却，不扣金币；暂停时不释放，选卡期间被 RunManager 禁用。
 - `SkillBait` / `Bait`（tag `Bait`，吸引子弹和敌人朝向）、`SkillShield`、`SkillInvensible`。
 
-### 存档
-- `Assets/StreamingAssets/data.xml`：金币、当前飞船和技能、各飞船属性等级、技能解锁状态。
-- `ShipSaveData`：读取墨水上限和墨水恢复的等级，并在内存中把旧结构（speed/acceleration）迁移成新结构。
-- **已知 bug**：`MenuController` 读 StreamingAssets，却写 `Application.dataPath/data.xml`（也就是 `Assets/data.xml`）；`GameController` 读写 StreamingAssets。菜单里买的东西可能到不了战斗里。任务 1 会修。
-- `Assets/data.xml`、`Assets/dataClean.xml`：历史遗留（前者由菜单写入，后者是干净模板）。
-
 ### 菜单 `Assets/Scripts/Menu/`
-- `MenuController`、`Ships` / `AttributeController` / `AttributeUI`（属性星级，`AttributeUI.Upgrade`）、`Props` / `PropController`（技能商店）。
+- `MenuController`、`Ships` / `AttributeController` / `AttributeUI`（属性星级，`AttributeUI.Upgrade`）、`Props` / `PropController`（技能商店）。全部读写 `SaveSystem`。
+- `ShipUpgradeShop`：MenuController 在 Start 时挂上，在 Ink / Ink Regen 两行星级右侧生成 "+价格" 按钮（满级 "MAX"、金币不够置灰、未解锁飞船隐藏），购买走 `SaveSystem.TryUpgradeShipStat`。
+- 已知问题：菜单里购买飞船和技能的按钮目前没反应（墨水升级、选择、开始游戏正常），排查中（`task/fix-menu-buy`）。
 
-### 快捷键
-- `F1` 墨线开关；`Esc` 暂停；右键画线；左键技能。
-- 已规划：`F2` 老师巡视开关（任务 4）、`F3` 立即升级（任务 3）、`F4` 跳到 Boss（任务 6）。
+### 操作和调试键
+- 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss。
 
 ## 4. 待办与已知问题
 
-待办（任务编号对应任务单）：
-1. 存档系统：统一到 `SaveSystem`，存成 JSON（`persistentDataPath/save.json`），从 XML 迁移；技能不扣金币。分支 `task/save-system`
-2. 还原 Dog，接入刷怪和墨线反射。分支 `task/restore-dog`
-3. 局内成长 MVP：铅笔屑经验、便利贴三选一、8 个模组。分支 `task/run-progression`
-4. 老师巡视。分支 `task/teacher-patrol`
-5. 性能地基：TargetService、对象池（第一轮合并后启动）。分支 `task/perf-foundation`
-6. 纸页结构 + Eraser King（任务 2 合并后启动）。分支 `task/pages-boss`
-7. 菜单购买墨水升级（任务 1 合并后启动）。分支 `task/shop-upgrades`
-8. 第二批模组（任务 3、5 合并后启动）。分支 `task/mods-batch2`
+第一批任务（存档、Dog、局内成长、老师巡视、性能地基、纸页 + Eraser King、菜单墨水升级、第二批模组）已在 12 月 3 日全部合并到 `main`，验收清单见 `ACCEPTANCE.md`（都只做过编译检查，还没在 Unity 里跑过）。
+
+第二批任务（分支名）：
+1. 修复菜单购买飞船和技能 `task/fix-menu-buy`
+2. 三个装备槽 + 三支新笔 `task/loadout-pens`
+3. 新敌人：墨渍、课本骑士、图钉怪 `task/enemies-batch2`
+4. 第 2 页 Boss 墨水瓶章鱼 Inkling `task/boss-inkling`
+5. 第三批模组：主题模组 + 超级模组 `task/mods-batch3`（任务 2 合并后）
+6. 课间选路 + 敌人血量随页增长 + 精英词缀 `task/intermission`（任务 3、4 合并后）
+7. 每局记录 + 调参面板 `task/run-log`
+8. 每页不同的纸面与翻页表现 `task/paper-visuals`
+9. 第 3 页 Boss 铅笔母舰 `task/boss-pencil`（任务 4、6 合并后）
 
 已知问题：
-- 很多 Update 路径上每帧调用 `GameObject.FindGameObjectWithTag`（`BasicEnemy.Move`、`BasicBullet.Move` 找 Bait 等），任务 5 处理。
-- 子弹、烟雾都用 Instantiate/Destroy，没有对象池。
-- 敌人死亡没有统一事件；需要时在 `BasicEnemy.Die()` 里做最小改动发事件。
+- 菜单里购买飞船和技能没反应（任务 1）。
+- Boss 不继承 `BasicEnemy`：激光、Dog 冲撞、倒戈敌人都打不到 Boss。
+- 从暂停菜单直接退出时，本局金币不会保存。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
-- 运行时会改写 `Assets/StreamingAssets/data.xml` 里的金币，工作区经常出现这个文件的改动：**不要提交它**（任务 1 完成后就不会再写了）。
+- 所有模组拿满后，再升级不会弹出卡片。
 
 ## 5. 给 agent 的工作约定
 
@@ -109,4 +145,5 @@
 7. 游戏内文字一律用英文；代码注释用中文。
 8. 所有可调参数用 `[SerializeField]` 或 public 字段，并给默认值。
 9. 提交信息用中文，可以分多次提交；不要推送，不要合并到 main。
-10. 完成后汇报：①改动和新增的文件，以及原因 ②可调参数和默认值 ③需要在 Unity 里手动做的事 ④试玩检查清单（逐条可验证）⑤已知问题和风险 ⑥可能和其他分支冲突的文件。
+10. 新的子弹和特效走 `ObjectPool`，查找目标走 `TargetService`，击杀、升级等事件走 `CombatEvents`。
+11. 完成后汇报：①改动和新增的文件，以及原因 ②可调参数和默认值 ③需要在 Unity 里手动做的事 ④试玩检查清单（逐条可验证）⑤已知问题和风险 ⑥可能和其他分支冲突的文件。

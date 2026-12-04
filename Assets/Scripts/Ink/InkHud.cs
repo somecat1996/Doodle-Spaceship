@@ -158,9 +158,9 @@ public class InkHud : MonoBehaviour
         // ---- 状态文字（只在内容变化时赋值，避免每帧重建网格）----
         string status;
         if (!on) status = "INK  OFF     F1  turn on";
-        else if (exhausted) status = "OUT OF INK  -  release Right Mouse";
+        else if (exhausted) status = "OUT OF INK  -  release Left Mouse";
         else if (drawing) status = "INK  ON     drawing...";
-        else status = "INK  ON     Right Mouse  draw     F1  off";
+        else status = "INK  ON     Left Mouse  draw     Right Mouse  skill     F1  off";
         if (status != lastStatus)
         {
             statusText.text = status;

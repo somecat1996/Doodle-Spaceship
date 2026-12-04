@@ -21,6 +21,9 @@ public class SkillManager : MonoBehaviour
 {
     public SkillPrefab[] skillList;
 
+    [Tooltip("释放技能的鼠标键：0 左 1 右 2 中（左键用于画线）")]
+    public int skillMouseButton = 1;
+
     SkillController activeController;
     Dictionary<string, GameObject> skillPrefabDict;
     // Start is called before the first frame update
@@ -39,7 +42,8 @@ public class SkillManager : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (activeController != null && Input.GetKeyDown(KeyCode.Mouse0))
+        // 暂停时不放技能（选卡期间本组件会被 RunManager 禁用）
+        if (activeController != null && Time.timeScale > 0f && Input.GetMouseButtonDown(skillMouseButton))
         {
             if (activeController.Available())
                 activeController.Enable();
