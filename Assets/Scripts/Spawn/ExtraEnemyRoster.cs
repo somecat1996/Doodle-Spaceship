@@ -20,7 +20,8 @@ public class ExtraEnemyRoster : ScriptableObject
     public static GameObject[] Merge(GameObject[] list)
     {
         ExtraEnemyRoster roster = Resources.Load<ExtraEnemyRoster>(ResourcePath);
-        if (roster == null || roster.enemies == null || roster.enemies.Length == 0) return list;
+        if (roster == null || roster.enemies == null || roster.enemies.Length == 0)
+            return Batch2Enemies.AppendTemplates(list); // 名单为空时仍追加代码生成的第二批敌人
 
         List<GameObject> result = new List<GameObject>();
         HashSet<string> names = new HashSet<string>();
@@ -36,6 +37,7 @@ public class ExtraEnemyRoster : ScriptableObject
             names.Add(e.name);
             result.Add(e);
         }
-        return result.ToArray();
+        // 第二批敌人（墨渍、课本骑士、图钉怪）没有预制体，由代码生成模板后追加（同样按名称去重）
+        return Batch2Enemies.AppendTemplates(result.ToArray());
     }
 }
