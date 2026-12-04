@@ -48,6 +48,15 @@ public class PageDirector : MonoBehaviour
 
     public enum PagePhase { Starting, Normal, Clearing, Boss, Turning, Finished }
 
+    // ---------------- 事件（只通知，不影响流程；视觉层 Assets/Scripts/Visual/ 订阅） ----------------
+
+    /// <summary>新的一页开始（BeginPage 末尾），参数 = 页序号（从 0 开始）。</summary>
+    public static event System.Action<int> PageStarted;
+    /// <summary>翻页开始（"PAGE CLEAR!" 停顿结束、纸开始盖上之前；最后一页不发），参数 = 当前页序号。</summary>
+    public static event System.Action<int> PageTurnStarted;
+    /// <summary>纸已盖满并清完场（墨线、子弹、残余敌人），参数 = 下一页序号。</summary>
+    public static event System.Action<int> PageCleared;
+
     // ---------------- 可调参数 ----------------
 
     [Header("纸页")]
@@ -233,6 +242,7 @@ public class PageDirector : MonoBehaviour
         PhaseTimeLeft = Mathf.Max(0f, cfg.normalDuration);
         gc.RestartSpawner(cfg.BuildSpawnSettings(gc.spawnSettings), cfg.intervalScale);
         hud.ShowBanner("PAGE " + PageNumber, 1.6f, bannerColor);
+        if (PageStarted != null) PageStarted(PageIndex);
     }
 
     void EnterClearing()
@@ -307,6 +317,8 @@ public class PageDirector : MonoBehaviour
             yield break;
         }
 
+        if (PageTurnStarted != null) PageTurnStarted(PageIndex);
+
         // 纸从右侧盖上
         for (float t = 0f; t < turnInDuration; t += Time.deltaTime)
         {
@@ -319,6 +331,7 @@ public class PageDirector : MonoBehaviour
         ClearPage();
         int next = PageIndex + 1;
         hud.ShowBanner("PAGE " + (next + 1), 0f, bannerColor);
+        if (PageCleared != null) PageCleared(next);
         yield return Wait(pageHoldDuration);
         hud.HideBanner();
 
