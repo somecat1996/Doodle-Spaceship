@@ -28,7 +28,8 @@ public class BasicShooter : BasicEnemy, Shooter
             Die();
         Move();
         // 策反中：场上没有原阵营敌人时不开火
-        if (inPosition && (!IsAlly || TargetService.NearestHostileEnemy(transform.position, this) != null))
+        // Passing Notes：老师巡视期间原阵营敌人停火（计时也暂停）
+        if (inPosition && !CombatRules.HoldFire(this) && (!IsAlly || TargetService.NearestHostileEnemy(transform.position, this) != null))
             Shoot();
     }
 
@@ -57,6 +58,7 @@ public class BasicShooter : BasicEnemy, Shooter
     /// <summary>从对象池生成一颗子弹；策反中射出的子弹标记为策反子弹（不伤玩家，只打原阵营敌人）。</summary>
     protected GameObject SpawnBullet()
     {
+        if (CombatRules.HoldFire(this)) return null; // Passing Notes：巡视开始前已蓄力的那一发也不射出
         GameObject go = ObjectPool.Spawn(bullet, transform.position, transform.rotation);
         if (go != null)
         {

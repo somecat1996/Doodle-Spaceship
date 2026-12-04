@@ -123,6 +123,7 @@ public class EnemyBookKnight : BasicEnemy
 
     void TryShoot()
     {
+        if (CombatRules.HoldFire(this)) return; // Passing Notes：巡视期间停火
         shootTimer += Time.deltaTime;
         if (shootTimer < shootTime) return;
 

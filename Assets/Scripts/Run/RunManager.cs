@@ -100,8 +100,16 @@ public class RunManager : MonoBehaviour
     [Header("装备槽（第 1/2/3 次升级依次选 Pen / Tool / Hull）")]
     public LoadoutTuning loadout = new LoadoutTuning();
 
+    [Header("超级模组（第三批）")]
+    [Tooltip("升到这些等级时，这次升级改为从超级模组里三选一")]
+    public int[] superModLevels = { 10, 20, 30 };
+    [Tooltip("超级模组选择时的副标题")]
+    public string superSubtitle = "SUPER MOD! Pick one pink note";
+
     [Header("调试")]
     public bool debugKeys = true;
+    [Tooltip("直接给一次超级模组选择")]
+    public KeyCode debugSuperModKey = KeyCode.F6;
     public KeyCode debugLevelUpKey = KeyCode.F3;
     [Tooltip("循环切换笔（Pencil → Fountain → Highlighter → Correction Tape）")]
     public KeyCode debugCyclePenKey = KeyCode.F5;
@@ -196,6 +204,10 @@ public class RunManager : MonoBehaviour
         CombatEvents.OnBulletReflected += HandleBulletReflected;
         CombatEvents.OnLoopClosed += HandleLoopClosed;
         CombatEvents.OnLevelUp += HandleLevelUpHeal;
+
+        // 第三批模组：主题模组（老师巡视）和超级模组的运行时效果
+        gameObject.AddComponent<ThemeMods>();
+        gameObject.AddComponent<SuperModRunner>();
     }
 
     void Start()
@@ -238,6 +250,12 @@ public class RunManager : MonoBehaviour
         {
             Stats.pen = InkPens.Next(Stats.pen); // 只影响之后新画的笔画
             Debug.Log("[RunManager] Pen -> " + RunLoadout.PenName(Stats.pen));
+        }
+        if (debugKeys && Input.GetKeyDown(debugSuperModKey) && !IsChoosing)
+        {
+            // 不升级，直接排一次超级模组选择
+            Stats.pendingSuperPicks++;
+            PendingLevelUps++;
         }
 
         ApplyLoadout();
@@ -373,6 +391,7 @@ public class RunManager : MonoBehaviour
     {
         Level++;
         PendingLevelUps++;
+        if (IsSuperLevel(Level)) Stats.pendingSuperPicks++; // 这次升级改为超级模组选择
         CombatEvents.RaiseLevelUp(Level);
     }
 
@@ -383,6 +402,18 @@ public class RunManager : MonoBehaviour
     List<RunMod> NextChoices(out LoadoutSlot? slot)
     {
         slot = null;
+        // 超级模组（第 10/20/30 级、F6）：替换这次的普通模组抽卡；没有可选的超级模组时退回普通抽卡
+        CurrentIsSuper = false;
+        if (Stats.pendingSuperPicks > 0)
+        {
+            List<RunMod> supers = RunSuperMods.Draw(Stats, Mathf.Max(1, choicesPerLevel), rng);
+            if (supers.Count > 0)
+            {
+                CurrentIsSuper = true;
+                return supers;
+            }
+            Stats.pendingSuperPicks = 0;
+        }
         while (loadout.enabled && Stats.loadoutStep < RunLoadout.Order.Length)
         {
             LoadoutSlot s = RunLoadout.Order[Stats.loadoutStep];
@@ -440,12 +471,25 @@ public class RunManager : MonoBehaviour
             unblockAtFrame = -1;
             Block();
         }
-        if (ui != null) ui.ShowChoices(choices, PendingLevelUps, Stats, Pick, slot.HasValue ? RunLoadout.SlotSubtitle(slot.Value) : null);
+        string subtitle = slot.HasValue ? RunLoadout.SlotSubtitle(slot.Value) : (CurrentIsSuper ? superSubtitle : null);
+        if (ui != null) ui.ShowChoices(choices, PendingLevelUps, Stats, Pick, subtitle);
     }
 
-    /// <summary>还有没有可以弹出的卡片（装备槽或普通模组）。</summary>
+    /// <summary>当前这组卡片是否是超级模组。</summary>
+    public bool CurrentIsSuper { get; private set; }
+
+    bool IsSuperLevel(int level)
+    {
+        if (superModLevels == null) return false;
+        foreach (int l in superModLevels)
+            if (l == level) return true;
+        return false;
+    }
+
+    /// <summary>还有没有可以弹出的卡片（超级模组、装备槽或普通模组）。</summary>
     bool HasMoreChoices()
     {
+        if (Stats.pendingSuperPicks > 0 && RunSuperMods.Draw(Stats, 1, rng).Count > 0) return true;
         if (loadout.enabled && Stats.loadoutStep < RunLoadout.Order.Length)
         {
             LoadoutSlot? slot;
@@ -815,7 +859,7 @@ public class RunManager : MonoBehaviour
         List<string> parts = new List<string>();
         foreach (string id in Stats.TakenIds)
         {
-            RunMod m = RunModLibrary.Get(id);
+            RunMod m = RunModLibrary.Get(id) ?? RunSuperMods.Get(id);
             if (m == null) continue;
             int n = Stats.GetStacks(id);
             parts.Add(n > 1 ? m.displayName + " x" + n : m.displayName);

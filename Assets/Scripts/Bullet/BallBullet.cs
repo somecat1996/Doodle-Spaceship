@@ -16,7 +16,7 @@ public class BallBullet : BasicBullet
         else if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
         {
             // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
-            Transform target = TargetService.GetAimTarget(transform.position);
+            Transform target = TargetService.GetAimTarget(transform.position, AimSeed); // 有分身时按种子在玩家和分身之间二选一
             if (target != null)
                 direction = (target.position - transform.position).normalized;
             targetSpeedVector = direction.normalized;

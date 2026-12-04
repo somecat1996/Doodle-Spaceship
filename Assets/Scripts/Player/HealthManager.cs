@@ -117,6 +117,9 @@ public class HealthManager : MonoBehaviour
         }
     }
 
+    /// <summary>当前护盾层数（局内模组 Desk Cover 读取）。</summary>
+    public int Shield { get { return shield; } }
+
     public void AddShield(int s = 1)
     {
         for (int i = 0; i < s; i++)

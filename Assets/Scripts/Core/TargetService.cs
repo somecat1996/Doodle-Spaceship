@@ -32,6 +32,7 @@ public static class TargetService
         healthManager = null;
         baits.Clear();
         enemies.Clear();
+        altAimTarget = null;
         nextPlayerLookup = nextControllerLookup = nextHealthLookup = 0f;
     }
 
@@ -135,6 +136,33 @@ public static class TargetService
         Transform bait = NearestBait(from);
         if (bait != null) return bait;
         return PlayerTransform;
+    }
+
+    // ---------------- 备选瞄准目标（第三批超级模组 Carbon Copy 的分身） ----------------
+
+    static Transform altAimTarget;
+
+    /// <summary>设置备选瞄准目标（分身）；传 null 清除。只影响带种子的 GetAimTarget。</summary>
+    public static void SetAltAimTarget(Transform t) { altAimTarget = t; }
+
+    /// <summary>当前生效的备选瞄准目标（物体激活时）；没有时为 null。</summary>
+    public static Transform AltAimTarget
+    {
+        get { return altAimTarget != null && altAimTarget.gameObject.activeInHierarchy ? altAimTarget : null; }
+    }
+
+    /// <summary>
+    /// 带种子的瞄准：有诱饵时同 GetAimTarget；否则有分身且玩家还在时，按 seed 的奇偶在玩家和分身之间固定二选一
+    /// （同一颗子弹的种子不变，所以不会来回换目标）。
+    /// </summary>
+    public static Transform GetAimTarget(Vector3 from, int seed)
+    {
+        Transform bait = NearestBait(from);
+        if (bait != null) return bait;
+        Transform p = PlayerTransform;
+        Transform alt = AltAimTarget;
+        if (p != null && alt != null && (seed & 1) == 1) return alt;
+        return p;
     }
 
     /// <summary>

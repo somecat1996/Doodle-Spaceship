@@ -127,6 +127,7 @@ public class EnemyThumbtackMiner : BasicEnemy
 
     void UpdatePlacing(float dt)
     {
+        if (CombatRules.HoldFire(this)) return; // Passing Notes：巡视期间不放图钉
         placeTimer += dt;
         if (placeTimer < placeInterval) return;
         placeTimer = 0f;

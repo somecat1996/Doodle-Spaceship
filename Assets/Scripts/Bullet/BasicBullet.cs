@@ -33,6 +33,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     protected virtual void Awake()
     {
         initialTag = gameObject.tag;
+        MarkSpawned();
     }
 
     // Start is called before the first frame update
@@ -89,7 +90,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         else if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
         {
             // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
-            Transform target = TargetService.GetAimTarget(transform.position);
+            Transform target = TargetService.GetAimTarget(transform.position, AimSeed);
             if (target != null)
                 direction = (target.position - transform.position).normalized;
             Turning();
@@ -189,6 +190,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     public virtual void OnSpawnedFromPool(bool reused)
     {
+        MarkSpawned();
         if (!reused) return; // 新实例走 Awake/Start
         ResetPooledState();
         needsInit = true;
@@ -211,6 +213,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         allyHoming = false;
         piercedCount = 0;
         Grazed = false;
+        ResetBatch3State();
         direction = Vector2.zero;
         targetSpeedVector = Vector2.zero;
         currentSpeedVector = Vector2.zero;
@@ -280,6 +283,122 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         if (currentSpeedVector.sqrMagnitude > 1e-6f)
             currentSpeedVector = currentSpeedVector.normalized;
         Turning();
+    }
+
+    // ===== 局内模组（第三批）：子弹登记 / 飞行时间 / 减速 / 变友方 / 瞄准种子 =====
+
+    static readonly List<BasicBullet> active = new List<BasicBullet>();
+    int activeIndex = -1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetActiveList() { active.Clear(); }
+
+    /// <summary>把当前激活的子弹复制到 buffer（先清空），供模组遍历（避免每帧 FindObjectsByType）。</summary>
+    public static void CopyActive(List<BasicBullet> buffer)
+    {
+        buffer.Clear();
+        for (int i = 0; i < active.Count; i++)
+            if (active[i] != null) buffer.Add(active[i]);
+    }
+
+    void OnEnable()
+    {
+        if (activeIndex >= 0) return;
+        activeIndex = active.Count;
+        active.Add(this);
+    }
+
+    void OnDisable()
+    {
+        // 交换删除，O(1)
+        if (activeIndex < 0) return;
+        int last = active.Count - 1;
+        if (activeIndex <= last && active[activeIndex] == this)
+        {
+            BasicBullet moved = active[last];
+            active[activeIndex] = moved;
+            if (moved != null) moved.activeIndex = activeIndex;
+            active.RemoveAt(last);
+        }
+        else
+        {
+            active.Remove(this); // 防御：索引失效时按值删除
+        }
+        activeIndex = -1;
+    }
+
+    /// <summary>出生时间（新建或出池时刻，Time.time）。</summary>
+    public float SpawnTime { get; private set; }
+    /// <summary>已飞行的时间（秒）。</summary>
+    public float Age { get { return Time.time - SpawnTime; } }
+    /// <summary>瞄准种子：有分身（Carbon Copy）时决定这颗子弹追玩家还是分身；每次出生随机。</summary>
+    public int AimSeed { get; private set; }
+
+    void MarkSpawned()
+    {
+        SpawnTime = Time.time;
+        AimSeed = Random.Range(0, int.MaxValue);
+    }
+
+    float slowFactor = 1f;
+    float slowUntil = -1f;
+    bool slowApplied;
+    bool tinted;
+    SpriteRenderer[] tintRenderers;
+    Color[] tintOriginal;
+
+    /// <summary>减速（Act Natural）：duration 秒内速度乘以 factor；持续调用即可保持。</summary>
+    public void Slow(float factor, float duration)
+    {
+        slowFactor = Mathf.Clamp(factor, 0.05f, 1f);
+        slowUntil = Mathf.Max(slowUntil, Time.time + duration);
+    }
+
+    /// <summary>
+    /// 飞行中途变成友方子弹（Doodle Master）：不再伤玩家，homing 时追踪最近的原阵营敌人，并染成 tint。
+    /// 染色在回池时恢复。
+    /// </summary>
+    public void TurnFriendly(bool homing, Color tint)
+    {
+        EnsureInit();
+        SetAlly(true, homing);
+        if (tinted) return;
+        tinted = true;
+        tintRenderers = GetComponentsInChildren<SpriteRenderer>();
+        tintOriginal = new Color[tintRenderers.Length];
+        for (int i = 0; i < tintRenderers.Length; i++)
+        {
+            tintOriginal[i] = tintRenderers[i].color;
+            Color c = tint;
+            c.a = tintOriginal[i].a;
+            tintRenderers[i].color = c;
+        }
+    }
+
+    void ResetBatch3State()
+    {
+        slowFactor = 1f;
+        slowUntil = -1f;
+        slowApplied = false;
+        if (tinted && tintRenderers != null)
+        {
+            for (int i = 0; i < tintRenderers.Length; i++)
+                if (tintRenderers[i] != null) tintRenderers[i].color = tintOriginal[i];
+        }
+        tinted = false;
+    }
+
+    // 减速放在 LateUpdate：各子类在 Update 里写入速度之后再统一按比例缩放
+    void LateUpdate()
+    {
+        bool want = Time.time < slowUntil;
+        if (!want && !slowApplied) return;
+        if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
+        if (rigidbody2D == null) return;
+        Vector2 v = rigidbody2D.linearVelocity;
+        if (v.sqrMagnitude > 1e-8f)
+            rigidbody2D.linearVelocity = v.normalized * (speed * (want ? slowFactor : 1f));
+        slowApplied = want;
     }
 
     // ===== 墨线原型新增 =====

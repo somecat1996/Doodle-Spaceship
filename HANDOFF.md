@@ -76,6 +76,9 @@
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
+  - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
+- **超级模组**（`Run/Batch3/RunSuperMods.cs` + `SuperModRunner.cs`）：升到 `RunManager.superModLevels`（默认 10/20/30）级时那次升级改为粉色便利贴三选一（`RunStats.pendingSuperPicks`，**F6** 直接给一次）；每个只能选一次。Doodle Master（子弹 1 秒后变友方，`BasicBullet.TurnFriendly`；刷怪间隔走 `GameController.ModSpawnIntervalMultiplier`）、One-Stroke Art（画圈留下 `LoopZone` 倒戈区）、Ruler & Compass（`InkStroke.Straighten`，直线反弹伤害翻倍）、Carbon Copy（`CarbonCopyClone` 镜像分身 + 镜像墨线；子弹用 `TargetService.GetAimTarget(from, seed)` 在玩家和分身间二选一）、Passed Note Network（前置 Passing Notes，在 ThemeMods 里）。
+  - 子弹新钩子：`BasicBullet.CopyActive(list)`（激活子弹登记表，代替 FindObjectsByType）、`Age`、`AimSeed`、`Slow(factor, duration)`、`TurnFriendly(homing, tint)`；`InkSystem.CurrentStroke`；`HealthManager.Shield`。
 - 结算面板显示 "LEVEL n   PEN/TOOL/HULL" 和 "MODS: ..."；Restart 后清空。
 - **装备槽**（`RunLoadout.cs`，task/loadout-pens）：第 1/2/3 次升级依次选 Pen / Tool / Hull（`RunStats.loadoutStep`；没有可选项的槽跳过，例如没解锁技能时跳过 Tool），之后才抽普通模组。卡片复用 `RunMod`，带 `slotLabel`，不在 `RunModLibrary` 里。数值在 `RunManager.loadout`（`LoadoutTuning`）。
   - Pen → `RunStats.pen`；Tool → `RunStats.toolSkill`，由 `SkillManager.SwitchSkill` 覆盖菜单技能；Hull → `RunStats.hullTrait`（Paper Plane / UFO Mode 缩放受击碰撞体 `hitboxScale` / Pencil Tank）。
@@ -90,7 +93,7 @@
 - `PageConfig`：每页的时长、刷怪间隔倍率、解锁时间倍率、同屏上限加成、高峰参数；`CreateDefaults()` 给出 4 页默认值。Boss 血量 = `bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)`（第 1 页 40，第 4 页 76）。
 - `PageHud`：页码和倒计时、Boss 名字和血条、翻页遮罩（全部 `raycastTarget = false`）。
 - **课间选路**（`Intermission` + `IntermissionUI`，task/intermission）：PageDirector 在 Awake 时挂到自己身上。第 1–3 页 Boss 死后 "PAGE CLEAR!" 停顿结束 → `Intermission.Run(页)`（暂停、禁用 InkSystem/SkillManager、清敌方子弹，"BREAK TIME" 随机 3 个节点：Snack Shop / Desk Mate / Swap Paper / Nap）→ 等 Desk Mate 给的额外选卡选完 → 才发 `PageTurnStarted`（卷页）。最后一页不出课间。"下一页"修正（敌人 +20%、射手/冲撞偏向、纸面样式、精英概率加成）按页序号记在 Intermission 里，`BeginPage` 调 `ApplyToPage` 套到刷怪设置上；纸面样式通过 `PaperTextureFactory.StyleOverride`。铅笔屑余额 = `RunManager.TotalShavingsCollected` − 已花掉的（不扣经验）。
-- **敌人按页加血 + 精英词缀**（`EnemyPageScaling` + `EliteAffix`）：`BasicEnemy.SpawnInitialized`（第一次 OnEnable，Instantiate 内同步）时生命 += `pageHealthBonus[页]`（默认 0/1/1/2），再按概率挂 `EliteAffix`（第 2 页起 10%，每页 +5%；Bold / Sketchy / Layered / Crayon）。F9 的敌人生命倍率在这之后乘上。从场上敌人 Instantiate 出来的分身（墨渍分裂、Layered 分裂）带序列化标记，不再加血、不再掷词缀；复制来的 `EliteAffix` 在 Awake 里自行还原并移除。精英击杀经验 ×2 走 `RunManager.KillXpMultiplier`。**F6** 循环强制词缀。
+- **敌人按页加血 + 精英词缀**（`EnemyPageScaling` + `EliteAffix`）：`BasicEnemy.SpawnInitialized`（第一次 OnEnable，Instantiate 内同步）时生命 += `pageHealthBonus[页]`（默认 0/1/1/2），再按概率挂 `EliteAffix`（第 2 页起 10%，每页 +5%；Bold / Sketchy / Layered / Crayon）。F9 的敌人生命倍率在这之后乘上。从场上敌人 Instantiate 出来的分身（墨渍分裂、Layered 分裂）带序列化标记，不再加血、不再掷词缀；复制来的 `EliteAffix` 在 Awake 里自行还原并移除。精英击杀经验 ×2 走 `RunManager.KillXpMultiplier`。**F7** 循环强制词缀。
 - Boss 按页配置：`PageConfig.bossId`（默认第 2 页 `Inkling`，其余 `EraserKing`）→ `BossRegistry.Spawn(id, BossSpawnContext)`。Boss 都继承 `PageBoss`（`DisplayName`、`HealthRatio`、`Enraged`、`Defeated` 事件）；加新 Boss = 继承 `PageBoss` + 在 `BossRegistry` 静态构造里 `Register`。**Shift+F4** 跳到第 `debugJumpPageNumber`（默认 2）页的 Boss。
 - `Inkling`（第 2 页）：倒扣的墨水瓶停在中上部，4 条触手（`InklingTentacle`，各 10 血）是独立受击部位，每 3 秒从末端吐染黑的 BallShooter 子弹（独立对象池）；触手全断后本体（30 血）才能受伤，每 8 秒喷墨团（`InklingSplat`，只挡视线）、每 10 秒召唤 2 只 Dog。贴图由 `BossDoodle` 程序生成。
 - `EraserKing`：第 1、3、4 页。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）。
@@ -123,7 +126,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔；`F6` 循环强制精英词缀；`F9` 调参面板。课间：`1/2/3` 选、`Backspace` 返回。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 跳到第 2 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F9` 调参面板。课间：`1/2/3` 选、`Backspace` 返回。
 
 ## 4. 待办与已知问题
 

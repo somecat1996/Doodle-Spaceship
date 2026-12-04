@@ -18,6 +18,9 @@ public class RunMod
     /// <summary>装备槽卡片的槽位标签（"PEN" / "TOOL" / "HULL"）；普通模组为 null。卡片上显示在右上角。</summary>
     public string slotLabel;
 
+    /// <summary>便利贴底色；null = 默认黄色。超级模组用粉色。</summary>
+    public UnityEngine.Color? noteColor;
+
     public RunMod(string id, string displayName, string description, string[] tags, string[] prerequisites, int maxStacks, Action<RunStats> apply)
     {
         this.id = id;
@@ -66,6 +69,10 @@ public static class RunModLibrary
     public const string BleedThrough = "bleed_through";
     public const string GrazeRefill = "graze_refill";
     public const string DoubleTape = "double_tape";
+    // 第三批：主题模组（老师巡视）
+    public const string ActNatural = "act_natural";
+    public const string DeskCover = "desk_cover";
+    public const string PassingNotes = "passing_notes";
 
     static List<RunMod> all;
 
@@ -140,6 +147,16 @@ public static class RunModLibrary
 
             new RunMod(DoubleTape, "Double Tape", "Heal 1 every 5 levels.",
                 T("defense"), T(PaperArmor), 1, s => s.healEveryLevels = 5),
+
+            // ---- 第三批：主题模组（和老师巡视联动，效果在 ThemeMods 里） ----
+            new RunMod(ActNatural, "Act Natural", "Teacher looking, not caught: nearby bullets slow 50%.",
+                T("teacher"), null, 1, s => s.actNatural = true),
+
+            new RunMod(DeskCover, "Desk Cover", "Caught: lose a shield, not health. Once per page.",
+                T("teacher", "defense"), T(ActNatural), 1, s => s.deskCover = true),
+
+            new RunMod(PassingNotes, "Passing Notes", "During patrols, enemies stop shooting too.",
+                T("teacher"), T(DeskCover), 1, s => s.passingNotes = true),
         };
     }
 

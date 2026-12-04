@@ -16,7 +16,7 @@ using UnityEngine;
 ///   另加课间 Desk Mate 给的加成；随机一个词缀（见 EliteAffix）。默认 Boss 战期间召唤的小怪不会成为精英。
 ///   精英击杀时的铅笔屑（经验）× eliteShavingMultiplier（通过 RunManager.KillXpMultiplier）。
 ///
-/// 调试：F6 循环"强制词缀"（None → Bold → Sketchy → Layered → Crayon），强制时之后生成的每只普通敌人都带该词缀（不看页数）。
+/// 调试：F7 循环"强制词缀"（None → Bold → Sketchy → Layered → Crayon），强制时之后生成的每只普通敌人都带该词缀（不看页数）。
 /// </summary>
 public class EnemyPageScaling : MonoBehaviour
 {
@@ -78,7 +78,7 @@ public class EnemyPageScaling : MonoBehaviour
     public Color crayonColor = new Color(1f, 0.5f, 0.1f, 0.95f);
 
     [Header("调试")]
-    public KeyCode debugForceAffixKey = KeyCode.F6;
+    public KeyCode debugForceAffixKey = KeyCode.F7; // F6 留给超级模组
     public EliteAffixType forcedAffix = EliteAffixType.None;
 
     /// <summary>本局生成的精英数量（调试/统计）。</summary>
