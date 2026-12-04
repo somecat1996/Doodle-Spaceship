@@ -1,0 +1,568 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// 第 2 页 Boss：墨水瓶章鱼 "INKLING"。由 PageDirector 按 PageConfig.bossId 通过 BossRegistry 生成（id "Inkling"）。
+///
+/// 一个打翻的墨水瓶（代码生成的涂鸦贴图），停在纸面中上部不动，瓶口伸出 tentacleCount 条墨水触手：
+///  第一阶段：本体无敌（子弹打到本体被弹开，闪蓝）。每条触手是独立的受击部位（InklingTentacle）：
+///           生命 tentacleHealth，被子弹打中闪烁，每 shootInterval 秒从末端吐一颗追踪墨点子弹
+///           （BallShooter 的子弹染成墨色，走对象池，可以被墨线反弹）；打断后缩回，留下一摊墨迹。
+///  第二阶段：所有触手都断了 → 本体可以受伤（生命 bodyHealth），Enraged = true（血条变色、名字后显示 ENRAGED）；
+///           每 splashInterval 秒朝随机方向喷一团墨，盖住约 splashScreenFraction 的纸面 splashDuration 秒（只挡视线）；
+///           每 summonInterval 秒召唤 summonCount 只 Dog。
+///  血条 = (本体 + 所有触手) 剩余生命 / 总生命。
+///  不继承 BasicEnemy → 不受画圈伤害；画圈仍能清掉附近的子弹（见 PageBoss）。
+/// 所有对象都是代码创建的，不改场景和预制体。
+/// </summary>
+public class Inkling : PageBoss
+{
+    [Header("基础")]
+    public string displayName = "INKLING";
+    [Tooltip("本体生命（第二阶段才能打）")]
+    public int bodyHealth = 30;
+    [Tooltip("每条触手的生命")]
+    public int tentacleHealth = 10;
+    [Tooltip("是否按页放大血量（乘 PageDirector 的页血量倍率）；默认关，严格按 10/30")]
+    public bool scaleHealthWithPage = false;
+    [Tooltip("玩家碰到本体或触手时受到的伤害")]
+    public int contactDamage = 1;
+    [Tooltip("每次打中触手或本体给的金币")]
+    public int moneyPerHit = 1;
+    [Tooltip("击败时给的金币")]
+    public int moneyOnDefeat = 30;
+
+    [Header("本体")]
+    [Tooltip("本体所在高度：敌人活动范围从下(0)到上(1)的比例")]
+    public float bodyHeight = 0.8f;
+    [Tooltip("墨水瓶贴图的大小（世界单位）")]
+    public float bodySize = 2.2f;
+    [Tooltip("墨水瓶倾倒角度（度，180 = 瓶口朝正下方）")]
+    public float bodyTilt = 160f;
+    [Tooltip("本体碰撞半径")]
+    public float bodyColliderRadius = 0.75f;
+    [Tooltip("从屏幕外落到位置用的时间（秒）")]
+    public float entryDuration = 1.6f;
+    public Color hitFlashColor = new Color(1f, 0.35f, 0.35f, 1f);
+    public Color blockFlashColor = new Color(0.55f, 0.75f, 1f, 1f);
+    public float flashTime = 0.15f;
+    [Tooltip("第一阶段子弹打到本体时弹开残影的速度")]
+    public float bounceGhostSpeed = 7f;
+    public float bounceGhostTime = 0.4f;
+
+    [Header("触手")]
+    public int tentacleCount = 4;
+    [Tooltip("触手长度（世界单位）")]
+    public float tentacleLength = 3.2f;
+    [Tooltip("触手扇形的总张角（度），以瓶口方向为中心")]
+    public float tentacleSpread = 130f;
+    [Tooltip("沿长度累计的弯曲角度（度），两侧的触手向外卷")]
+    public float tentacleCurl = 45f;
+    [Tooltip("末端摆动幅度（度）")]
+    public float swayAmplitude = 16f;
+    [Tooltip("摆动速度（弧度/秒）")]
+    public float swaySpeed = 1.3f;
+    public float tentacleBaseWidth = 0.42f;
+    public float tentacleTipWidth = 0.12f;
+    [Tooltip("触手碰撞圆比画出来的宽度多出的半径")]
+    public float tentacleHitPadding = 0.05f;
+    [Tooltip("触手碰撞圆的最小半径")]
+    public float tentacleMinHitRadius = 0.18f;
+    public Color inkColor = new Color(0.07f, 0.07f, 0.13f, 1f);
+    [Tooltip("打断后缩回用的时间（秒）")]
+    public float retractDuration = 0.7f;
+    [Tooltip("打断后留下的墨迹大小（世界单位）")]
+    public float puddleSize = 1.4f;
+    public Color puddleColor = new Color(0.07f, 0.07f, 0.13f, 0.85f);
+
+    [Header("墨点子弹")]
+    [Tooltip("每条触手吐弹间隔（秒）；4 条触手错开相位")]
+    public float shootInterval = 3f;
+    [Tooltip("借用哪个敌人预制体的子弹（BasicShooter.bullet）")]
+    public string bulletSourcePrefabName = "BallShooter";
+    public Color inkDotColor = new Color(0.12f, 0.12f, 0.22f, 1f);
+    [Tooltip("墨点子弹相对原子弹的缩放")]
+    public float inkDotScale = 1f;
+    [Tooltip("刚吐出的子弹在这段时间内不会打中吐它的那条触手（秒）")]
+    public float selfHitGrace = 1f;
+
+    [Header("第二阶段：喷墨")]
+    public float splashInterval = 8f;
+    [Tooltip("进入第二阶段后第一次喷墨的延迟（秒）")]
+    public float firstSplashDelay = 3f;
+    [Tooltip("墨团覆盖纸面的时间（秒，含淡出）")]
+    public float splashDuration = 4f;
+    public float splashFadeTime = 0.6f;
+    [Tooltip("墨团从瓶口飞到落点的时间（秒）")]
+    public float splashTravelTime = 0.3f;
+    [Tooltip("墨团大约盖住屏幕面积的比例")]
+    public float splashScreenFraction = 1f / 3f;
+    [Range(0f, 1f)] public float splashAlpha = 0.85f;
+    public Color splashColor = new Color(0.05f, 0.05f, 0.1f, 1f);
+    [Tooltip("墨团在 Gameobject 排序层里的层级（越大越靠上，盖住飞船、敌人和子弹）")]
+    public int splashSortingOrder = 200;
+
+    [Header("第二阶段：召唤 Dog")]
+    public float summonInterval = 10f;
+    [Tooltip("进入第二阶段后第一次召唤的延迟（秒）")]
+    public float firstSummonDelay = 4f;
+    public int summonCount = 2;
+    public string summonPrefabName = "Dog";
+    public float summonSpawnRadius = 1f;
+    public float summonEndRadius = 3f;
+    [Tooltip("场上召唤物上限")]
+    public int maxSummonsAlive = 6;
+
+    [Header("第二阶段：进入时的抖动")]
+    public float phaseShakeTime = 0.8f;
+    public float phaseShakeAmount = 0.12f;
+
+    // ---------------- 状态 ----------------
+
+    public int BodyHealth { get; private set; }
+    public bool PhaseTwo { get; private set; }
+    /// <summary>入场结束、触手开始吐弹。</summary>
+    public bool TentaclesActive { get { return !entering && !IsDead; } }
+    /// <summary>瓶口的世界坐标（触手根部）。</summary>
+    public Vector2 MouthPosition { get { return bodyVisual != null ? (Vector2)bodyVisual.TransformPoint(MouthLocal) : (Vector2)transform.position; } }
+
+    public override string DisplayName { get { return displayName; } }
+
+    public override float HealthRatio
+    {
+        get
+        {
+            int max = Mathf.Max(1, maxBody + maxTentacle * tentacles.Count);
+            int cur = Mathf.Max(0, BodyHealth);
+            foreach (InklingTentacle t in tentacles) if (t != null) cur += Mathf.Max(0, t.Health);
+            return Mathf.Clamp01((float)cur / max);
+        }
+    }
+
+    public override int Damage()
+    {
+        return contactDamage;
+    }
+
+    static readonly Vector3 MouthLocal = new Vector3(0f, 0.44f, 0f); // 贴图里瓶口的位置（1×1 精灵坐标）
+
+    // 由 Spawn 传入
+    Vector2 restPosition;
+    Vector2 entryPosition;
+    Rect area;
+    GameObject inkDotPrefab;
+    GameObject summonPrefab;
+    GameObject smoke;
+
+    readonly List<InklingTentacle> tentacles = new List<InklingTentacle>();
+    readonly List<GameObject> summons = new List<GameObject>();
+    int maxBody, maxTentacle;
+    bool entering = true;
+    float entryTimer;
+    float splashTimer, summonTimer;
+    float shakeTimer;
+    float flashTimer;
+    Color flashColor;
+    int splashSeed;
+
+    Transform bodyVisual;
+    SpriteRenderer bodySr;
+    Transform[] pupils;
+    Transform[] eyes;
+    Material lineMaterial;
+    int sortingLayerId;
+
+    // ===================== 生成 =====================
+
+    /// <summary>BossRegistry 工厂：停在敌人活动范围的中上部，从屏幕上沿外落下来。</summary>
+    public static PageBoss Spawn(BossSpawnContext ctx)
+    {
+        GameObject go = new GameObject("Inkling");
+        go.tag = "Enemy";
+        go.SetActive(false); // 先配置好再激活（Awake/Start 推迟到激活时）
+        Inkling k = go.AddComponent<Inkling>();
+
+        Rect a = ctx.area;
+        k.area = a;
+        k.restPosition = new Vector2(a.center.x, Mathf.Lerp(a.yMin, a.yMax, k.bodyHeight));
+        k.entryPosition = new Vector2(k.restPosition.x, Mathf.Max(ctx.entryY, k.restPosition.y + 1f));
+        go.transform.position = k.entryPosition;
+
+        float hm = k.scaleHealthWithPage ? Mathf.Max(0.1f, ctx.healthMultiplier) : 1f;
+        k.maxBody = Mathf.Max(1, Mathf.RoundToInt(k.bodyHealth * hm));
+        k.maxTentacle = Mathf.Max(1, Mathf.RoundToInt(k.tentacleHealth * hm));
+
+        GameObject shooter = ctx.FindEnemyPrefab(k.bulletSourcePrefabName);
+        BasicShooter bs = shooter != null ? shooter.GetComponent<BasicShooter>() : null;
+        k.inkDotPrefab = bs != null ? InkDotTemplate(bs.bullet, k.inkDotColor, k.inkDotScale) : null;
+        if (k.inkDotPrefab == null) Debug.LogWarning("[Inkling] No bullet found on '" + k.bulletSourcePrefabName + "', tentacles will not shoot.");
+
+        k.summonPrefab = ctx.FindEnemyPrefab(k.summonPrefabName);
+        BasicEnemy be = k.summonPrefab != null ? k.summonPrefab.GetComponent<BasicEnemy>() : null;
+        if (be == null && shooter != null) be = shooter.GetComponent<BasicEnemy>();
+        k.smoke = be != null ? be.smoke : null;
+
+        go.SetActive(true);
+        return k;
+    }
+
+    // 墨点子弹模板：复制一份原子弹、染成墨色，放在未激活的父物体下（不会跑 Awake/Update）。
+    // 对象池按"预制体"分组，所以墨点和原子弹各用各的池，染色不会串到普通 BallShooter 的子弹上。
+    // 模板跟随场景销毁，下次用时重建。
+    static GameObject inkDotTemplate;
+    static GameObject inkDotSource;
+
+    static GameObject InkDotTemplate(GameObject source, Color color, float scale)
+    {
+        if (source == null) return null;
+        if (inkDotTemplate != null && inkDotSource == source) return inkDotTemplate;
+
+        GameObject holder = new GameObject("[InklingInkDotTemplate]");
+        holder.SetActive(false);
+        GameObject t = Instantiate(source, holder.transform);
+        t.name = "InkDot";
+        Vector3 s = source.transform.localScale;
+        t.transform.localScale = new Vector3(s.x * scale, s.y * scale, s.z);
+        foreach (SpriteRenderer r in t.GetComponentsInChildren<SpriteRenderer>(true))
+            r.color = new Color(color.r, color.g, color.b, r.color.a * color.a);
+        inkDotTemplate = t;
+        inkDotSource = source;
+        return t;
+    }
+
+    // ===================== 生命周期 =====================
+
+    void Awake()
+    {
+        sortingLayerId = SortingLayer.NameToID("Gameobject");
+        if (!SortingLayer.IsValid(sortingLayerId)) sortingLayerId = 0;
+        splashSeed = Random.Range(0, 1000);
+        if (maxBody <= 0) maxBody = Mathf.Max(1, bodyHealth);
+        if (maxTentacle <= 0) maxTentacle = Mathf.Max(1, tentacleHealth);
+        if (restPosition == Vector2.zero && entryPosition == Vector2.zero)
+        {
+            // 没走 Spawn（例如手动挂到场景里）：就地出现
+            restPosition = entryPosition = transform.position;
+        }
+        BodyHealth = maxBody;
+
+        Rigidbody2D rb = gameObject.AddComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Kinematic;
+        rb.useFullKinematicContacts = true;
+        rb.gravityScale = 0f;
+        lineMaterial = new Material(Shader.Find("Sprites/Default"));
+        BuildBody();
+        BuildTentacles();
+
+        CircleCollider2D c = gameObject.AddComponent<CircleCollider2D>();
+        c.isTrigger = true;
+        c.radius = bodyColliderRadius;
+        c.offset = BodyCenterLocal();
+    }
+
+    void BuildBody()
+    {
+        GameObject v = new GameObject("Bottle");
+        v.transform.SetParent(transform, false);
+        v.transform.localRotation = Quaternion.Euler(0f, 0f, bodyTilt);
+        v.transform.localScale = new Vector3(bodySize, bodySize, 1f);
+        bodySr = v.AddComponent<SpriteRenderer>();
+        bodySr.sprite = BossDoodle.Bottle();
+        bodySr.sortingLayerID = sortingLayerId;
+        bodySr.sortingOrder = 3;
+        bodyVisual = v.transform;
+
+        // 两只眼睛（不随瓶身旋转），画在瓶身中间，瞳孔看向玩家
+        Vector2 center = BodyCenterLocal();
+        eyes = new Transform[2];
+        pupils = new Transform[2];
+        for (int i = 0; i < 2; i++)
+        {
+            GameObject e = new GameObject("Eye" + i);
+            e.transform.SetParent(transform, false);
+            e.transform.localPosition = new Vector3(center.x + (i == 0 ? -0.28f : 0.28f) * bodySize / 2.2f, center.y, 0f);
+            float es = 0.42f * bodySize / 2.2f;
+            e.transform.localScale = new Vector3(es, es, 1f);
+            SpriteRenderer er = e.AddComponent<SpriteRenderer>();
+            er.sprite = BossDoodle.EyeWhite();
+            er.sortingLayerID = sortingLayerId;
+            er.sortingOrder = 4;
+            eyes[i] = e.transform;
+
+            GameObject p = new GameObject("Pupil");
+            p.transform.SetParent(e.transform, false);
+            p.transform.localScale = new Vector3(0.4f, 0.4f, 1f);
+            SpriteRenderer pr = p.AddComponent<SpriteRenderer>();
+            pr.sprite = BossDoodle.Dot();
+            pr.color = new Color(0.05f, 0.05f, 0.08f, 1f);
+            pr.sortingLayerID = sortingLayerId;
+            pr.sortingOrder = 5;
+            pupils[i] = p.transform;
+        }
+    }
+
+    /// <summary>瓶身（不含瓶颈）中心相对根物体的位置：贴图里在 (0, -0.16)，随 bodyTilt 旋转。</summary>
+    Vector2 BodyCenterLocal()
+    {
+        return Quaternion.Euler(0f, 0f, bodyTilt) * new Vector3(0f, -0.16f * bodySize, 0f);
+    }
+
+    void BuildTentacles()
+    {
+        // 瓶口方向（世界角度）：贴图里瓶口朝上 (90°)，再转 bodyTilt
+        float mouthAngle = 90f + bodyTilt;
+        int n = Mathf.Max(1, tentacleCount);
+        for (int i = 0; i < n; i++)
+        {
+            float f = n == 1 ? 0.5f : (float)i / (n - 1);
+            float ang = mouthAngle - tentacleSpread * 0.5f + tentacleSpread * f;
+            float curl = f < 0.5f ? -1f : 1f; // 两侧向外卷
+            GameObject go = new GameObject("Tentacle" + i);
+            go.transform.SetParent(transform, false);
+            InklingTentacle t = go.AddComponent<InklingTentacle>();
+            t.Setup(this, i, ang, curl, i * 1.7f, i * shootInterval / n, lineMaterial, sortingLayerId, 2);
+            t.SetExtension(0f);
+            tentacles.Add(t);
+        }
+    }
+
+    void Update()
+    {
+        if (IsDead) return;
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return; // 暂停/选卡时不动
+
+        if (entering)
+        {
+            entryTimer += dt;
+            float k = Mathf.Clamp01(entryTimer / Mathf.Max(0.01f, entryDuration));
+            float e = 1f - (1f - k) * (1f - k) * (1f - k);
+            SetPosition(Vector2.Lerp(entryPosition, restPosition, e));
+            foreach (InklingTentacle t in tentacles) t.SetExtension(Mathf.Clamp01((k - 0.3f) / 0.7f));
+            if (k >= 1f) entering = false;
+        }
+        else
+        {
+            Vector2 shake = Vector2.zero;
+            if (shakeTimer > 0f)
+            {
+                shakeTimer -= dt;
+                shake = Random.insideUnitCircle * phaseShakeAmount * Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, phaseShakeTime));
+            }
+            // 轻微上下浮动，看起来是"活的"
+            Vector2 bob = new Vector2(0f, Mathf.Sin(Time.time * 1.4f) * 0.05f);
+            SetPosition(restPosition + bob + shake);
+        }
+
+        if (PhaseTwo) UpdatePhaseTwo(dt);
+        if (flashTimer > 0f) flashTimer -= dt;
+    }
+
+    void SetPosition(Vector2 p)
+    {
+        transform.position = new Vector3(p.x, p.y, transform.position.z);
+    }
+
+    void LateUpdate()
+    {
+        if (IsDead) return;
+        if (bodySr != null)
+        {
+            Color body = PhaseTwo ? new Color(1f, 0.85f, 0.85f, 1f) : Color.white;
+            float k = flashTime > 0f ? Mathf.Clamp01(flashTimer / flashTime) : 0f;
+            bodySr.color = Color.Lerp(body, flashColor, k);
+        }
+        // 瞳孔看向玩家
+        Transform player = TargetService.PlayerTransform;
+        for (int i = 0; i < pupils.Length; i++)
+        {
+            Vector2 dir = Vector2.down;
+            if (player != null)
+            {
+                Vector2 d = (Vector2)(player.position - eyes[i].position);
+                if (d.sqrMagnitude > 1e-6f) dir = d.normalized;
+            }
+            pupils[i].localPosition = dir * 0.2f;
+        }
+    }
+
+    // ===================== 触手回调 =====================
+
+    /// <summary>从触手末端吐一颗墨点子弹（走对象池），返回子弹物体。</summary>
+    public GameObject ShootFrom(InklingTentacle t)
+    {
+        if (inkDotPrefab == null || IsDead) return null;
+        GameObject go = ObjectPool.Spawn(inkDotPrefab, t.Tip, Quaternion.identity);
+        if (go != null)
+        {
+            BasicBullet b = go.GetComponent<BasicBullet>();
+            if (b != null) b.SetAlly(false, false); // 出池已重置阵营，这里再明确一次
+        }
+        return go;
+    }
+
+    public void OnTentacleHit(InklingTentacle t)
+    {
+        AddMoney(moneyPerHit);
+    }
+
+    public void OnTentacleBroken(InklingTentacle t, Vector2 puddleAt)
+    {
+        // 留下一摊墨迹（跟 Boss 一起销毁）
+        GameObject p = new GameObject("InkPuddle");
+        p.transform.SetParent(transform, false);
+        p.transform.position = puddleAt;
+        p.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+        p.transform.localScale = new Vector3(puddleSize, puddleSize * 0.8f, 1f);
+        SpriteRenderer sr = p.AddComponent<SpriteRenderer>();
+        sr.sprite = BossDoodle.Blob(splashSeed + 101 + tentacles.IndexOf(t));
+        sr.color = puddleColor;
+        sr.sortingLayerID = sortingLayerId;
+        sr.sortingOrder = -2;
+        if (smoke != null) ObjectPool.Spawn(smoke, (Vector3)puddleAt, Quaternion.identity);
+
+        foreach (InklingTentacle other in tentacles)
+            if (other != null && !other.Broken) return;
+        EnterPhaseTwo();
+    }
+
+    void EnterPhaseTwo()
+    {
+        if (PhaseTwo) return;
+        PhaseTwo = true;
+        Enraged = true;
+        shakeTimer = phaseShakeTime;
+        splashTimer = splashInterval - Mathf.Max(0f, firstSplashDelay);
+        summonTimer = summonInterval - Mathf.Max(0f, firstSummonDelay);
+    }
+
+    // ===================== 第二阶段 =====================
+
+    void UpdatePhaseTwo(float dt)
+    {
+        splashTimer += dt;
+        if (splashInterval > 0f && splashTimer >= splashInterval)
+        {
+            splashTimer = 0f;
+            Splash();
+        }
+        summonTimer += dt;
+        if (summonInterval > 0f && summonTimer >= summonInterval)
+        {
+            summonTimer = 0f;
+            Summon();
+        }
+    }
+
+    /// <summary>朝随机方向喷一团墨：落点限制在屏幕里，大小按屏幕面积 × splashScreenFraction 算。</summary>
+    void Splash()
+    {
+        Rect view = CameraRect();
+        float targetArea = view.width * view.height * Mathf.Clamp01(splashScreenFraction);
+        // 墨团贴图主体半径约 0.33，覆盖率约 π·0.33² ≈ 0.34
+        float size = Mathf.Sqrt(targetArea / 0.34f);
+        float r = size * 0.33f;
+
+        Vector2 from = MouthPosition;
+        float ang = Random.Range(0f, Mathf.PI * 2f);
+        Vector2 dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+        Vector2 to = from + dir * Random.Range(0.5f, 1f) * Mathf.Max(view.width, view.height) * 0.5f;
+        // 至少大半个墨团在屏幕里
+        float inset = r * 0.6f;
+        to.x = view.width > 2f * inset ? Mathf.Clamp(to.x, view.xMin + inset, view.xMax - inset) : view.center.x;
+        to.y = view.height > 2f * inset ? Mathf.Clamp(to.y, view.yMin + inset, view.yMax - inset) : view.center.y;
+
+        splashSeed++;
+        InklingSplat.Spawn(transform, from, to, size, splashColor, splashAlpha, splashTravelTime, splashDuration,
+                           splashFadeTime, sortingLayerId, splashSortingOrder, splashSeed % 6);
+        shakeTimer = Mathf.Max(shakeTimer, 0.25f); // 喷墨时瓶身抖一下
+    }
+
+    Rect CameraRect()
+    {
+        Camera cam = Camera.main;
+        if (cam != null && cam.orthographic)
+        {
+            float h = cam.orthographicSize;
+            float w = h * cam.aspect;
+            Vector3 c = cam.transform.position;
+            return Rect.MinMaxRect(c.x - w, c.y - h, c.x + w, c.y + h);
+        }
+        return area;
+    }
+
+    void Summon()
+    {
+        if (summonPrefab == null) return;
+        summons.RemoveAll(s => s == null);
+        int n = Mathf.Min(Mathf.Max(0, summonCount), Mathf.Max(0, maxSummonsAlive - summons.Count));
+        Vector2 pos = transform.position;
+        float baseAngle = Random.value * Mathf.PI * 2f;
+        for (int i = 0; i < n; i++)
+        {
+            float a = baseAngle + i * Mathf.PI * 2f / Mathf.Max(1, n);
+            Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            Vector2 spawn = pos + dir * summonSpawnRadius;
+            Vector2 end = pos + dir * summonEndRadius;
+            end.x = Mathf.Clamp(end.x, area.xMin, area.xMax);
+            end.y = Mathf.Clamp(end.y, area.yMin, area.yMax);
+
+            GameObject go = Instantiate(summonPrefab, spawn, Quaternion.identity);
+            Enemy e = go.GetComponent<Enemy>();
+            if (e != null) e.SetPosition(end);
+            summons.Add(go);
+        }
+    }
+
+    // ===================== 本体受伤 =====================
+
+    void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (IsDead || !collision.CompareTag("Bullet")) return;
+
+        if (!PhaseTwo)
+        {
+            // 第一阶段本体无敌：子弹（碰到 Enemy 标签后自己会消失）弹开，闪蓝
+            flashTimer = flashTime;
+            flashColor = blockFlashColor;
+            Rigidbody2D rb = collision.attachedRigidbody;
+            Vector2 v = rb != null ? rb.linearVelocity : Vector2.zero;
+            Vector2 bulletPos = collision.transform.position;
+            Vector2 normal = bulletPos - (Vector2)transform.position;
+            if (normal.sqrMagnitude < 1e-6f) normal = Vector2.down;
+            Vector2 outDir = v.sqrMagnitude > 1e-6f ? Vector2.Reflect(v.normalized, normal.normalized) : normal.normalized;
+            if (Vector2.Dot(outDir, normal) < 0f) outDir = normal.normalized;
+            BossBounceFx.Spawn(collision.GetComponentInChildren<SpriteRenderer>(), bulletPos, outDir * bounceGhostSpeed, bounceGhostTime, blockFlashColor);
+            return;
+        }
+
+        Damage src = collision.GetComponentInParent<Damage>();
+        int dmg = src != null ? Mathf.Max(1, src.Damage()) : 1;
+        BodyHealth -= dmg;
+        flashTimer = flashTime;
+        flashColor = hitFlashColor;
+        AddMoney(moneyPerHit);
+        if (BodyHealth <= 0)
+        {
+            BodyHealth = 0;
+            Die();
+        }
+    }
+
+    void Die()
+    {
+        if (IsDead) return;
+        IsDead = true;
+        Vector3 p = transform.position;
+        SpawnSmokeBurst(smoke, p, 5, 0.8f);
+        AddMoney(moneyOnDefeat);
+        ReportKilled(p);
+        RaiseDefeated();
+        Destroy(gameObject); // 触手、墨迹、墨团都是子物体，一起销毁
+    }
+
+    void OnDestroy()
+    {
+        if (lineMaterial != null) Destroy(lineMaterial);
+    }
+}

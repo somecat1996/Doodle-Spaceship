@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 第一个 Boss：橡皮王 "ERASER KING"。由 PageDirector 在每页普通阶段结束后生成。
+/// 第一个 Boss：橡皮王 "ERASER KING"。由 PageDirector 按 PageConfig.bossId 通过 BossRegistry 生成（id "EraserKing"）。
 ///
 /// 外观复用橡皮怪 Eraser 预制体（运行时实例化后移除 EnemyEraser 组件、放大约 3 倍，再挂上本组件），不改预制体。
 ///
@@ -17,7 +17,7 @@ using UnityEngine;
 ///  - 血量低于 enrageThreshold 时移动速度 × enrageSpeedMultiplier。
 /// 仍带 Enemy 标签：敌方子弹碰到它会消失、离开它的碰撞体后激活；玩家碰到它会受伤（实现 Damage 接口）。
 /// </summary>
-public class EraserKing : MonoBehaviour, Damage
+public class EraserKing : PageBoss
 {
     [Header("基础")]
     public string displayName = "ERASER KING";
@@ -91,14 +91,10 @@ public class EraserKing : MonoBehaviour, Damage
 
     public int Health { get; private set; }
     public int MaxHealth { get { return Mathf.Max(1, maxHealth); } }
-    public float HealthRatio { get { return Mathf.Clamp01((float)Health / MaxHealth); } }
-    public bool Enraged { get; private set; }
-    public bool IsDead { get; private set; }
+    public override string DisplayName { get { return displayName; } }
+    public override float HealthRatio { get { return Mathf.Clamp01((float)Health / MaxHealth); } }
     /// <summary>当前朝向（单位向量）；背后 = 反方向。</summary>
     public Vector2 Facing { get { float r = facingAngle * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(r), Mathf.Sin(r)); } }
-
-    /// <summary>被击败（在销毁前触发）。</summary>
-    public event Action<EraserKing> Defeated;
 
     // 由 Create 传入
     GameObject summonPrefab;
@@ -128,6 +124,17 @@ public class EraserKing : MonoBehaviour, Damage
     const int MarkerSegments = 16;
 
     // ===================== 生成 =====================
+
+    /// <summary>BossRegistry 工厂：用 PageDirector 的 Eraser King 参数生成（行为与拆分前一致）。</summary>
+    public static PageBoss Spawn(BossSpawnContext ctx)
+    {
+        PageDirector d = ctx.director;
+        GameObject bossPrefab = ctx.FindEnemyPrefab(d != null ? d.bossPrefabName : "Eraser");
+        GameObject summon = ctx.FindEnemyPrefab(d != null ? d.summonPrefabName : "BallShooter");
+        float scale = d != null ? d.bossScaleMultiplier : 3f;
+        Vector3 spawn = new Vector3(ctx.sweep.xMin, ctx.entryY, 0f);
+        return Create(bossPrefab, summon, spawn, scale, ctx.scaledHealth, ctx.sweep, ctx.area);
+    }
 
     /// <summary>
     /// 用橡皮怪预制体生成 Boss：在未激活的临时父物体下实例化（避免 EnemyEraser 的 Start/Update 跑起来），
@@ -430,11 +437,11 @@ public class EraserKing : MonoBehaviour, Damage
         if (TargetService.Player != null)
             CombatEvents.RaiseEnemyKilled(p, gameObject); // 局内成长：掉铅笔屑（Boss 不是 BasicEnemy，按 0 金币算基础经验）
 
-        if (Defeated != null) Defeated(this);
+        RaiseDefeated();
         Destroy(gameObject);
     }
 
-    public int Damage()
+    public override int Damage()
     {
         return contactDamage;
     }
