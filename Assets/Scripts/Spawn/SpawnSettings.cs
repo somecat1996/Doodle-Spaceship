@@ -37,6 +37,10 @@ public class SpawnSettings
     //  Dog           不射击，靠近后蓄力直线冲刺，会撞死其他敌人；可用墨线反射 → 70 秒
     //  SpreadShooter 同 Prism 但一次 3 发扇形，覆盖面大                 → 90 秒
     //  LaserShooter  贯穿激光、瞬间命中、可被墨线反射，奖励最高(15)    → 150 秒
+    //  第二批（代码生成，见 Enemy/Batch2/Batch2Enemies）：
+    //  InkBlot        慢慢追玩家、无子弹，中弹分裂，吸墨线变大            → 60 秒
+    //  BookKnight     正面 120° 挡子弹，只能打背面/侧面，擦墨线             → 100 秒
+    //  ThumbtackMiner 随机游走、放图钉（碰到伤人，被子弹/墨线碰到弹 4 发）→ 130 秒
     // 不在表里的敌人（例如以后追加到 enemyList 末尾的新预制体）使用 defaultUnlockTime / defaultWeight。
     public static readonly EnemySpawnRule[] DefaultRules =
     {
@@ -45,6 +49,9 @@ public class SpawnSettings
         new EnemySpawnRule("Dog",           70f,  2f),
         new EnemySpawnRule("SpreadShooter", 90f,  2f),
         new EnemySpawnRule("LaserShooter",  150f, 1.5f),
+        new EnemySpawnRule("InkBlot",        60f, 2f),
+        new EnemySpawnRule("BookKnight",     100f, 2f),
+        new EnemySpawnRule("ThumbtackMiner", 130f, 2f),
     };
 
     [Header("解锁与权重")]

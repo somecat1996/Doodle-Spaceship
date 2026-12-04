@@ -29,6 +29,16 @@ public class InkStroke : MonoBehaviour
     AnimationCurve widthCurve;
     Keyframe[] widthKeys;
 
+    // 图钉固定（图钉怪 Thumbtack）：被压住期间不计留存时间、不淡出
+    int pinCount;
+
+    /// <summary>是否被图钉压住（压住期间不淡出）。</summary>
+    public bool IsPinned { get { return pinCount > 0; } }
+    /// <summary>压住这一笔（可叠加，每次 Pin 要对应一次 Unpin）。</summary>
+    public void Pin() { pinCount++; }
+    /// <summary>松开一次压住。</summary>
+    public void Unpin() { if (pinCount > 0) pinCount--; }
+
     public List<Vector2> Points { get { return points; } }
     public int Count { get { return points.Count; } }
     /// <summary>是否是可碰撞的墨线（画圈闪光不算）。</summary>
@@ -200,6 +210,14 @@ public class InkStroke : MonoBehaviour
     void Update()
     {
         if (!finished) return;
+
+        if (pinCount > 0)
+        {
+            // 被图钉压住：计时暂停，恢复不透明
+            line.startColor = baseColor;
+            line.endColor = baseColor;
+            return;
+        }
 
         timer += Time.deltaTime;
         float remain = lifetime - timer;
