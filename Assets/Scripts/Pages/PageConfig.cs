@@ -21,7 +21,7 @@ public class PageConfig
     public float firstSurgeTime = 75f;
     [Tooltip("每次高峰数量加成（加到最少/最多/上限上）")]
     public int surgeCountBonus = 0;
-    [Tooltip("本页 Boss 的 id（见 BossRegistry：EraserKing、Inkling）；未知 id 退回 EraserKing")]
+    [Tooltip("本页 Boss 的 id（见 BossRegistry：EraserKing、Inkling、PencilCarrier）；未知 id 退回 EraserKing")]
     public string bossId = BossRegistry.EraserKingId;
 
     public PageConfig() { }
@@ -40,7 +40,7 @@ public class PageConfig
 
     /// <summary>
     /// 默认 4 页：越往后刷得越密、强敌越早解锁、同屏越多、高峰越早越大。
-    /// Boss：第 2 页墨水瓶章鱼 Inkling，其余页暂时是 Eraser King。
+    /// Boss：第 2 页墨水瓶章鱼 Inkling，第 3 页铅笔母舰 Pencil Carrier，其余页暂时是 Eraser King。
     /// </summary>
     public static PageConfig[] CreateDefaults()
     {
@@ -48,7 +48,7 @@ public class PageConfig
         {
             new PageConfig(150f, 1.00f, 1.00f, 0, 75f, 0),
             new PageConfig(150f, 0.85f, 0.60f, 1, 60f, 1, BossRegistry.InklingId),
-            new PageConfig(150f, 0.72f, 0.35f, 2, 50f, 1),
+            new PageConfig(150f, 0.72f, 0.35f, 2, 50f, 1, BossRegistry.PencilCarrierId),
             new PageConfig(150f, 0.60f, 0.15f, 3, 40f, 2),
         };
     }

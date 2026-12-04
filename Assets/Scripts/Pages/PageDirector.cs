@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// 每页流程：
 ///  普通阶段（normalDuration 秒，默认 150）：沿用 SpawnDirector 刷怪，开页时按本页参数重建刷怪调度；
 ///  清场阶段：停止刷普通怪，等场上 BasicEnemy 清空（或 clearTimeout 秒后强制清掉）；
-///  Boss 阶段：按 PageConfig.bossId 通过 BossRegistry 生成本页 Boss（默认第 2 页 Inkling，其余 Eraser King；
+///  Boss 阶段：按 PageConfig.bossId 通过 BossRegistry 生成本页 Boss（默认第 2 页 Inkling，第 3 页 Pencil Carrier，其余 Eraser King；
 ///            Eraser King 血量 = bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)），挂起老师巡视；
 ///  课间：Boss 死后 "PAGE CLEAR!" 停顿结束，先暂停进入课间（Intermission："BREAK TIME"，从 3 个节点里选 1 个），
 ///        选完（以及 Desk Mate 给的额外选卡选完）才发 PageTurnStarted、开始卷页；最后一页不出课间。
@@ -16,7 +16,9 @@ using UnityEngine.SceneManagement;
 ///  最后一页的 Boss 死后显示 "CLASS DISMISSED!"，然后调用 GameController.End() 进结算。
 ///
 /// 运行时在 Main 场景自动创建（与 TeacherPatrol 相同的方式），不改场景。
-/// 调试：F4 直接跳到本页 Boss；Shift+F4 直接跳到第 debugJumpPageNumber 页（默认第 2 页）的 Boss（普通阶段/清场阶段可用）。
+/// 调试（普通阶段/清场阶段可用）：F4 直接跳到本页 Boss；
+///   Shift+F4 跳到 debugJumpPageNumbers 里的下一页 Boss（默认第 2、3 页轮流，第一次是第 2 页；轮到哪页在整个游戏运行期间记住，Restart 不重置）；
+///   Shift+1~9 直接跳到第 n 页的 Boss（超出页数时忽略）。
 ///
 /// 铅笔屑（局内经验掉落）翻页时不清除：它们是玩家已经挣到的经验，留在场上可以继续拾取；
 /// 而且 Run/ 的逻辑不能改，直接销毁会让 RunManager 的计数（shavingsAlive）对不上。
@@ -69,8 +71,13 @@ public class PageDirector : MonoBehaviour
     public float clearTimeout = 10f;
     [Tooltip("调试：直接跳到本页 Boss")]
     public KeyCode debugBossKey = KeyCode.F4;
-    [Tooltip("调试：按住 Shift 再按 debugBossKey，直接跳到这一页（从 1 开始）的 Boss")]
-    public int debugJumpPageNumber = 2;
+    [Tooltip("调试：Shift + debugBossKey 每按一次，按顺序轮流跳到这些页（从 1 开始）的 Boss")]
+    public int[] debugJumpPageNumbers = { 2, 3 };
+    [Tooltip("调试：Shift + 数字键 1~9 直接跳到第 n 页的 Boss")]
+    public bool debugShiftNumberJump = true;
+
+    // Shift+F4 轮到 debugJumpPageNumbers 的第几项（静态：Restart 重新加载场景后继续轮）
+    static int debugJumpCycle;
 
     [Header("Boss（通用）")]
     [Tooltip("第 1 页 Boss 血量（Eraser King 用；各 Boss 自己决定是否按页放大）")]
@@ -188,12 +195,23 @@ public class PageDirector : MonoBehaviour
             return;
         }
 
-        if (Input.GetKeyDown(debugBossKey) && Time.timeScale > 0f && !gc.IsPaused)
+        if (Time.timeScale > 0f && !gc.IsPaused)
         {
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
-                JumpToPageBoss(debugJumpPageNumber - 1);
-            else
-                JumpToBoss();
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Input.GetKeyDown(debugBossKey))
+            {
+                if (shift) DebugCycleJump();
+                else JumpToBoss();
+            }
+            else if (shift && debugShiftNumberJump)
+            {
+                for (int n = 1; n <= 9; n++)
+                {
+                    if (!Input.GetKeyDown(KeyCode.Alpha0 + n) && !Input.GetKeyDown(KeyCode.Keypad0 + n)) continue;
+                    if (n <= PageCount) JumpToPageBoss(n - 1);
+                    break;
+                }
+            }
         }
 
         float dt = Time.deltaTime;
@@ -302,6 +320,16 @@ public class PageDirector : MonoBehaviour
         }
         ForceClearEnemies();
         StartBoss();
+    }
+
+    /// <summary>调试（Shift+F4）：轮流跳到 debugJumpPageNumbers 里的下一页 Boss；跳转失败（不在普通/清场阶段）时不前进。</summary>
+    void DebugCycleJump()
+    {
+        if (debugJumpPageNumbers == null || debugJumpPageNumbers.Length == 0) return;
+        if (Phase != PagePhase.Normal && Phase != PagePhase.Clearing) return;
+        int i = ((debugJumpCycle % debugJumpPageNumbers.Length) + debugJumpPageNumbers.Length) % debugJumpPageNumbers.Length;
+        debugJumpCycle = i + 1;
+        JumpToPageBoss(debugJumpPageNumbers[i] - 1);
     }
 
     void StartBoss()

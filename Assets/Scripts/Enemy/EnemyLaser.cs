@@ -84,35 +84,10 @@ public class EnemyLaser : EnemyPrism
         return d.sqrMagnitude > 1e-6f ? d.normalized : aimDir;
     }
 
-    /// <summary>计算激光折线：遇到墨线时反射。</summary>
+    /// <summary>计算激光折线：遇到墨线时反射（实现在 LaserPath，铅笔母舰的直尺激光共用）。</summary>
     void BuildPath()
     {
-        path.Clear();
-        Vector2 origin = transform.position;
-        Vector2 dir = aimDir;
-        float remain = beamLength;
-        path.Add(origin);
-
-        InkSystem ink = InkSystem.Instance;
-        for (int bounce = 0; bounce <= maxInkBounces && remain > 0f; bounce++)
-        {
-            float d;
-            Vector2 n;
-            if (ink != null && ink.RaycastInk(origin, dir, remain, out d, out n))
-            {
-                Vector2 hit = origin + dir * d;
-                path.Add(hit);
-                remain -= d;
-                if (bounce == maxInkBounces) return; // 反射次数用完，被墨线挡住
-                dir = Vector2.Reflect(dir, n).normalized;
-                origin = hit + n * 0.01f;
-            }
-            else
-            {
-                path.Add(origin + dir * remain);
-                return;
-            }
-        }
+        LaserPath.Build(transform.position, aimDir, beamLength, maxInkBounces, path);
     }
 
     void DrawLine(Color color, float width)

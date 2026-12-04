@@ -38,6 +38,7 @@ public static class BossRegistry
 {
     public const string EraserKingId = "EraserKing";
     public const string InklingId = "Inkling";
+    public const string PencilCarrierId = "PencilCarrier";
 
     static readonly Dictionary<string, Func<BossSpawnContext, PageBoss>> factories =
         new Dictionary<string, Func<BossSpawnContext, PageBoss>>(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +47,7 @@ public static class BossRegistry
     {
         Register(EraserKingId, EraserKing.Spawn);
         Register(InklingId, Inkling.Spawn);
+        Register(PencilCarrierId, PencilCarrier.Spawn);
     }
 
     public static void Register(string id, Func<BossSpawnContext, PageBoss> factory)
