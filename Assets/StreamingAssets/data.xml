@@ -2,9 +2,8 @@
 <data>
   <ActiveSettings>
     <ActiveShip>Rocket</ActiveShip>
-    <ActiveSkill>
-    </ActiveSkill>
-    <Money>1070</Money>
+    <ActiveSkill></ActiveSkill>
+    <Money>0</Money>
   </ActiveSettings>
   <ShipSettings>
     <Rocket name="Rocket" available="true">
