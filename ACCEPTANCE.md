@@ -140,6 +140,18 @@
 - [ ] 连续玩 5 分钟以上：Hierarchy 里 `[ObjectPool]` 下的对象数量保持稳定，场景根节点没有残留的子弹或 `Smoke(Clone)`，Console 没有报错
 - [ ] 完整打通 4 页后 Restart，再进一局，一切正常
 
+## 11. 菜单购买飞船和技能（修复任务 fix-menu-buy）
+准备：先 `Tools > Doodle > Delete Save`，再打开 `save.json`（`Tools > Doodle > Open Save Folder`）把 `"coins"` 改成 `1000` 保存；或者打一局赚金币。需要看日志时，在 Menu 场景 Canvas 上的 MenuController 勾选 `Debug Log`。
+- [ ] **直接以 Menu 场景进入 Play**：飞船面板和技能面板都显示，Console 没有 `NullReferenceException`（以前 `Ships.InitShip` 会空引用）
+- [ ] **从战斗场景回到菜单**（暂停 > Menu 或结算 > Menu）：同样两个面板都显示，Console 无报错，金币数字正确
+- [ ] Rocket 显示 Select；Plane 显示 "BUY: 100"，UFO 显示 "BUY: 500"；Shield "BUY: 100"、Bait "BUY: 200"、Invensible "BUY: 400"（价格不是 0）
+- [ ] 金币 1000 时点 Plane 的 BUY：按钮立刻变成 Select，左上金币变成 900；Plane 的墨水升级 "+价格" 按钮随之出现
+- [ ] 依次买 Shield、Bait、Invensible（三个技能都要试，Invensible 的按钮也有效）：每次按钮变 Select，金币分别扣 100 / 200 / 400
+- [ ] 买完后打开 `save.json`：对应条目 `"unlocked": true`，`"coins"` 与界面一致（已立即写盘）
+- [ ] 买完点 Select 能选中；退出 Play 再进 Menu，已买的仍是 Select、金币不变、选中的飞船/技能保持
+- [ ] 金币不够时（例如剩 100 去买 UFO）点 BUY：没有任何变化，金币不变，Console 无报错（开着 Debug Log 时只会看到 `[MenuBuy] ... failed`）
+- [ ] 开着 Debug Log 时，左键点任意位置会打印 `[MenuBuy] Click at ... | #0 ...`，点 BUY 时 #0 是 `.../BuyButton` 或 `.../Buy` 本身或它的 Text（说明没被挡住）
+
 ---
 
 ## 设计上可能和你预期不同的地方（不算 bug，但请确认）

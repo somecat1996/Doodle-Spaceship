@@ -15,6 +15,13 @@ public class Props : MonoBehaviour
     // Start is called before the first frame update
     void Awake()
     {
+        EnsureInit();
+    }
+
+    // 字典按需建立：面板在场景里是未激活时 Awake 不会执行，MenuController 先调用 Init 也不会空引用
+    void EnsureInit()
+    {
+        if (propPrefabDict != null) return;
         propPrefabDict = new Dictionary<string, GameObject>();
         names = new List<string>();
         for (int i = 0; i < propPrefabs.Length; i++)
@@ -35,6 +42,7 @@ public class Props : MonoBehaviour
 
     public void InitProp(List<SkillSave> skills)
     {
+        EnsureInit();
         foreach (SkillSave skill in skills)
         {
             GameObject go;
@@ -46,6 +54,7 @@ public class Props : MonoBehaviour
 
     public void SetActiveProp(string name)
     {
+        EnsureInit();
         if (name.Length == 0)
             name = names[0];
         for (int i = 0; i < names.Count; i++)
@@ -81,6 +90,7 @@ public class Props : MonoBehaviour
 
     public void SetSelectedProp(string name)
     {
+        EnsureInit();
         for (int i = 0; i < names.Count; i++)
         {
             if (name == names[i])
@@ -96,6 +106,7 @@ public class Props : MonoBehaviour
 
     public void ChangeIndex(int d)
     {
+        EnsureInit();
         propPrefabDict[names[index]].SetActive(false);
         index += d;
         if (index == 0)
@@ -121,11 +132,13 @@ public class Props : MonoBehaviour
 
     public int GetPrice(string name)
     {
+        EnsureInit();
         return propPrefabDict[name].GetComponent<PropController>().Price();
     }
 
     public void Buy(string name)
     {
+        EnsureInit();
         propPrefabDict[name].GetComponent<PropController>().Buy();
     }
 }

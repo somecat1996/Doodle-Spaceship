@@ -25,6 +25,8 @@ public static class SaveSystem
     public static int DefaultCoins = 0;
     /// <summary>全新存档默认选中的飞船；不存在或未解锁时用第一艘已解锁的飞船。</summary>
     public static string DefaultShip = "Rocket";
+    /// <summary>为 true 时 TryBuyShip / TryBuySkill 打印每一步的判断（前缀 [MenuBuy]）。由 MenuController.debugLog 设置。</summary>
+    public static bool LogPurchases = false;
 
     static SaveData data;
     static SaveData defaults;
@@ -75,12 +77,14 @@ public static class SaveSystem
     public static bool TryBuyShip(string name)
     {
         ShipSave ship = Data.GetShip(name);
-        if (ship == null) return false;
+        if (ship == null) { LogBuy("TryBuyShip(" + name + "): not found in save"); return false; }
+        LogBuy("TryBuyShip(" + name + "): coins=" + Data.coins + " price=" + ship.price + " unlocked=" + ship.unlocked);
         if (ship.unlocked) return true;
         if (Data.coins < ship.price) return false;
         Data.coins -= ship.price;
         ship.unlocked = true;
         Save();
+        LogBuy("TryBuyShip(" + name + "): bought, coins left=" + Data.coins);
         return true;
     }
 
@@ -88,13 +92,20 @@ public static class SaveSystem
     public static bool TryBuySkill(string name)
     {
         SkillSave skill = Data.GetSkill(name);
-        if (skill == null) return false;
+        if (skill == null) { LogBuy("TryBuySkill(" + name + "): not found in save"); return false; }
+        LogBuy("TryBuySkill(" + name + "): coins=" + Data.coins + " price=" + skill.price + " unlocked=" + skill.unlocked);
         if (skill.unlocked) return true;
         if (Data.coins < skill.price) return false;
         Data.coins -= skill.price;
         skill.unlocked = true;
         Save();
+        LogBuy("TryBuySkill(" + name + "): bought, coins left=" + Data.coins);
         return true;
+    }
+
+    static void LogBuy(string msg)
+    {
+        if (LogPurchases) Debug.Log("[MenuBuy] " + msg);
     }
 
     // ===== 飞船属性升级（菜单商店） =====
