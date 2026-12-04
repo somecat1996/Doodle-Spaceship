@@ -37,6 +37,7 @@ public class BasicShooter : BasicEnemy, Shooter
         if (CombatRules.IgnoreHitOn(this, collision)) return; // 策反中不吃策反子弹、不因碰玩家受伤
         if (collision.tag == "Bullet" || collision.tag == "Player")
         {
+            if (collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
             Hurt(collision.gameObject.GetComponent<Damage>().Damage() + CombatRules.BulletBonusVsEnemy(collision));
             GameController gc = TargetService.GameController;
             if (gc != null) gc.AddMoney(money);

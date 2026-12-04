@@ -59,6 +59,18 @@ public class GameController : MonoBehaviour
     /// <summary>是否处于 Esc 暂停。</summary>
     public bool IsPaused { get { return pause; } }
     SpawnSettings activeSpawnSettings;   // 当前页使用的刷怪参数（null = 用 spawnSettings）
+    float spawnIntervalMultiplier = 1f;  // 调参面板（F9）设置的生成间隔倍率，只在本局有效
+
+    /// <summary>调参面板用：生成间隔倍率（默认 1），立即作用于当前刷怪，换页重建刷怪后保留。</summary>
+    public float SpawnIntervalMultiplier
+    {
+        get { return spawnIntervalMultiplier; }
+        set
+        {
+            spawnIntervalMultiplier = Mathf.Max(0.05f, value);
+            if (spawnDirector != null) spawnDirector.SetIntervalMultiplier(spawnIntervalMultiplier);
+        }
+    }
     float activeIntervalScale = 1f;      // 当前页的生成间隔倍率
     bool enemyListMerged;
     bool countdownColorsCaptured;
@@ -132,6 +144,7 @@ public class GameController : MonoBehaviour
         SpawnSettings settings = ActiveSpawnSettings;
         float scale = Mathf.Max(0.05f, activeIntervalScale);
         spawnDirector = new SpawnDirector(settings, names, generateTime * scale, spawnRampSeconds, minGenerateTime * scale, seed);
+        spawnDirector.SetIntervalMultiplier(spawnIntervalMultiplier);
         aliveEnemies.Clear();
         // 只在第一次记录原始颜色（换页重建刷怪时 UI 可能还是预警红色）
         if (!countdownColorsCaptured)

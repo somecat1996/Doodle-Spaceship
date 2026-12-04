@@ -4,7 +4,10 @@
 
 **操作**：左键按住画线 · 右键放技能 · Esc 暂停（12 月 3 日起左右键互换）
 **调试键**：F1 墨线开关 · F2 老师巡视开关 · F3 立即升级 · F4 跳到本页 Boss · F5 循环切换笔
+
+**调试键**：F1 墨线开关 · F2 老师巡视开关 · F3 立即升级 · F4 跳到本页 Boss · F9 调参面板
 **存档工具**：Tools/Doodle → Open Save Folder / Delete Save / Delete Save And Re-migrate Legacy XML
+**每局记录**：Tools/Doodle → Open Run Logs / Summarize Run Logs
 
 ---
 
@@ -271,6 +274,33 @@
 - [ ] 选笔之后再拿 Long Refill / Thick Marker / Quick-Dry Ink：对新笔的线同样生效（更长墨水、更粗、更久）
 - [ ] Loop Practice / Blackout / Graffiti Turn 对所有笔的画圈都生效
 - [ ] 结算面板：第一行 "LEVEL n   PEN: Highlighter   TOOL: Tape Shield   HULL: UFO Mode"，第二行 "MODS: ..."，两行都不出框
+
+---
+
+## 15. 每局记录与 F9 调参面板（task/run-log）
+记录文件在 `persistentDataPath/runs/`（Tools/Doodle → Open Run Logs 打开），文件名 `run_yyyyMMdd_HHmmss_结果.json`；时间都是"游戏时间"，不含暂停和选卡。
+- [ ] 打一局直到死亡：Console 出现 `[RunLog] Saved ...run_..._Death.json`，Open Run Logs 能看到这个文件
+- [ ] 用 F4 一路打通 4 页：生成 `..._Victory.json`；`pagesCleared` 为 4，`pages` 有 4 条，每条都有 `bossStartTime`（≥ 0）且 `cleared` 为 true
+- [ ] 死亡记录里 `pageReached` 等于死时所在的页，最后一页 `cleared` 为 false；`deathCause` 是最后一次受伤的来源（如 `Bullet:BallBullet`、`Collision:Dog`、`Teacher`、`Laser:LaserShooter`）
+- [ ] `ship` 和 `skill` 与菜单里选的一致；`date` 是开局时间；`durationSeconds` 和实际游玩时间大致相符（暂停的时间不算，`realSeconds` 算）
+- [ ] 用 F3 升几级并选卡：`levelUps` 每级一条（时间递增），`mods` 按选择顺序列出 id、名字、时间和选卡时的等级；`finalLevel` 和结算面板的 LEVEL 一致
+- [ ] `kills` 和 `killsByType` 各项之和相等，数目和自己数的大致相符；Boss 记为 `Boss:EraserKing`
+- [ ] 只用墨线反弹子弹打死一只敌人：`killsByReflected` / `reflectKills` 增加；`bulletsReflected` ≥ 1
+- [ ] 画圈圈死敌人：`loopsClosed` 增加、`loopKills` 和 `killsByLoop` 增加；只画圈不圈敌人时 `loopsClosed` 增加、`loopKills` 不变
+- [ ] `killsByReflected + killsByLoop + killsByEnemyBullet + killsByAllyBullet + killsByOther` 等于 `kills`
+- [ ] 被子弹、撞敌人、老师各打一次：`damageBySource` 分别有 `Bullet:...`、`Collision:...`、`Teacher`，`damageTaken` 等于各项之和；无敌期间被打不计
+- [ ] 被老师抓一次：`teacherCaught` 为 1，`teacherPatrols` 等于出现过的预警次数
+- [ ] `inkDrawn` 随画线变多（一整条墨水默认 12 单位），`strokes` 等于画了几笔
+- [ ] Tools/Doodle → Summarize Run Logs：在 runs 目录生成 `summary.csv` 并在资源管理器里选中；每局一行，Excel 能直接打开，列包括每页用时（`pageN_seconds`）、每种敌人击杀（`kill_xxx`）、每种伤害来源（`dmg_xxx`）
+- [ ] runs 目录为空时 Summarize 弹出提示，CSV 只有表头，不报错
+- [ ] 中途 Esc → 回菜单或 Restart：默认**不**生成记录（`logAbandonedRuns` 打开后会生成 `_Abandoned.json`）
+- [ ] 按 F9 打开面板：显示页码/阶段/剩余时间、本局时长、等级和经验、同屏敌人数和子弹数，数字随游戏变化；再按 F9 或点 Close 关闭
+- [ ] 面板打开时游戏不暂停；按住左键（包括拖滑条）不会画线；打开面板时正在画的线立即结束
+- [ ] 关掉面板后：左键画线正常；如果关面板时左键还按着，要松开再按才画线（不会自己冒出一笔）
+- [ ] Spawn interval 拖到 0.25：刷怪明显变快（倒计时数字立刻缩短）；拖到 3：明显变慢；换页后倍率保留
+- [ ] Enemy health 拖到 3：场上和之后出的敌人都要多打几下（画圈伤害 2 不再一圈圈死 BallShooter）；拖回 1 恢复，Boss 不受影响
+- [ ] Ink capacity 拖到 2：墨水条上限翻倍（墨水恢复满后能画两倍长）；和 Long Refill 模组叠乘；拖回 1 恢复
+- [ ] 调过参的局结束后，记录里 `tuningChanged` 为 true，`tune...` 是结束时的倍率；Restart 后面板倍率全部回到 1
 
 ---
 

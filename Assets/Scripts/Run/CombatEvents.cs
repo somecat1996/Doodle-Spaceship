@@ -22,6 +22,35 @@ public static class CombatEvents
     /// </summary>
     public static event Action<List<Vector2>, List<BasicEnemy>> OnLoopClosed;
 
+    /// <summary>升级选卡时选中了一个模组（Apply 之后）。参数：模组。</summary>
+    public static event Action<RunMod> OnModPicked;
+
+    /// <summary>
+    /// 子弹打中敌人或 Boss（扣血之前，挡下的不算）。参数：被打中的对象、子弹（可能为 null）。
+    /// 用于统计"反弹击杀"等，打中后同步触发的击杀事件可据此判断击杀来源。
+    /// </summary>
+    public static event Action<GameObject, BasicBullet> OnBulletHitTarget;
+
+    /// <summary>
+    /// 玩家受到伤害（已通过无敌判定，扣血之前）。参数：伤害值、来源种类（Bullet / Collision / Teacher / Laser / Other）、来源对象（可能为 null）。
+    /// </summary>
+    public static event Action<int, string, GameObject> OnPlayerDamaged;
+
+    public static void RaiseModPicked(RunMod mod)
+    {
+        if (OnModPicked != null) OnModPicked(mod);
+    }
+
+    public static void RaiseBulletHitTarget(GameObject target, BasicBullet bullet)
+    {
+        if (OnBulletHitTarget != null) OnBulletHitTarget(target, bullet);
+    }
+
+    public static void RaisePlayerDamaged(int amount, string kind, GameObject source)
+    {
+        if (OnPlayerDamaged != null) OnPlayerDamaged(amount, kind, source);
+    }
+
     public static void RaiseLoopClosed(List<Vector2> polygon, List<BasicEnemy> enemiesInside)
     {
         if (OnLoopClosed != null) OnLoopClosed(polygon, enemiesInside);

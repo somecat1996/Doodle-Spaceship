@@ -40,7 +40,9 @@ public class PlayerCollider : MonoBehaviour, Damage
             return; // 策反子弹 / 策反敌人的身体不伤玩家
         if (!invensible && (collision.tag == "Bullet" || collision.tag == "Enemy"))
         {
-            healthManager.Damage(collision.gameObject.GetComponent<Damage>().Damage());
+            int d = collision.gameObject.GetComponent<Damage>().Damage();
+            CombatEvents.RaisePlayerDamaged(d, collision.tag == "Bullet" ? "Bullet" : "Collision", collision.gameObject);
+            healthManager.Damage(d);
             invensible = true;
             invensibleTimer = invensibleTime;
             GetComponent<SpriteRenderer>().color = new Color(1, 1, 1, 0.5f);
@@ -52,10 +54,12 @@ public class PlayerCollider : MonoBehaviour, Damage
         }
     }
 
-    /// <summary>非碰撞类伤害（如激光）调用；与被子弹击中的处理相同，无敌期间无效。</summary>
-    public void TakeHit(int d)
+    /// <summary>非碰撞类伤害（如激光）调用；与被子弹击中的处理相同，无敌期间无效。
+    /// kind / source 只用于统计（CombatEvents.OnPlayerDamaged），不影响伤害。</summary>
+    public void TakeHit(int d, string kind = null, GameObject source = null)
     {
         if (invensible) return;
+        CombatEvents.RaisePlayerDamaged(d, string.IsNullOrEmpty(kind) ? "Other" : kind, source);
         healthManager.Damage(d);
         invensible = true;
         invensibleTimer = invensibleTime;

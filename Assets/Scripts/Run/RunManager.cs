@@ -448,6 +448,7 @@ public class RunManager : MonoBehaviour
     {
         if (!IsChoosing || mod == null) return;
         mod.Apply(Stats);
+        CombatEvents.RaiseModPicked(mod);
         ApplyInkStats();
         ApplyHealth();
         ApplyLoadout();
