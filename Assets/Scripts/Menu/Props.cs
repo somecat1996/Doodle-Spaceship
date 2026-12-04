@@ -35,6 +35,7 @@ public class Props : MonoBehaviour
 
     public void InitProp(List<SkillSave> skills)
     {
+        Debug.Log("[MenuBuy] Props.InitProp: dict " + (propPrefabDict == null ? "NULL (Awake not run, panel inactive?)" : "ok") + " activeInHierarchy=" + gameObject.activeInHierarchy);
         foreach (SkillSave skill in skills)
         {
             GameObject go;

@@ -75,12 +75,14 @@ public static class SaveSystem
     public static bool TryBuyShip(string name)
     {
         ShipSave ship = Data.GetShip(name);
-        if (ship == null) return false;
-        if (ship.unlocked) return true;
-        if (Data.coins < ship.price) return false;
+        if (ship == null) { Debug.Log("[MenuBuy] TryBuyShip(" + name + "): GetShip returned null"); return false; }
+        Debug.Log("[MenuBuy] TryBuyShip(" + name + "): coins=" + Data.coins + " price=" + ship.price + " unlocked=" + ship.unlocked);
+        if (ship.unlocked) { Debug.Log("[MenuBuy] TryBuyShip: already unlocked"); return true; }
+        if (Data.coins < ship.price) { Debug.Log("[MenuBuy] TryBuyShip: not enough coins"); return false; }
         Data.coins -= ship.price;
         ship.unlocked = true;
         Save();
+        Debug.Log("[MenuBuy] TryBuyShip: bought, saved to " + SavePath);
         return true;
     }
 
@@ -88,12 +90,14 @@ public static class SaveSystem
     public static bool TryBuySkill(string name)
     {
         SkillSave skill = Data.GetSkill(name);
-        if (skill == null) return false;
-        if (skill.unlocked) return true;
-        if (Data.coins < skill.price) return false;
+        if (skill == null) { Debug.Log("[MenuBuy] TryBuySkill(" + name + "): GetSkill returned null"); return false; }
+        Debug.Log("[MenuBuy] TryBuySkill(" + name + "): coins=" + Data.coins + " price=" + skill.price + " unlocked=" + skill.unlocked);
+        if (skill.unlocked) { Debug.Log("[MenuBuy] TryBuySkill: already unlocked"); return true; }
+        if (Data.coins < skill.price) { Debug.Log("[MenuBuy] TryBuySkill: not enough coins"); return false; }
         Data.coins -= skill.price;
         skill.unlocked = true;
         Save();
+        Debug.Log("[MenuBuy] TryBuySkill: bought, saved to " + SavePath);
         return true;
     }
 

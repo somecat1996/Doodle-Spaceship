@@ -35,6 +35,7 @@ public class Ships : MonoBehaviour
 
     public void InitShip(List<ShipSave> ships)
     {
+        Debug.Log("[MenuBuy] Ships.InitShip: dict " + (shipPrefabDict == null ? "NULL (Awake not run, panel inactive?)" : "ok") + " activeInHierarchy=" + gameObject.activeInHierarchy);
         foreach (ShipSave ship in ships)
         {
             GameObject go;
