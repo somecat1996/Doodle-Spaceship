@@ -8,12 +8,13 @@ using UnityEngine.SceneManagement;
 /// 每页流程：
 ///  普通阶段（normalDuration 秒，默认 150）：沿用 SpawnDirector 刷怪，开页时按本页参数重建刷怪调度；
 ///  清场阶段：停止刷普通怪，等场上 BasicEnemy 清空（或 clearTimeout 秒后强制清掉）；
-///  Boss 阶段：生成 ERASER KING（血量 = bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)），挂起老师巡视；
+///  Boss 阶段：按 PageConfig.bossId 通过 BossRegistry 生成本页 Boss（默认第 2 页 Inkling，其余 Eraser King；
+///            Eraser King 血量 = bossBaseHealth × (1 + bossHealthGrowthPerPage × 页序号)），挂起老师巡视；
 ///  翻页：Boss 死后短暂停顿，纸从右侧盖上 → 清墨线、子弹、残余敌人 → 显示 "PAGE n" → 纸翻走 → 下一页。
 ///  最后一页的 Boss 死后显示 "CLASS DISMISSED!"，然后调用 GameController.End() 进结算。
 ///
 /// 运行时在 Main 场景自动创建（与 TeacherPatrol 相同的方式），不改场景。
-/// 调试：F4 直接跳到本页 Boss（普通阶段/清场阶段可用）。
+/// 调试：F4 直接跳到本页 Boss；Shift+F4 直接跳到第 debugJumpPageNumber 页（默认第 2 页）的 Boss（普通阶段/清场阶段可用）。
 ///
 /// 铅笔屑（局内经验掉落）翻页时不清除：它们是玩家已经挣到的经验，留在场上可以继续拾取；
 /// 而且 Run/ 的逻辑不能改，直接销毁会让 RunManager 的计数（shavingsAlive）对不上。
@@ -57,15 +58,11 @@ public class PageDirector : MonoBehaviour
     public float clearTimeout = 10f;
     [Tooltip("调试：直接跳到本页 Boss")]
     public KeyCode debugBossKey = KeyCode.F4;
+    [Tooltip("调试：按住 Shift 再按 debugBossKey，直接跳到这一页（从 1 开始）的 Boss")]
+    public int debugJumpPageNumber = 2;
 
-    [Header("Boss")]
-    [Tooltip("用作 Boss 外观的预制体名称（在 GameController.enemyList 里按名称查找）")]
-    public string bossPrefabName = "Eraser";
-    [Tooltip("Boss 召唤的小怪预制体名称（在 enemyList 里查找）")]
-    public string summonPrefabName = "BallShooter";
-    [Tooltip("Boss 相对原预制体的放大倍数")]
-    public float bossScaleMultiplier = 3f;
-    [Tooltip("第 1 页 Boss 血量")]
+    [Header("Boss（通用）")]
+    [Tooltip("第 1 页 Boss 血量（Eraser King 用；各 Boss 自己决定是否按页放大）")]
     public int bossBaseHealth = 40;
     [Tooltip("每往后一页 Boss 血量增加的比例（0.3 = 每页 +30%，按第 1 页血量线性增加）")]
     public float bossHealthGrowthPerPage = 0.3f;
@@ -73,6 +70,14 @@ public class PageDirector : MonoBehaviour
     public float bossSweepMargin = 1f;
     [Tooltip("Boss 从屏幕上沿外多远处入场")]
     public float bossEntryOffset = 1.5f;
+
+    [Header("Boss：Eraser King")]
+    [Tooltip("用作 Boss 外观的预制体名称（在 GameController.enemyList 里按名称查找）")]
+    public string bossPrefabName = "Eraser";
+    [Tooltip("Boss 召唤的小怪预制体名称（在 enemyList 里查找）")]
+    public string summonPrefabName = "BallShooter";
+    [Tooltip("Boss 相对原预制体的放大倍数")]
+    public float bossScaleMultiplier = 3f;
 
     [Header("翻页")]
     [Tooltip("Boss 死后停顿多久再翻页（秒）")]
@@ -108,11 +113,11 @@ public class PageDirector : MonoBehaviour
     public int PageNumber { get { return PageIndex + 1; } }
     public int PageCount { get { return pages != null && pages.Length > 0 ? pages.Length : 1; } }
     public float PhaseTimeLeft { get; private set; }
-    public EraserKing Boss { get { return boss; } }
+    public PageBoss Boss { get { return boss; } }
 
     GameController gc;
     PageHud hud;
-    EraserKing boss;
+    PageBoss boss;
     float clearTimer;
     float clearCheckTimer;
     bool teacherSuspended;
@@ -166,7 +171,12 @@ public class PageDirector : MonoBehaviour
         }
 
         if (Input.GetKeyDown(debugBossKey) && Time.timeScale > 0f && !gc.IsPaused)
-            JumpToBoss();
+        {
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
+                JumpToPageBoss(debugJumpPageNumber - 1);
+            else
+                JumpToBoss();
+        }
 
         float dt = Time.deltaTime;
         switch (Phase)
@@ -198,7 +208,7 @@ public class PageDirector : MonoBehaviour
 
             case PagePhase.Boss:
                 if (boss != null)
-                    hud.UpdateBoss(boss.displayName, boss.HealthRatio, boss.Enraged);
+                    hud.UpdateBoss(boss.DisplayName, boss.HealthRatio, boss.Enraged);
                 else
                     OnBossDefeated(null); // 意外被销毁时也翻页，避免卡关
                 break;
@@ -254,13 +264,28 @@ public class PageDirector : MonoBehaviour
         StartBoss();
     }
 
+    /// <summary>
+    /// 调试（Shift+F4）：直接跳到第 pageIndex 页（从 0 开始）的 Boss。换页时先清掉墨线、子弹和敌人；
+    /// 击败后照常翻到下一页。只在普通阶段/清场阶段有效。
+    /// </summary>
+    public void JumpToPageBoss(int pageIndex)
+    {
+        if (Phase != PagePhase.Normal && Phase != PagePhase.Clearing) return;
+        pageIndex = Mathf.Clamp(pageIndex, 0, PageCount - 1);
+        if (Phase == PagePhase.Normal) EnterClearing();
+        if (pageIndex != PageIndex)
+        {
+            ClearPage();
+            PageIndex = pageIndex;
+        }
+        ForceClearEnemies();
+        StartBoss();
+    }
+
     void StartBoss()
     {
         Phase = PagePhase.Boss;
         SuspendTeacher();
-
-        GameObject bossPrefab = FindEnemyPrefab(bossPrefabName);
-        GameObject summonPrefab = FindEnemyPrefab(summonPrefabName);
 
         Rect area = EnemyArea();
         Rect sweep = Rect.MinMaxRect(area.xMin + bossSweepMargin, area.yMin + bossSweepMargin,
@@ -269,17 +294,28 @@ public class PageDirector : MonoBehaviour
 
         Camera cam = Camera.main;
         float top = cam != null && cam.orthographic ? cam.transform.position.y + cam.orthographicSize : area.yMax + 1f;
-        Vector3 spawn = new Vector3(sweep.xMin, top + bossEntryOffset, 0f);
 
-        int health = Mathf.Max(1, Mathf.RoundToInt(bossBaseHealth * (1f + bossHealthGrowthPerPage * PageIndex)));
-        boss = EraserKing.Create(bossPrefab, summonPrefab, spawn, bossScaleMultiplier, health, sweep, area);
+        float mult = 1f + bossHealthGrowthPerPage * PageIndex;
+        BossSpawnContext ctx = new BossSpawnContext
+        {
+            director = this,
+            pageIndex = PageIndex,
+            healthMultiplier = mult,
+            scaledHealth = Mathf.Max(1, Mathf.RoundToInt(bossBaseHealth * mult)),
+            area = area,
+            sweep = sweep,
+            entryY = top + bossEntryOffset,
+            findEnemyPrefab = FindEnemyPrefab,
+        };
+        PageConfig cfg = pages[PageIndex] ?? new PageConfig();
+        boss = BossRegistry.Spawn(cfg.bossId, ctx);
         boss.Defeated += OnBossDefeated;
 
-        hud.ShowBoss(boss.displayName);
-        hud.ShowBanner(boss.displayName, 2f, bossBannerColor);
+        hud.ShowBoss(boss.DisplayName);
+        hud.ShowBanner(boss.DisplayName, 2f, bossBannerColor);
     }
 
-    void OnBossDefeated(EraserKing k)
+    void OnBossDefeated(PageBoss k)
     {
         if (Phase != PagePhase.Boss) return;
         if (boss != null) boss.Defeated -= OnBossDefeated;

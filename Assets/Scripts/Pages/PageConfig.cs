@@ -21,11 +21,15 @@ public class PageConfig
     public float firstSurgeTime = 75f;
     [Tooltip("每次高峰数量加成（加到最少/最多/上限上）")]
     public int surgeCountBonus = 0;
+    [Tooltip("本页 Boss 的 id（见 BossRegistry：EraserKing、Inkling）；未知 id 退回 EraserKing")]
+    public string bossId = BossRegistry.EraserKingId;
 
     public PageConfig() { }
 
-    public PageConfig(float duration, float interval, float unlock, int aliveBonus, float firstSurge, int surgeBonus)
+    public PageConfig(float duration, float interval, float unlock, int aliveBonus, float firstSurge, int surgeBonus,
+                      string boss = BossRegistry.EraserKingId)
     {
+        bossId = boss;
         normalDuration = duration;
         intervalScale = interval;
         unlockTimeScale = unlock;
@@ -34,13 +38,16 @@ public class PageConfig
         surgeCountBonus = surgeBonus;
     }
 
-    /// <summary>默认 4 页：越往后刷得越密、强敌越早解锁、同屏越多、高峰越早越大。</summary>
+    /// <summary>
+    /// 默认 4 页：越往后刷得越密、强敌越早解锁、同屏越多、高峰越早越大。
+    /// Boss：第 2 页墨水瓶章鱼 Inkling，其余页暂时是 Eraser King。
+    /// </summary>
     public static PageConfig[] CreateDefaults()
     {
         return new PageConfig[]
         {
             new PageConfig(150f, 1.00f, 1.00f, 0, 75f, 0),
-            new PageConfig(150f, 0.85f, 0.60f, 1, 60f, 1),
+            new PageConfig(150f, 0.85f, 0.60f, 1, 60f, 1, BossRegistry.InklingId),
             new PageConfig(150f, 0.72f, 0.35f, 2, 50f, 1),
             new PageConfig(150f, 0.60f, 0.15f, 3, 40f, 2),
         };
