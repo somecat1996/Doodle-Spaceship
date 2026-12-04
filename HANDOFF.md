@@ -71,7 +71,7 @@
 - `ObjectPool`（静态）：`Spawn(prefab, pos, rot)` 代替 Instantiate，`Release(go)` / `Release(go, deferred: true)` 代替 Destroy。池子挂在场景里自动创建的 `[ObjectPool]` 下，换场景随之销毁。组件实现 `IPooledObject` 接收出池/回池回调；`PooledParticle` 让烟雾播完自动回池。
 
 ### 局内成长 `Assets/Scripts/Run/`
-- `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
+- `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
 - `RunManager`（单例 `RunManager.Instance`，在 Main 场景自动创建）：铅笔屑经验（`PencilShaving`，靠近约 2 单位被吸）、升级、便利贴三选一（`RunUI`）。`IsChoosing` 为 true 时 `timeScale = 0`，并禁用 InkSystem 和 SkillManager，选完后下一帧才恢复。**F3** 立即升级。`RunStats` 存本局的各项倍率，`ApplyInkStats` 每帧把它写进 InkSystem。
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
@@ -96,6 +96,12 @@
 - 编辑器菜单 Tools/Doodle：Open Save Folder / Delete Save / Delete Save And Re-migrate Legacy XML。
 - `ShipSaveData`：墨水上限和墨水恢复的等级。
 
+### 每局记录与调参 `Assets/Scripts/Debug/`
+- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔和文具：存档里名字含 pen/tool/loadout/stationer/equip 的字段用反射记下（没有就留空）。
+- `TuningPanel`：**F9** 开关的 OnGUI 面板，显示页码、时长、等级、同屏敌人和子弹数；三个本局有效的倍率：刷怪间隔（`GameController.SpawnIntervalMultiplier` → `SpawnDirector.SetIntervalMultiplier`）、普通敌人生命、墨水上限（乘到 `RunStats.inkCapacityMult`）。面板打开时设置 `InkSystem.ExternalInputBlock`，不能画线。
+- 编辑器菜单 Tools/Doodle：Open Run Logs / Summarize Run Logs（`RunLogCsv` 汇总成 runs/summary.csv，每局一行）。
+- 新增的统计钩子：`PlayerCollider.TakeHit(d, kind, source)`（后两个参数可省略，只用于统计；老师传 "Teacher"，激光传 "Laser"）。新敌人如果自己写子弹碰撞回调，请在扣血前调用 `CombatEvents.RaiseBulletHitTarget`，否则它的反弹击杀会算进 "other"。
+
 ### 玩家 `Assets/Scripts/Player/`
 - `PlayerController`（Rocket / Plane / UFO 子类）、`PlayerCollider`（受击 + 无敌时间 1 秒；**非碰撞伤害走 `PlayerCollider.TakeHit(int)`，会遵守无敌**）、`HealthManager`（生命和护盾 UI；`Damage(int)` 本身不检查无敌）。
 
@@ -110,7 +116,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`F9` 调参面板。
 
 ## 4. 待办与已知问题
 
