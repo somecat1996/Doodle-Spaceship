@@ -188,7 +188,7 @@ public class InklingTentacle : MonoBehaviour, Damage, IBossTarget
     public PageBoss Boss { get { return owner; } }
     public BossHitZone Zone { get { return BossHitZone.Part; } }
     /// <summary>没断、伸出到一半以上（碰撞体打开）、Boss 还活着时能被打。</summary>
-    public bool CanBeHit { get { return owner != null && !Broken && !owner.IsDead && extension >= 0.5f; } }
+    public bool CanBeHit { get { return owner != null && !Broken && !owner.IsDead && !owner.IsAway && extension >= 0.5f; } }
     public Transform AimTransform { get { return aimPoint != null ? aimPoint : transform; } }
 
     /// <summary>画圈：沿触手的任一个碰撞圆心被圈住（或离圈的边不超过 margin + 碰撞半径）就算。</summary>

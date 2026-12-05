@@ -498,6 +498,12 @@ public class PageDirector : MonoBehaviour
         return Rect.MinMaxRect(-8f, -4f, 8f, 4f);
     }
 
+    /// <summary>Boss 弱点流程的横幅提示（BossWeakPointCycle 调用）。</summary>
+    public void ShowBossBanner(string text, float duration, Color color)
+    {
+        if (hud != null && Phase == PagePhase.Boss) hud.ShowBanner(text, duration, color);
+    }
+
     void SuspendTeacher()
     {
         if (teacherSuspended) return;

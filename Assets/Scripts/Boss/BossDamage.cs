@@ -8,7 +8,7 @@ public enum BossHitZone
     Body,
     /// <summary>身体部位（触手、炮台等）：正常伤害，部位自己计血。</summary>
     Part,
-    /// <summary>弱点（T2 实现）：走 PageBoss.DamageWeakPoint，大量伤害。</summary>
+    /// <summary>弱点（BossWeakPoint）：只认画圈，走 PageBoss.DamageWeakPoint，大量伤害。</summary>
     WeakPoint,
 }
 
@@ -43,8 +43,10 @@ public enum BossExposeReason
     BackHits,
     /// <summary>橡皮王：冲刺撞墙发晕。</summary>
     WallStun,
-    /// <summary>其他（T2 的兜底强制露出等）。</summary>
+    /// <summary>其他。</summary>
     Other,
+    /// <summary>T2 兜底：一个阶段里太久没露出过弱点，强制露出（也用于调试键）。</summary>
+    Forced,
 }
 
 /// <summary>一次对 Boss 的伤害。damage 是"原始伤害"（打部位时的正常伤害），本体倍率由 PageBoss 统一处理。</summary>

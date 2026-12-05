@@ -126,7 +126,7 @@ public class PencilTurret : MonoBehaviour, Damage, IBossTarget
 
     public PageBoss Boss { get { return owner; } }
     public BossHitZone Zone { get { return BossHitZone.Part; } }
-    public bool CanBeHit { get { return owner != null && !Broken && !owner.IsDead; } }
+    public bool CanBeHit { get { return owner != null && !Broken && !owner.IsDead && !owner.IsAway; } }
     public Transform AimTransform { get { return transform; } }
 
     /// <summary>画圈：炮台中心被圈住，或离圈的边不超过 margin + 受击半径。</summary>

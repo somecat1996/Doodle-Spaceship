@@ -126,7 +126,7 @@ public class Inkling : PageBoss
     /// <summary>第二阶段被反弹 / 倒戈的 Dog 撞到瓶身的累计次数（整场）。</summary>
     public int DogRamCount { get; private set; }
     /// <summary>入场结束、触手开始吐弹。</summary>
-    public bool TentaclesActive { get { return !entering && !IsDead; } }
+    public bool TentaclesActive { get { return !entering && !IsDead && !WeakPointBusy; } }
     /// <summary>瓶口的世界坐标（触手根部）。</summary>
     public Vector2 MouthPosition { get { return bodyVisual != null ? (Vector2)bodyVisual.TransformPoint(MouthLocal) : (Vector2)transform.position; } }
 
@@ -337,6 +337,7 @@ public class Inkling : PageBoss
         if (IsDead) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return; // 暂停/选卡时不动
+        if (WeakPointBusy) return; // 弱点流程（离场 / 弱点 / 回场）期间：移动、攻击、召唤计时全部暂停，位置由 BossWeakPointCycle 控制
 
         if (entering)
         {
@@ -362,6 +363,18 @@ public class Inkling : PageBoss
 
         if (PhaseTwo) UpdatePhaseTwo(dt);
         if (flashTimer > 0f) flashTimer -= dt;
+    }
+
+    // ===================== 弱点流程（T2） =====================
+
+    public override bool CanLeavePage { get { return !IsDead && !entering; } }
+
+    /// <summary>打断触手露出眼睛（最后一条断的瞬间已进入第二阶段，仍然是眼睛）；Dog 撞瓶身露出瓶塞；兜底按当前阶段。</summary>
+    public override WeakPointLook WeakPointLookFor(BossExposeReason reason)
+    {
+        if (reason == BossExposeReason.PartBroken || reason == BossExposeReason.PartDamage) return WeakPointLook.InklingEye;
+        if (reason == BossExposeReason.DogRams) return WeakPointLook.InklingStopper;
+        return PhaseTwo ? WeakPointLook.InklingStopper : WeakPointLook.InklingEye;
     }
 
     void SetPosition(Vector2 p)
