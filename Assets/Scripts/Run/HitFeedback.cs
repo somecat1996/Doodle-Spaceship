@@ -151,6 +151,13 @@ public class HitFeedback : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         if (lineMaterial != null) Destroy(lineMaterial);
+        // 暗角贴图每次进 Main 场景都新建：跟着销毁，否则每次重开漏一张 256×256 贴图
+        if (vignette != null && vignette.sprite != null)
+        {
+            Sprite sp = vignette.sprite;
+            if (sp.texture != null) Destroy(sp.texture);
+            Destroy(sp);
+        }
     }
 
     void Update()
