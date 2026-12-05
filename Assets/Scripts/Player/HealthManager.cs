@@ -10,7 +10,9 @@ public class HealthManager : MonoBehaviour
     int health;
     int shield = 0;
     GameController gameController;
-    List<GameObject> healthPoints;
+    // 声明时就创建：GameController.Start → Initiate 可能早于本组件的 Start（Start 之间的顺序不保证）
+    readonly List<GameObject> healthPoints = new List<GameObject>();
+    bool initiated;
 
     void OnEnable()
     {
@@ -25,12 +27,12 @@ public class HealthManager : MonoBehaviour
     private void Start()
     {
         gameController = GameObject.FindGameObjectWithTag("GameController").GetComponent<GameController>();
-        health = maxHealth;
-        healthPoints = new List<GameObject>();
+        if (!initiated) health = maxHealth; // Initiate 已经先跑过时不要覆盖
     }
 
     public void Initiate(int h = 5, int s = 0)
     {
+        initiated = true;
         maxHealth = h;
         health = h;
         shield = s;

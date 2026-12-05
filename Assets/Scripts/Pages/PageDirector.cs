@@ -190,6 +190,7 @@ public class PageDirector : MonoBehaviour
             StopAllCoroutines();
             if (gc != null) gc.SpawningEnabled = false;
             hud.HideBoss();
+            hud.HideBanner(); // 翻页途中死亡时 "PAGE n" 横幅别挡住结算面板
             hud.SetCover(0f, 0f);
             ResumeTeacher();
             return;
@@ -368,7 +369,7 @@ public class PageDirector : MonoBehaviour
 
     void OnBossDefeated(PageBoss k)
     {
-        if (Phase != PagePhase.Boss) return;
+        if (Phase != PagePhase.Boss || stopped) return; // 玩家死后 Boss 才被残余子弹 / 倒戈敌人打死：不再翻页
         if (boss != null) boss.Defeated -= OnBossDefeated;
         boss = null;
         Phase = PagePhase.Turning;
@@ -501,7 +502,7 @@ public class PageDirector : MonoBehaviour
     /// <summary>Boss 弱点流程的横幅提示（BossWeakPointCycle 调用）。</summary>
     public void ShowBossBanner(string text, float duration, Color color)
     {
-        if (hud != null && Phase == PagePhase.Boss) hud.ShowBanner(text, duration, color);
+        if (hud != null && Phase == PagePhase.Boss && !stopped) hud.ShowBanner(text, duration, color);
     }
 
     void SuspendTeacher()

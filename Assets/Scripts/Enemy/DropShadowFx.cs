@@ -93,6 +93,8 @@ public class DropShadowFx : MonoBehaviour, IPoolable
             dustDir[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a) * 0.6f) * Random.Range(0.6f, 1f);
             dust[i].sortingOrder = cfg.shadowSortingOrder + 1;
             dust[i].transform.localPosition = Vector3.zero;
+            dust[i].transform.localScale = Vector3.zero; // 本帧 Update 可能已经跑过：先缩到 0、透明，免得闪一帧 1×1 的白块
+            dust[i].color = new Color(cfg.dustColor.r, cfg.dustColor.g, cfg.dustColor.b, 0f);
             dust[i].transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         }
     }

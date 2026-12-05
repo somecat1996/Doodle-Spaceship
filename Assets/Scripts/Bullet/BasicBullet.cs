@@ -140,9 +140,14 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
                 if (e != null && e.IsAlly) return;
             }
             // 穿透（局内模组 Bleed Through）：还有穿透次数时不销毁，敌人照常在自己的回调里扣血
+            // 同一个敌人身上的多个碰撞体（课本骑士的圆 + 书本方框、墨水瓶触手）只算一次穿透
+            Object pierceKey = collision.GetComponentInParent<BasicEnemy>();
+            if (pierceKey == null) pierceKey = collision.transform.root;
+            if (piercedCount > 0 && pierceKey == lastPierced) return;
             if (piercedCount < CombatRules.BulletPierce)
             {
                 piercedCount++;
+                lastPierced = pierceKey;
                 return;
             }
             Die();
@@ -212,7 +217,10 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         ally = false;
         allyHoming = false;
         piercedCount = 0;
+        lastPierced = null;
         Grazed = false;
+        ReflectBonusApplied = false;
+        StraightDoubled = false;
         ResetBatch3State();
         direction = Vector2.zero;
         targetSpeedVector = Vector2.zero;
@@ -235,6 +243,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     protected bool ally;         // 策反敌人射出的子弹：只打原阵营敌人，不伤玩家
     protected bool allyHoming;   // 策反子弹是否追踪敌人（Red Ink）
     int piercedCount;            // 已穿透的敌人数
+    Object lastPierced;          // 最近一次穿透的敌人（同一敌人的多个碰撞体不重复计数）
 
     /// <summary>是否是策反敌人射出的子弹（不伤玩家）。</summary>
     public bool IsAllyBullet { get { return ally; } }
@@ -242,6 +251,12 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     /// <summary>擦弹回墨（Graze Refill）是否已对这颗子弹触发过；回池时重置。</summary>
     public bool Grazed { get; set; }
+
+    /// <summary>反弹加成（Speed Strip / Split Nib / 反弹加伤）是否已对这颗子弹生效过（分裂出的复制体也标记）；回池时重置。</summary>
+    public bool ReflectBonusApplied { get; set; }
+
+    /// <summary>Ruler & Compass 的直线反弹翻倍是否已对这颗子弹生效过；回池时重置。</summary>
+    public bool StraightDoubled { get; set; }
 
     /// <summary>
     /// 设为策反子弹。必须在生成后、第一次初始化（新实例的 Start / 复用实例的第一次 Update）之前调用，
@@ -419,6 +434,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     /// </summary>
     public void Reflect(Vector2 normal, float lockTime = 0.1f)
     {
+        if (dying) return; // 本帧已经撞到东西（等帧末回池 / 销毁）：不再反弹，否则会分裂出复制体
         EnsureInit(); // 否则随后补做的初始化会覆盖反弹结果
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null || normal.sqrMagnitude < 1e-10f) return;
@@ -445,6 +461,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     /// </summary>
     public void Redirect(Vector2 dir, float lockTime)
     {
+        if (dying) return; // 本帧已经死亡的子弹不再改方向
         EnsureInit();
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null || dir.sqrMagnitude < 1e-10f) return;

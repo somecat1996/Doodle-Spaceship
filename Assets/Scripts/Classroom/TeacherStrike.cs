@@ -201,6 +201,7 @@ public class TeacherStrike : MonoBehaviour
         Transform p = TargetService.PlayerTransform;
         float dt = Time.deltaTime;
         if (p == null) { hasLastPlayerPos = false; playerVelocity = Vector2.zero; return; }
+        if (dt <= 0f) { hasLastPlayerPos = false; return; } // 暂停时飞船不动、恢复时跳到鼠标处：这一跳不算速度
         Vector3 pos = p.position;
         if (hasLastPlayerPos && dt > 0f)
         {

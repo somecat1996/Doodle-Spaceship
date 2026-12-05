@@ -427,9 +427,10 @@ public class Inkling : PageBoss
 
     public void OnTentacleBroken(InklingTentacle t, Vector2 puddleAt)
     {
-        // 留下一摊墨迹（跟 Boss 一起销毁）
+        // 留下一摊墨迹（放在不跟 Boss 移动的根物体下，Boss 销毁时一起销毁）
+        if (puddleRoot == null) puddleRoot = new GameObject("InklingPuddles").transform;
         GameObject p = new GameObject("InkPuddle");
-        p.transform.SetParent(transform, false);
+        p.transform.SetParent(puddleRoot, false);
         p.transform.position = puddleAt;
         p.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         p.transform.localScale = new Vector3(puddleSize, puddleSize * 0.8f, 1f);
@@ -572,8 +573,11 @@ public class Inkling : PageBoss
         Destroy(gameObject); // 触手、墨迹、墨团都是子物体，一起销毁
     }
 
+    Transform puddleRoot; // 墨迹留在纸面上：不能是 Boss 的子物体，否则会跟着弱点离场 / 抖动一起移动
+
     void OnDestroy()
     {
+        if (puddleRoot != null) Destroy(puddleRoot.gameObject);
         if (lineMaterial != null) Destroy(lineMaterial);
     }
 }

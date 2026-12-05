@@ -104,10 +104,7 @@ public class Intermission : MonoBehaviour
     bool finished;
     int page;
     float savedTimeScale = 1f;
-    InkSystem blockedInk;
-    bool inkWasEnabled;
-    SkillManager blockedSkill;
-    bool skillWasEnabled;
+    bool holdingInput; // 是否持有 GameplayInputBlock（禁用画线和技能）
     int unblockAtFrame = -1;
 
     // 本次课间的内容（进入节点后返回再进，内容不变）
@@ -165,11 +162,8 @@ public class Intermission : MonoBehaviour
     void OnDestroy()
     {
         if (Instance != this) return;
-        if (IsOpen)
-        {
-            Unblock();
-            Time.timeScale = savedTimeScale;
-        }
+        Unblock(); // 课间打开中或还在等下一帧恢复：都要归还引用计数
+        if (IsOpen) Time.timeScale = savedTimeScale;
         if (PaperTextureFactory.StyleOverride == (Func<int, int>)PaperStyleFor) PaperTextureFactory.StyleOverride = null;
         ClearPreviews();
         if (ui != null) Destroy(ui.gameObject);
@@ -267,28 +261,19 @@ public class Intermission : MonoBehaviour
                 pc.SetInvensible(invulnerableAfterBreak);
     }
 
+    // 画线和技能的禁用走 GameplayInputBlock（引用计数，和课间 / 选卡共用）
     void Block()
     {
-        blockedInk = InkSystem.Instance;
-        if (blockedInk != null)
-        {
-            inkWasEnabled = blockedInk.enabled;
-            blockedInk.enabled = false;
-        }
-        blockedSkill = FindAnyObjectByType<SkillManager>();
-        if (blockedSkill != null)
-        {
-            skillWasEnabled = blockedSkill.enabled;
-            blockedSkill.enabled = false;
-        }
+        if (holdingInput) return;
+        holdingInput = true;
+        GameplayInputBlock.Acquire();
     }
 
     void Unblock()
     {
-        if (blockedInk != null) blockedInk.enabled = inkWasEnabled;
-        if (blockedSkill != null) blockedSkill.enabled = skillWasEnabled;
-        blockedInk = null;
-        blockedSkill = null;
+        if (!holdingInput) return;
+        holdingInput = false;
+        GameplayInputBlock.Release();
     }
 
     void Finish(string choice)

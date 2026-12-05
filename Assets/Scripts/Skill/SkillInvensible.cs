@@ -15,7 +15,9 @@ public class SkillInvensible : MonoBehaviour, SkillController
     // Start is called before the first frame update
     void Start()
     {
-        player = GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerController>();
+        // 飞船预制体的根和子物体 Sprite 都是 Player 标签：按标签找可能拿到没有 PlayerController 的子物体
+        GameObject p = TargetService.Player;
+        player = p != null ? p.GetComponent<PlayerController>() : null;
 
         coolingTimer = 0;
         available = true;
@@ -40,7 +42,12 @@ public class SkillInvensible : MonoBehaviour, SkillController
 
     public void Enable()
     {
-        if (available)
+        if (player == null)
+        {
+            GameObject p = TargetService.Player; // Start 时飞船可能还没生成
+            player = p != null ? p.GetComponent<PlayerController>() : null;
+        }
+        if (available && player != null && player.playerSprite != null)
         {
             player.playerSprite.GetComponent<PlayerCollider>().SetInvensible(invensibleTime);
             available = false;

@@ -137,17 +137,11 @@ public class RunManager : MonoBehaviour
     int shavingsAlive;
     bool endLineShown;
 
-    // 选卡期间临时禁用的组件及其原状态
-    InkSystem blockedInk;
-    bool inkWasEnabled;
-    SkillManager blockedSkill;
-    bool skillWasEnabled;
+    // 选卡期间是否持有 GameplayInputBlock（禁用画线和技能）
+    bool holdingInput;
     int unblockAtFrame = -1;
     float savedTimeScale = 1f;
 
-    // 已处理过的反弹子弹（每颗只加成一次；分裂出的子弹也记在这里，不会再分裂）
-    readonly HashSet<BasicBullet> modifiedBullets = new HashSet<BasicBullet>();
-    float pruneTimer;
 
     // 写入墨线系统的属性：记住"基础值"（GameController 按飞船设置的值），再乘本局加成
     class Tracked
@@ -225,10 +219,10 @@ public class RunManager : MonoBehaviour
         CombatEvents.OnBulletReflected -= HandleBulletReflected;
         CombatEvents.OnLoopClosed -= HandleLoopClosed;
         CombatEvents.OnLevelUp -= HandleLevelUpHeal;
+        Unblock(); // 正在选卡或还在等下一帧恢复：都要归还引用计数
         if (IsChoosing)
         {
-            // 场景切换时正在选卡：恢复被禁用的组件（多数情况下它们也随场景销毁了）
-            Unblock();
+            // 场景切换时正在选卡：恢复时间
             Time.timeScale = savedTimeScale;
         }
         if (Instance == this) Instance = null;
@@ -281,13 +275,6 @@ public class RunManager : MonoBehaviour
         {
             endLineShown = true;
             if (ui != null) ui.ShowEndLine(EndSummary(), gameController != null ? gameController.scoreText : null);
-        }
-
-        pruneTimer += Time.unscaledDeltaTime;
-        if (pruneTimer > 5f)
-        {
-            pruneTimer = 0f;
-            modifiedBullets.RemoveWhere(b => b == null);
         }
     }
 
@@ -546,28 +533,19 @@ public class RunManager : MonoBehaviour
         if (n > 0) PendingLevelUps += n;
     }
 
+    // 画线和技能的禁用走 GameplayInputBlock（引用计数，和课间 / 选卡共用）
     void Block()
     {
-        blockedInk = InkSystem.Instance;
-        if (blockedInk != null)
-        {
-            inkWasEnabled = blockedInk.enabled;
-            blockedInk.enabled = false;
-        }
-        blockedSkill = FindAnyObjectByType<SkillManager>();
-        if (blockedSkill != null)
-        {
-            skillWasEnabled = blockedSkill.enabled;
-            blockedSkill.enabled = false;
-        }
+        if (holdingInput) return;
+        holdingInput = true;
+        GameplayInputBlock.Acquire();
     }
 
     void Unblock()
     {
-        if (blockedInk != null) blockedInk.enabled = inkWasEnabled;
-        if (blockedSkill != null) blockedSkill.enabled = skillWasEnabled;
-        blockedInk = null;
-        blockedSkill = null;
+        if (!holdingInput) return;
+        holdingInput = false;
+        GameplayInputBlock.Release();
     }
 
     // ---------------- 属性写入各系统 ----------------
@@ -625,8 +603,9 @@ public class RunManager : MonoBehaviour
     /// <summary>子弹第一次被墨线反弹：加速、加伤害、分裂。</summary>
     void HandleBulletReflected(BasicBullet bullet, bool first)
     {
-        if (!first || bullet == null || modifiedBullets.Contains(bullet)) return;
-        modifiedBullets.Add(bullet);
+        // 每颗子弹每次出池只加成一次（标记在子弹上，回池时清掉；以前记在 HashSet 里，池化子弹复用后再也拿不到加成）
+        if (!first || bullet == null || bullet.ReflectBonusApplied) return;
+        bullet.ReflectBonusApplied = true;
 
         RunStats s = Stats;
         if (Mathf.Abs(s.reflectSpeedMult - 1f) > 1e-4f)
@@ -656,7 +635,7 @@ public class RunManager : MonoBehaviour
             GameObject clone = Instantiate(bullet.gameObject, bullet.transform.position, bullet.transform.rotation);
             BasicBullet cb = clone.GetComponent<BasicBullet>();
             if (cb == null) continue;
-            modifiedBullets.Add(cb); // 复制体不再加成、不再分裂
+            cb.ReflectBonusApplied = true; // 复制体不再加成、不再分裂（属性不序列化，Instantiate 不会复制，要手动设）
             cb.SetAlly(bullet.IsAllyBullet, bullet.AllyHoming); // 阵营是非序列化字段，Instantiate 不会复制
             StartCoroutine(RedirectAfterStart(cb, d));
         }

@@ -69,6 +69,8 @@ public class Bait : MonoBehaviour, Enity
     {
         if (collision.tag == "Bullet")
         {
+            BasicBullet bb = collision.GetComponent<BasicBullet>();
+            if (bb != null && bb.IsAllyBullet) return; // 策反子弹会穿过诱饵（BasicBullet 里不死），也不该扣诱饵的血
             health -= collision.gameObject.GetComponent<Damage>().Damage();
             if (health <= 0)
             {

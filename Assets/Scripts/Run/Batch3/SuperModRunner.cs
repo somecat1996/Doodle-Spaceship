@@ -58,10 +58,8 @@ public class SuperModRunner : MonoBehaviour
     RunManager run;
     readonly List<BasicBullet> bullets = new List<BasicBullet>();
     readonly List<LoopZone> zones = new List<LoopZone>();
-    readonly HashSet<BasicBullet> doubled = new HashSet<BasicBullet>();
     readonly List<Vector2> straightA = new List<Vector2>();
     readonly List<Vector2> straightB = new List<Vector2>();
-    float pruneTimer;
 
     // 玩家正在画的这一笔（ReferenceEquals 比较：画圈销毁的笔画在本帧末尾才真正销毁）
     InkStroke trackedStroke;
@@ -100,13 +98,6 @@ public class SuperModRunner : MonoBehaviour
 
         ApplySpawnInterval(s);
         if (s.doodleMaster && Time.timeScale > 0f) ConvertBullets();
-
-        pruneTimer += Time.unscaledDeltaTime;
-        if (pruneTimer > 5f)
-        {
-            pruneTimer = 0f;
-            doubled.RemoveWhere(b => b == null);
-        }
     }
 
     // 放在 LateUpdate：InkSystem 本帧已经结束/延长了笔画，分身也跟着玩家本帧的位置
@@ -170,9 +161,10 @@ public class SuperModRunner : MonoBehaviour
     void HandleBulletReflected(BasicBullet bullet, bool first)
     {
         RunStats s = Stats;
-        if (s == null || !s.rulerCompass || bullet == null || doubled.Contains(bullet)) return;
+        // 标记在子弹上（回池时清掉）：以前记在 HashSet 里，池化子弹复用后再也不能翻倍
+        if (s == null || !s.rulerCompass || bullet == null || bullet.StraightDoubled) return;
         if (!NearStraightStroke(bullet.transform.position)) return;
-        doubled.Add(bullet);
+        bullet.StraightDoubled = true;
         bullet.damage *= Mathf.Max(1, straightDamageMult);
     }
 

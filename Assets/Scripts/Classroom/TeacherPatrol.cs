@@ -152,6 +152,7 @@ public class TeacherPatrol : MonoBehaviour
     float movedDistance;     // 注视期间累计位移
     Vector3 lastPlayerPos;
     bool hasLastPlayerPos;
+    int resyncFrames; // 暂停恢复后的几帧只记录位置、不累计位移
     int suspendCount;
     int caughtCount;
     TeacherStrike strike;
@@ -255,6 +256,10 @@ public class TeacherPatrol : MonoBehaviour
         float dt = Time.deltaTime; // timeScale = 0 时为 0，暂停自然不计时
         bool paused = Time.timeScale <= 0f;
 
+        // 暂停 / 选卡 / 课间时飞船不动，恢复的那一帧会直接跳到鼠标位置（鼠标可能停在 Resume 按钮上）：
+        // 这一跳不算玩家在动，恢复后先重新记录位置再开始累计位移（Update 顺序不定，留两帧）
+        if (paused) { hasLastPlayerPos = false; resyncFrames = 2; }
+
         if (active && !paused) Tick(dt);
 
         UpdateVisuals(dt);
@@ -349,6 +354,11 @@ public class TeacherPatrol : MonoBehaviour
 
         // 累计位移（不是瞬时速度）
         Vector3 pos = p.position;
+        if (resyncFrames > 0)
+        {
+            resyncFrames--;
+            hasLastPlayerPos = false;
+        }
         if (hasLastPlayerPos)
             movedDistance += Vector2.Distance(pos, lastPlayerPos);
         lastPlayerPos = pos;
