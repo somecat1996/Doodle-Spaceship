@@ -144,6 +144,8 @@
 8. 每页不同的纸面与翻页表现 `task/paper-visuals`
 9. 第 3 页 Boss 铅笔母舰 `task/boss-pencil`（任务 4、6 合并后）
 
+试玩反馈见 `PLAYTEST.md`（第 1 次：墨水瓶 Boss 无法击败，阻塞后续 Boss 测试）。
+
 已知问题：
 - 菜单里购买飞船和技能没反应（任务 1）。
 - Boss 不继承 `BasicEnemy`：激光、Dog 冲撞、倒戈敌人都打不到 Boss。
