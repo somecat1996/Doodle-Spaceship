@@ -8,20 +8,22 @@ using UnityEngine;
 /// 外观复用橡皮怪 Eraser 预制体（运行时实例化后移除 EnemyEraser 组件、放大约 3 倍，再挂上本组件），不改预制体。
 ///
 /// 设计要点：
-///  - 不继承 BasicEnemy：InkSystem 画圈只伤害 BasicEnemy，所以 Boss 天然免疫画圈伤害（画圈仍会清掉 Boss 附近的子弹）；
-///    激光（只找 BasicEnemy）和狗的冲撞（只找 Enity）同样不会绕过"只能从背后受伤"的规则。
+///  - 伤害模型见 PageBoss：没有部位，全部算本体（伤害 × bodyDamageMultiplier，最少 1）。
+///    子弹、激光、被反弹 / 倒戈的敌人冲撞带来向，同样要从背后打中才算；画圈没有方向，圈住就算。
 ///  - 慢慢在纸面上来回横扫（之字形分行），扫过的墨线整笔擦掉，扫过的敌方子弹直接清掉。
 ///  - 只能从背后受伤：子弹的来向（速度方向）与 Boss 朝向的夹角 ≤ backHalfAngle 才算命中背面；
 ///    正面命中时子弹被弹开（弹飞残影 + 正面弧线闪光），不扣血。
 ///  - 每 summonInterval 秒在身边召唤 summonCount 只 BallShooter。
 ///  - 血量低于 enrageThreshold 时移动速度 × enrageSpeedMultiplier。
+///  - 每 dashInterval 秒蓄力 dashWindup 秒后朝玩家（或诱饵）直线冲刺，撞到活动范围的边（"墙"）后发晕 stunDuration 秒。
+///  - 露出弱点（T2 实现）：被反弹的子弹从背后命中累计 reflectedBackHitsToExpose 次，或者冲刺撞墙发晕，各请求一次。
 /// 仍带 Enemy 标签：敌方子弹碰到它会消失、离开它的碰撞体后激活；玩家碰到它会受伤（实现 Damage 接口）。
 /// </summary>
 public class EraserKing : PageBoss
 {
     [Header("基础")]
     public string displayName = "ERASER KING";
-    [Tooltip("最大生命（由 PageDirector 按页数放大后传入）")]
+    [Tooltip("本体最大生命（由 PageDirector 按页数放大后传入）；受伤 × bodyDamageMultiplier")]
     public int maxHealth = 40;
     [Tooltip("玩家碰到 Boss 时受到的伤害")]
     public int contactDamage = 1;
@@ -77,6 +79,32 @@ public class EraserKing : PageBoss
     public float markerRadius = 0.95f;
     public float markerWidth = 0.07f;
 
+    [Header("露出弱点")]
+    [Tooltip("被墨线反弹过的子弹从背后命中累计多少次请求露出一次弱点（之后重新计数）；0 = 不按次数露出")]
+    public int reflectedBackHitsToExpose = 5;
+
+    [Header("冲刺撞墙")]
+    [Tooltip("是否会冲刺（冲刺撞墙发晕是露出弱点的条件之一）")]
+    public bool enableDash = true;
+    [Tooltip("冲刺间隔（秒，从上一次发晕结束算）")]
+    public float dashInterval = 12f;
+    [Tooltip("入场后第一次冲刺的延迟（秒）")]
+    public float firstDashDelay = 8f;
+    [Tooltip("冲刺前的蓄力时间（秒）：原地抖动、转向目标")]
+    public float dashWindup = 0.9f;
+    [Tooltip("冲刺速度（世界单位/秒）")]
+    public float dashSpeed = 9f;
+    [Tooltip("冲刺最长时间（秒），超时没撞墙也停下（不发晕）")]
+    public float dashMaxDuration = 3f;
+    [Tooltip("\"墙\" = 敌人活动范围（GameController.endRange）向内收缩这么多（世界单位）")]
+    public float dashWallMargin = 0.4f;
+    [Tooltip("撞墙后发晕的时间（秒）")]
+    public float stunDuration = 2.5f;
+    [Tooltip("蓄力时的抖动幅度（度）")]
+    public float windupWobbleAngle = 6f;
+    public Color windupTint = new Color(1f, 0.85f, 0.4f, 1f);
+    public Color stunTint = new Color(0.75f, 0.75f, 0.85f, 1f);
+
     [Header("召唤")]
     [Tooltip("召唤间隔（秒）")]
     public float summonInterval = 6f;
@@ -89,10 +117,12 @@ public class EraserKing : PageBoss
     [Tooltip("场上召唤物上限（超过就少召唤）")]
     public int maxSummonsAlive = 6;
 
-    public int Health { get; private set; }
     public int MaxHealth { get { return Mathf.Max(1, maxHealth); } }
     public override string DisplayName { get { return displayName; } }
-    public override float HealthRatio { get { return Mathf.Clamp01((float)Health / MaxHealth); } }
+    /// <summary>被反弹的子弹从背后命中的累计次数（整场）。</summary>
+    public int ReflectedBackHits { get; private set; }
+    /// <summary>正在发晕（冲刺撞墙后）。</summary>
+    public bool Stunned { get { return dashState == DashState.Stunned; } }
     /// <summary>当前朝向（单位向量）；背后 = 反方向。</summary>
     public Vector2 Facing { get { float r = facingAngle * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(r), Mathf.Sin(r)); } }
 
@@ -122,6 +152,12 @@ public class EraserKing : PageBoss
     GameController gameController;
 
     const int MarkerSegments = 16;
+
+    enum DashState { None, Windup, Dashing, Stunned }
+    DashState dashState;
+    float dashTimer;       // 距离下一次冲刺的计时 / 当前状态已持续的时间
+    Vector2 dashDir;
+    int backHitsSinceExpose;
 
     // ===================== 生成 =====================
 
@@ -204,7 +240,7 @@ public class EraserKing : PageBoss
 
     void Awake()
     {
-        Health = MaxHealth;
+        InitBodyHealth(MaxHealth);
         sr = GetComponentInChildren<SpriteRenderer>();
         if (sr != null) baseColor = sr.color;
         bulletFilter = new ContactFilter2D();
@@ -220,6 +256,7 @@ public class EraserKing : PageBoss
         Vector2 to = waypoints[0] - (Vector2)transform.position;
         facingAngle = Mathf.Atan2(to.y, to.x) * Mathf.Rad2Deg;
         summonTimer = 0f;
+        dashTimer = dashInterval - Mathf.Max(0f, firstDashDelay);
         if (showBackMarker) CreateMarkers();
     }
 
@@ -254,9 +291,12 @@ public class EraserKing : PageBoss
         float dt = Time.deltaTime;
         if (dt <= 0f) return; // 暂停/选卡时不动
 
-        Move(dt);
-        EraseInk();
-        EraseBullets();
+        if (!UpdateDash(dt)) Move(dt);
+        if (dashState != DashState.Stunned)
+        {
+            EraseInk();
+            EraseBullets();
+        }
         UpdateSummons(dt);
 
         if (flashTimer > 0f) flashTimer -= dt;
@@ -269,6 +309,8 @@ public class EraserKing : PageBoss
         if (sr != null)
         {
             Color body = Enraged ? baseColor * enrageTint : baseColor;
+            if (dashState == DashState.Windup) body *= windupTint;
+            else if (dashState == DashState.Stunned) body *= stunTint;
             float k = flashTime > 0f ? Mathf.Clamp01(flashTimer / flashTime) : 0f;
             sr.color = Color.Lerp(body, flashColor, k);
         }
@@ -302,6 +344,98 @@ public class EraserKing : PageBoss
         facingAngle = Mathf.MoveTowardsAngle(facingAngle, want, turn);
         float wobble = Mathf.Sin(Time.time * (Enraged ? 22f : 12f)) * wobbleAngle;
         transform.rotation = Quaternion.Euler(0f, 0f, facingAngle + wobble);
+    }
+
+    // ===================== 冲刺撞墙 =====================
+
+    /// <summary>冲刺状态机；返回 true 表示这一帧由冲刺接管移动（不走横扫）。</summary>
+    bool UpdateDash(float dt)
+    {
+        if (!enableDash || entering) return false;
+        switch (dashState)
+        {
+            case DashState.None:
+                dashTimer += dt;
+                if (dashInterval > 0f && dashTimer >= dashInterval)
+                {
+                    dashState = DashState.Windup;
+                    dashTimer = 0f;
+                }
+                return false;
+
+            case DashState.Windup:
+            {
+                dashTimer += dt;
+                // 转向目标（诱饵 > 玩家），原地抖动
+                Transform target = TargetService.GetAimTarget(transform.position);
+                Vector2 to = target != null ? (Vector2)(target.position - transform.position) : Facing;
+                if (to.sqrMagnitude > 1e-6f) dashDir = to.normalized;
+                float want = Mathf.Atan2(dashDir.y, dashDir.x) * Mathf.Rad2Deg;
+                facingAngle = Mathf.MoveTowardsAngle(facingAngle, want, turnSpeed * 3f * dt);
+                transform.rotation = Quaternion.Euler(0f, 0f, facingAngle + UnityEngine.Random.Range(-1f, 1f) * windupWobbleAngle);
+                if (dashTimer >= Mathf.Max(0f, dashWindup))
+                {
+                    dashState = DashState.Dashing;
+                    dashTimer = 0f;
+                    float r = facingAngle * Mathf.Deg2Rad;
+                    dashDir = new Vector2(Mathf.Cos(r), Mathf.Sin(r)); // 按最终朝向冲，背后始终在冲刺方向的反面
+                }
+                return true;
+            }
+
+            case DashState.Dashing:
+            {
+                dashTimer += dt;
+                Vector2 pos = (Vector2)transform.position + dashDir * dashSpeed * dt;
+                Rect wall = summonArea.width > 0f && summonArea.height > 0f ? summonArea : sweepArea;
+                float m = Mathf.Clamp(dashWallMargin, 0f, Mathf.Min(wall.width, wall.height) * 0.25f);
+                wall = Rect.MinMaxRect(wall.xMin + m, wall.yMin + m, wall.xMax - m, wall.yMax - m);
+                bool hitWall = pos.x <= wall.xMin || pos.x >= wall.xMax || pos.y <= wall.yMin || pos.y >= wall.yMax;
+                pos.x = Mathf.Clamp(pos.x, wall.xMin, wall.xMax);
+                pos.y = Mathf.Clamp(pos.y, wall.yMin, wall.yMax);
+                transform.position = new Vector3(pos.x, pos.y, transform.position.z);
+                transform.rotation = Quaternion.Euler(0f, 0f, facingAngle);
+                if (hitWall)
+                {
+                    dashState = DashState.Stunned;
+                    dashTimer = 0f;
+                    SpawnSmokeBurst(smoke, transform.position, 3, 0.5f);
+                    RequestWeakPointExpose(BossExposeReason.WallStun);
+                }
+                else if (dashTimer >= dashMaxDuration)
+                {
+                    EndDash();
+                }
+                return true;
+            }
+
+            case DashState.Stunned:
+            {
+                dashTimer += dt;
+                // 发晕：原地晃脑袋，朝向不变（背面照样能打）
+                transform.rotation = Quaternion.Euler(0f, 0f, facingAngle + Mathf.Sin(Time.time * 18f) * 12f);
+                if (dashTimer >= Mathf.Max(0f, stunDuration)) EndDash();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>冲刺结束：回到最近的路点继续横扫。</summary>
+    void EndDash()
+    {
+        dashState = DashState.None;
+        dashTimer = 0f;
+        if (waypoints.Count == 0) return;
+        Vector2 pos = transform.position;
+        int best = 0;
+        float bestD = float.PositiveInfinity;
+        for (int i = 0; i < waypoints.Count; i++)
+        {
+            float d = (waypoints[i] - pos).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        waypointIndex = best;
     }
 
     // ===================== 擦除 =====================
@@ -368,19 +502,13 @@ public class EraserKing : PageBoss
     {
         if (IsDead || !collision.CompareTag("Bullet")) return;
 
-        Damage src = collision.GetComponentInParent<Damage>();
-        int dmg = src != null ? Mathf.Max(1, src.Damage()) : 1;
-
         Rigidbody2D rb = collision.attachedRigidbody;
         Vector2 v = rb != null ? rb.linearVelocity : Vector2.zero;
         Vector2 bulletPos = collision.transform.position;
         if (v.sqrMagnitude < 1e-6f) v = (Vector2)transform.position - bulletPos; // 没有速度时用位置关系近似来向
 
         if (IsBackHit(v))
-        {
-            CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
-            TakeHit(dmg);
-        }
+            BossDamage.HitByBullet(this, collision); // 统一结算（本体倍率、统计事件），AcceptBodyHit 会再按来向确认
         else
             Block(collision, bulletPos, v);
     }
@@ -392,17 +520,37 @@ public class EraserKing : PageBoss
         return Vector2.Angle(incomingDirection, Facing) <= backHalfAngle;
     }
 
-    void TakeHit(int dmg)
+    /// <summary>带来向的伤害（子弹、激光、冲撞）只吃背面；来向未知（画圈等）全部接受。正面挡下时闪一下挡板。</summary>
+    protected override bool AcceptBodyHit(ref BossHitInfo hit)
     {
-        Health -= dmg;
+        if (hit.direction.sqrMagnitude < 1e-8f || IsBackHit(hit.direction)) return true;
+        flashTimer = flashTime;
+        flashColor = blockFlashColor;
+        blockTimer = flashTime * 2f;
+        return false;
+    }
+
+    protected override void OnBodyDamaged(int applied, BossHitInfo hit)
+    {
         flashTimer = flashTime;
         flashColor = hitFlashColor;
         if (gameController == null) gameController = TargetService.GameController;
         if (gameController != null && moneyPerHit > 0) gameController.AddMoney(moneyPerHit);
 
-        if (!Enraged && Health > 0 && HealthRatio < enrageThreshold)
+        if (!Enraged && BodyHealth > 0 && HealthRatio < enrageThreshold)
             Enraged = true;
-        if (Health <= 0) Die();
+
+        // 被反弹的子弹从背后命中：累计够次数请求露出弱点
+        if (hit.source == BossDamageSource.Bullet && hit.reflected && BodyHealth > 0)
+        {
+            ReflectedBackHits++;
+            backHitsSinceExpose++;
+            if (reflectedBackHitsToExpose > 0 && backHitsSinceExpose >= reflectedBackHitsToExpose)
+            {
+                backHitsSinceExpose = 0;
+                RequestWeakPointExpose(BossExposeReason.BackHits);
+            }
+        }
     }
 
     /// <summary>正面命中：不扣血，生成一个弹飞的子弹残影并让正面挡板闪一下。子弹本身会在碰到 Enemy 时自行消失。</summary>
@@ -420,7 +568,7 @@ public class EraserKing : PageBoss
         BossBounceFx.Spawn(bulletSprite, bulletPos, outDir * bounceGhostSpeed, bounceGhostTime, blockFlashColor);
     }
 
-    void Die()
+    protected override void Die()
     {
         if (IsDead) return;
         IsDead = true;

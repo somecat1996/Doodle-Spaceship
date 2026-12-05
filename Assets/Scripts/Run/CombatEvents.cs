@@ -36,6 +36,17 @@ public static class CombatEvents
     /// </summary>
     public static event Action<int, string, GameObject> OnPlayerDamaged;
 
+    /// <summary>
+    /// Boss 请求露出弱点（部位被打掉、部位累计受伤够了、Dog 撞瓶身够次数、反射激光打中自己、背面命中够次数、撞墙发晕）。
+    /// 参数：Boss、原因。T2 的弱点系统订阅它（也可以订阅 PageBoss.WeakPointExposeRequested）。
+    /// </summary>
+    public static event Action<PageBoss, BossExposeReason> OnBossWeakPointExposeRequested;
+
+    public static void RaiseBossWeakPointExposeRequested(PageBoss boss, BossExposeReason reason)
+    {
+        if (OnBossWeakPointExposeRequested != null) OnBossWeakPointExposeRequested(boss, reason);
+    }
+
     public static void RaiseModPicked(RunMod mod)
     {
         if (OnModPicked != null) OnModPicked(mod);

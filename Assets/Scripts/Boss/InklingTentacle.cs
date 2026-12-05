@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -5,11 +6,13 @@ using UnityEngine;
 ///
 ///  - 形状：从瓶口沿 baseAngle 伸出，沿长度逐渐弯曲（curlSign 决定往哪边卷），末端缓慢摆动；LineRenderer 画，宽度从根到梢变细。
 ///  - 碰撞：沿触手放几个 CircleCollider2D（触发器，Enemy 标签），每帧跟着形状移动；挂自己的运动学刚体，碰撞回调只发给本物体。
+///  - 是 Boss 的身体部位（IBossTarget，Zone = Part），启用时登记到 TargetService：
+///    子弹、画圈、激光、被反弹 / 倒戈的敌人冲撞都吃正常伤害；扣血后报告给 owner（PageBoss.ReportPartDamage）。
 ///  - 被激活的子弹（Bullet 标签）打中：扣血、闪烁；血量归零 → 碰撞体关闭、缩回，并在触手中段留下一摊墨迹。
 ///  - 玩家碰到触手受 owner.contactDamage 伤害（实现 Damage 接口）。
 ///  - 每 owner.shootInterval 秒从末端吐一颗墨点子弹（由 owner 走对象池生成）。
 /// </summary>
-public class InklingTentacle : MonoBehaviour, Damage
+public class InklingTentacle : MonoBehaviour, Damage, IBossTarget
 {
     const int Points = 20;
     const int ColliderCount = 6;
@@ -36,6 +39,7 @@ public class InklingTentacle : MonoBehaviour, Damage
 
     LineRenderer line;
     CircleCollider2D[] colliders;
+    Transform aimPoint;   // 触手中段（倒戈敌人瞄准用），Rebuild 时跟着移动
     readonly Vector3[] pts = new Vector3[Points];
 
     public void Setup(Inkling owner, int index, float baseAngle, float curlSign, float phase, float shootDelay, Material mat, int sortingLayerId, int sortingOrder)
@@ -45,7 +49,7 @@ public class InklingTentacle : MonoBehaviour, Damage
         this.baseAngle = baseAngle;
         this.curlSign = curlSign;
         this.phase = phase;
-        Health = Mathf.Max(1, owner.tentacleHealth);
+        Health = Mathf.Max(1, owner.MaxTentacleHealth);
         shootTimer = -Mathf.Max(0f, shootDelay);
         gameObject.tag = "Enemy";
 
@@ -62,6 +66,10 @@ public class InklingTentacle : MonoBehaviour, Damage
             c.enabled = false; // 伸出一定长度后再打开
             colliders[i] = c;
         }
+
+        GameObject ap = new GameObject("AimPoint");
+        ap.transform.SetParent(transform, false);
+        aimPoint = ap.transform;
 
         line = gameObject.AddComponent<LineRenderer>();
         line.useWorldSpace = true;
@@ -156,6 +164,7 @@ public class InklingTentacle : MonoBehaviour, Damage
             p += new Vector2(Mathf.Cos(r), Mathf.Sin(r)) * seg;
         }
         line.SetPositions(pts);
+        if (aimPoint != null) aimPoint.position = pts[Mathf.RoundToInt(0.6f * (Points - 1))];
 
         // 碰撞体沿触手均匀分布，末端那个最靠外（墨点子弹从这里吐出，离开它后才会激活）
         bool on = !Broken && extension >= 0.5f;
@@ -171,32 +180,60 @@ public class InklingTentacle : MonoBehaviour, Damage
         }
     }
 
-    // ---------------- 受伤 ----------------
+    // ---------------- 受伤（IBossTarget：部位） ----------------
+
+    void OnEnable() { TargetService.RegisterBossTarget(this); }
+    void OnDisable() { TargetService.UnregisterBossTarget(this); }
+
+    public PageBoss Boss { get { return owner; } }
+    public BossHitZone Zone { get { return BossHitZone.Part; } }
+    /// <summary>没断、伸出到一半以上（碰撞体打开）、Boss 还活着时能被打。</summary>
+    public bool CanBeHit { get { return owner != null && !Broken && !owner.IsDead && extension >= 0.5f; } }
+    public Transform AimTransform { get { return aimPoint != null ? aimPoint : transform; } }
+
+    /// <summary>画圈：沿触手的任一个碰撞圆心被圈住（或离圈的边不超过 margin + 碰撞半径）就算。</summary>
+    public bool OverlapsLoop(List<Vector2> polygon, float margin)
+    {
+        if (colliders == null) return false;
+        Vector2 origin = transform.position;
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            CircleCollider2D c = colliders[i];
+            if (c == null) continue;
+            if (BossDamage.PointInLoop(origin + c.offset, polygon, margin + c.radius)) return true;
+        }
+        return false;
+    }
 
     void OnTriggerEnter2D(Collider2D collision)
     {
-        if (owner == null || Broken || owner.IsDead || !collision.CompareTag("Bullet")) return;
+        if (!CanBeHit || !collision.CompareTag("Bullet")) return;
         if (lastShot != null && Time.time - lastShotTime < owner.selfHitGrace && collision.attachedRigidbody != null
             && collision.attachedRigidbody.gameObject == lastShot) return;
-        Damage src = collision.GetComponentInParent<Damage>();
-        int dmg = src != null ? Mathf.Max(1, src.Damage()) : 1;
-        Hit(dmg);
+        BossDamage.HitByBullet(this, collision);
     }
 
-    void Hit(int dmg)
+    /// <summary>部位受伤：正常伤害（不乘本体倍率）。返回实际扣血。</summary>
+    public int TakeBossHit(BossHitInfo hit)
     {
-        Health -= dmg;
+        if (!CanBeHit || hit.damage <= 0) return 0;
+        int applied = Mathf.Min(hit.damage, Health);
+        Health -= hit.damage;
         flashTimer = owner.flashTime;
         flashColor = owner.hitFlashColor;
         owner.OnTentacleHit(this);
+        bool broken = false;
         if (Health <= 0)
         {
             Health = 0;
             Broken = true;
+            broken = true;
             retractTimer = 0f;
             for (int i = 0; i < colliders.Length; i++) colliders[i].enabled = false;
             owner.OnTentacleBroken(this, pts[Mathf.RoundToInt(0.6f * (Points - 1))]);
         }
+        owner.ReportPartDamage(this, applied, hit, broken);
+        return applied;
     }
 
     public int Damage()

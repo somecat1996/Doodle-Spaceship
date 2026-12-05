@@ -5,21 +5,22 @@ using UnityEngine;
 /// 第 2 页 Boss：墨水瓶章鱼 "INKLING"。由 PageDirector 按 PageConfig.bossId 通过 BossRegistry 生成（id "Inkling"）。
 ///
 /// 一个打翻的墨水瓶（代码生成的涂鸦贴图），停在纸面中上部不动，瓶口伸出 tentacleCount 条墨水触手：
-///  第一阶段：本体无敌（子弹打到本体被弹开，闪蓝）。每条触手是独立的受击部位（InklingTentacle）：
-///           生命 tentacleHealth，被子弹打中闪烁，每 shootInterval 秒从末端吐一颗追踪墨点子弹
-///           （BallShooter 的子弹染成墨色，走对象池，可以被墨线反弹）；打断后缩回，留下一摊墨迹。
-///  第二阶段：所有触手都断了 → 本体可以受伤（生命 bodyHealth），Enraged = true（血条变色、名字后显示 ENRAGED）；
+///  伤害模型见 PageBoss：本体（生命 bodyHealth）任何阶段都能受伤，但只吃 × bodyDamageMultiplier 的伤害（最少 1）；
+///  触手是部位，吃正常伤害。血条只显示本体。子弹、画圈、激光、被反弹 / 倒戈的 Dog 冲撞都按这套规则结算。
+///  第一阶段：每条触手是独立的受击部位（InklingTentacle）：
+///           生命 tentacleHealth，被打中闪烁，每 shootInterval 秒从末端吐一颗追踪墨点子弹
+///           （BallShooter 的子弹染成墨色，走对象池，可以被墨线反弹）；打断后缩回，留下一摊墨迹，并请求露出一次弱点。
+///  第二阶段：所有触手都断了 → Enraged = true（血条变色、名字后显示 ENRAGED）；
 ///           每 splashInterval 秒朝随机方向喷一团墨，盖住约 splashScreenFraction 的纸面 splashDuration 秒（只挡视线）；
 ///           每 summonInterval 秒召唤 summonCount 只 Dog。
-///  血条 = (本体 + 所有触手) 剩余生命 / 总生命。
-///  不继承 BasicEnemy → 不受画圈伤害；画圈仍能清掉附近的子弹（见 PageBoss）。
+///           被墨线反弹或倒戈的 Dog 撞到瓶身会伤害本体；累计撞 dogRamsToExpose 次请求露出一次弱点（瓶塞，T2 实现）。
 /// 所有对象都是代码创建的，不改场景和预制体。
 /// </summary>
 public class Inkling : PageBoss
 {
     [Header("基础")]
     public string displayName = "INKLING";
-    [Tooltip("本体生命（第二阶段才能打）")]
+    [Tooltip("本体生命（Boss 被击败只看它；受伤 × bodyDamageMultiplier）")]
     public int bodyHealth = 30;
     [Tooltip("每条触手的生命")]
     public int tentacleHealth = 10;
@@ -44,11 +45,9 @@ public class Inkling : PageBoss
     [Tooltip("从屏幕外落到位置用的时间（秒）")]
     public float entryDuration = 1.6f;
     public Color hitFlashColor = new Color(1f, 0.35f, 0.35f, 1f);
-    public Color blockFlashColor = new Color(0.55f, 0.75f, 1f, 1f);
+    [Tooltip("本体受伤时的闪烁颜色（本体只吃很少的伤害，用浅一点的颜色和部位区分）")]
+    public Color bodyHitFlashColor = new Color(1f, 0.6f, 0.6f, 1f);
     public float flashTime = 0.15f;
-    [Tooltip("第一阶段子弹打到本体时弹开残影的速度")]
-    public float bounceGhostSpeed = 7f;
-    public float bounceGhostTime = 0.4f;
 
     [Header("触手")]
     public int tentacleCount = 4;
@@ -113,14 +112,19 @@ public class Inkling : PageBoss
     [Tooltip("场上召唤物上限")]
     public int maxSummonsAlive = 6;
 
+    [Header("第二阶段：Dog 撞瓶身")]
+    [Tooltip("第二阶段被反弹 / 倒戈的 Dog 撞瓶身累计多少次请求露出一次弱点（之后重新计数）；0 = 不按次数露出")]
+    public int dogRamsToExpose = 3;
+
     [Header("第二阶段：进入时的抖动")]
     public float phaseShakeTime = 0.8f;
     public float phaseShakeAmount = 0.12f;
 
     // ---------------- 状态 ----------------
 
-    public int BodyHealth { get; private set; }
     public bool PhaseTwo { get; private set; }
+    /// <summary>第二阶段被反弹 / 倒戈的 Dog 撞到瓶身的累计次数（整场）。</summary>
+    public int DogRamCount { get; private set; }
     /// <summary>入场结束、触手开始吐弹。</summary>
     public bool TentaclesActive { get { return !entering && !IsDead; } }
     /// <summary>瓶口的世界坐标（触手根部）。</summary>
@@ -128,16 +132,11 @@ public class Inkling : PageBoss
 
     public override string DisplayName { get { return displayName; } }
 
-    public override float HealthRatio
-    {
-        get
-        {
-            int max = Mathf.Max(1, maxBody + maxTentacle * tentacles.Count);
-            int cur = Mathf.Max(0, BodyHealth);
-            foreach (InklingTentacle t in tentacles) if (t != null) cur += Mathf.Max(0, t.Health);
-            return Mathf.Clamp01((float)cur / max);
-        }
-    }
+    /// <summary>瞄准点：瓶身中心（倒戈敌人朝这里冲、画圈按这里判断）。</summary>
+    public override Transform AimTransform { get { return aimPoint != null ? aimPoint : transform; } }
+
+    /// <summary>每条触手的最大生命（已按页放大）。</summary>
+    public int MaxTentacleHealth { get { return maxTentacle; } }
 
     public override int Damage()
     {
@@ -157,6 +156,8 @@ public class Inkling : PageBoss
     readonly List<InklingTentacle> tentacles = new List<InklingTentacle>();
     readonly List<GameObject> summons = new List<GameObject>();
     int maxBody, maxTentacle;
+    int dogRamsSinceExpose;
+    Transform aimPoint;
     bool entering = true;
     float entryTimer;
     float splashTimer, summonTimer;
@@ -244,7 +245,7 @@ public class Inkling : PageBoss
             // 没走 Spawn（例如手动挂到场景里）：就地出现
             restPosition = entryPosition = transform.position;
         }
-        BodyHealth = maxBody;
+        InitBodyHealth(maxBody);
 
         Rigidbody2D rb = gameObject.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -258,6 +259,11 @@ public class Inkling : PageBoss
         c.isTrigger = true;
         c.radius = bodyColliderRadius;
         c.offset = BodyCenterLocal();
+
+        GameObject ap = new GameObject("AimPoint");
+        ap.transform.SetParent(transform, false);
+        ap.transform.localPosition = BodyCenterLocal();
+        aimPoint = ap.transform;
     }
 
     void BuildBody()
@@ -519,37 +525,31 @@ public class Inkling : PageBoss
     void OnTriggerEnter2D(Collider2D collision)
     {
         if (IsDead || !collision.CompareTag("Bullet")) return;
+        // 任何阶段都能打到本体，只是伤害很少（PageBoss.bodyDamageMultiplier）
+        BossDamage.HitByBullet(this, collision);
+    }
 
-        if (!PhaseTwo)
-        {
-            // 第一阶段本体无敌：子弹（碰到 Enemy 标签后自己会消失）弹开，闪蓝
-            flashTimer = flashTime;
-            flashColor = blockFlashColor;
-            Rigidbody2D rb = collision.attachedRigidbody;
-            Vector2 v = rb != null ? rb.linearVelocity : Vector2.zero;
-            Vector2 bulletPos = collision.transform.position;
-            Vector2 normal = bulletPos - (Vector2)transform.position;
-            if (normal.sqrMagnitude < 1e-6f) normal = Vector2.down;
-            Vector2 outDir = v.sqrMagnitude > 1e-6f ? Vector2.Reflect(v.normalized, normal.normalized) : normal.normalized;
-            if (Vector2.Dot(outDir, normal) < 0f) outDir = normal.normalized;
-            BossBounceFx.Spawn(collision.GetComponentInChildren<SpriteRenderer>(), bulletPos, outDir * bounceGhostSpeed, bounceGhostTime, blockFlashColor);
-            return;
-        }
-
-        Damage src = collision.GetComponentInParent<Damage>();
-        int dmg = src != null ? Mathf.Max(1, src.Damage()) : 1;
-        BodyHealth -= dmg;
+    protected override void OnBodyDamaged(int applied, BossHitInfo hit)
+    {
         flashTimer = flashTime;
-        flashColor = hitFlashColor;
+        flashColor = bodyHitFlashColor;
         AddMoney(moneyPerHit);
-        if (BodyHealth <= 0)
+
+        // 第二阶段：被反弹 / 倒戈的 Dog 撞瓶身（EnemyDog 只在这两种情况下对 Boss 造成冲撞伤害）
+        if (hit.source == BossDamageSource.Ram && PhaseTwo && hit.instigator != null
+            && hit.instigator.GetComponent<EnemyDog>() != null)
         {
-            BodyHealth = 0;
-            Die();
+            DogRamCount++;
+            dogRamsSinceExpose++;
+            if (dogRamsToExpose > 0 && dogRamsSinceExpose >= dogRamsToExpose && BodyHealth > 0)
+            {
+                dogRamsSinceExpose = 0;
+                RequestWeakPointExpose(BossExposeReason.DogRams);
+            }
         }
     }
 
-    void Die()
+    protected override void Die()
     {
         if (IsDead) return;
         IsDead = true;

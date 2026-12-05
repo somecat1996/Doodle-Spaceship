@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 激光敌人：复用三棱镜的蓄力动画。
 /// 蓄力开始时显示瞄准线（前段跟踪目标、后段锁定方向），蓄力结束时发射一道短暂的贯穿激光。
-/// 激光会伤害玩家，也会误伤路径上的其他敌人；碰到墨线会反射。
+/// 激光会伤害玩家，也会误伤路径上的其他敌人和 Boss（本体、部位，走 IBossTarget）；碰到墨线会反射。
 /// </summary>
 public class EnemyLaser : EnemyPrism
 {
@@ -137,6 +137,15 @@ public class EnemyLaser : EnemyPrism
                     if (IsAlly) continue; // 策反中的激光不伤玩家
                     if (hitThisShot.Add(pc.GetInstanceID()))
                         pc.TakeHit(damage, "Laser", gameObject);
+                    continue;
+                }
+
+                // Boss 本体 / 部位：走统一伤害入口（部位正常伤害、本体乘本体倍率；橡皮王按激光方向判断背面）
+                IBossTarget boss = BossDamage.FindTarget(col);
+                if (boss != null)
+                {
+                    if (hitThisShot.Add(((Component)boss).GetInstanceID()))
+                        boss.TakeBossHit(new BossHitInfo(damage, BossDamageSource.Laser, gameObject, seg / len, h.point));
                     continue;
                 }
 

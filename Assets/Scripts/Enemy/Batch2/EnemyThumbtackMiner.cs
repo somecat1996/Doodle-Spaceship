@@ -112,10 +112,10 @@ public class EnemyThumbtackMiner : BasicEnemy
 
         if (IsAlly)
         {
-            BasicEnemy foe = TargetService.NearestHostileEnemy(transform.position, this);
+            Transform foe = TargetService.NearestHostileTarget(transform.position, this); // 含 Boss 本体和部位
             if (foe != null)
             {
-                Vector2 p = (Vector2)foe.transform.position + Random.insideUnitCircle * allyTargetJitter;
+                Vector2 p = (Vector2)foe.position + Random.insideUnitCircle * allyTargetJitter;
                 wanderTarget = new Vector2(Mathf.Clamp(p.x, area.xMin, area.xMax), Mathf.Clamp(p.y, area.yMin, area.yMax));
                 return;
             }

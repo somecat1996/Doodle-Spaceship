@@ -76,14 +76,13 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     protected virtual void OnDisable() { TargetService.UnregisterEnemy(this); }
 
     /// <summary>
-    /// 就位后朝向的目标：原阵营 = 最近的诱饵，否则玩家；策反中 = 最近的原阵营敌人（没有时返回 null，保持朝向）。
+    /// 就位后朝向的目标：原阵营 = 最近的诱饵，否则玩家；策反中 = 最近的原阵营敌人或 Boss 本体 / 部位（没有时返回 null，保持朝向）。
     /// </summary>
     protected Transform FacingTarget()
     {
         if (IsAlly)
         {
-            BasicEnemy e = TargetService.NearestHostileEnemy(transform.position, this);
-            return e != null ? e.transform : null;
+            return TargetService.NearestHostileTarget(transform.position, this);
         }
         Transform bait = TargetService.NearestBait(transform.position);
         if (bait != null) return bait;

@@ -1,23 +1,55 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// 纸页 Boss 的公共基类：PageDirector 只通过它和 Boss 打交道（血条、名字、击败事件）。
 ///
-/// 约定：
-///  - Boss 不继承 BasicEnemy：画圈只伤害 BasicEnemy，所以 Boss 天然免疫画圈伤害（画圈仍会清掉附近的子弹）；
-///    激光、Dog 冲撞、倒戈敌人也打不到 Boss。
+/// 伤害模型（PLAYTEST 设计方案 v1 · A 节）：
+///  - 本体和身体部位分开计血；Boss 被击败只看本体血量（BodyHealth），血条也只显示本体。
+///  - 本体实现 IBossTarget（Zone = Body），部位（触手、炮台）各自实现 IBossTarget（Zone = Part），
+///    都在启用时登记到 TargetService，所以反弹子弹、画圈、激光、Dog 冲撞、倒戈敌人都按同一套规则打到 Boss。
+///  - 打中部位：正常伤害（部位自己扣血，再调 ReportPartDamage）。
+///    打中本体：伤害 × bodyDamageMultiplier，最少 minBodyDamage。
+///    打中弱点：DamageWeakPoint（T2 用；默认伤害 = 本体最大血量 × weakPointDamageFraction）。
+///  - 部位被打掉、或某个部位累计受伤达到 partDamageExposeThreshold → RequestWeakPointExpose，
+///    发出 WeakPointExposeRequested（实例事件）和 CombatEvents.OnBossWeakPointExposeRequested（静态事件），T2 订阅。
 ///  - 带 Enemy 标签的碰撞体：敌方子弹碰到会消失、离开它后激活；玩家碰到会受伤（实现 Damage 接口）。
 ///  - 被击败时先触发 Defeated，再销毁自身。
-/// 新 Boss：继承本类，实现 DisplayName / HealthRatio / Damage，再在 BossRegistry 里注册一个工厂。
+/// 新 Boss：继承本类，实现 DisplayName / Damage / Die，Awake 里调 InitBodyHealth，再在 BossRegistry 里注册一个工厂。
 /// </summary>
-public abstract class PageBoss : MonoBehaviour, Damage
+public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
 {
+    [Header("伤害模型（所有 Boss 共用）")]
+    [Tooltip("打中本体时的伤害倍率（原始伤害 × 倍率，四舍五入，最少 minBodyDamage）")]
+    public float bodyDamageMultiplier = 0.1f;
+    [Tooltip("打中本体时每次最少扣多少血")]
+    public int minBodyDamage = 1;
+    [Tooltip("弱点命中的默认伤害 = 本体最大血量 × 这个比例（T2 用，见 DamageWeakPoint）")]
+    public float weakPointDamageFraction = 0.25f;
+    [Tooltip("某个部位累计受伤达到这个值时露出一次弱点（之后重新累计）；0 = 不按累计伤害露出，只在部位被打掉时露出")]
+    public int partDamageExposeThreshold = 0;
+    [Tooltip("露出弱点事件是否打印到 Console（T2 接上之前用来验收）")]
+    public bool logWeakPointEvents = true;
+
     /// <summary>血条上显示的名字（英文）。</summary>
     public abstract string DisplayName { get; }
 
-    /// <summary>血条比例 0~1。</summary>
-    public abstract float HealthRatio { get; }
+    /// <summary>血条比例 0~1：默认只看本体。</summary>
+    public virtual float HealthRatio
+    {
+        get { return MaxBodyHealth > 0 ? Mathf.Clamp01((float)BodyHealth / MaxBodyHealth) : 0f; }
+    }
+
+    /// <summary>本体当前血量（Boss 被击败只看它）。</summary>
+    public int BodyHealth { get; protected set; }
+    public int MaxBodyHealth { get; protected set; }
+
+    /// <summary>弱点命中的默认伤害（T2 的 weakPointDamage 钩子）。</summary>
+    public int WeakPointDamage
+    {
+        get { return Mathf.Max(1, Mathf.RoundToInt(MaxBodyHealth * Mathf.Max(0f, weakPointDamageFraction))); }
+    }
 
     /// <summary>为 true 时血条变色，名字后显示 " - ENRAGED"（狂暴 / 第二阶段）。</summary>
     public bool Enraged { get; protected set; }
@@ -27,8 +59,146 @@ public abstract class PageBoss : MonoBehaviour, Damage
     /// <summary>被击败（在销毁前触发）。</summary>
     public event Action<PageBoss> Defeated;
 
+    /// <summary>请求露出弱点（T2 订阅）。参数：Boss、原因。</summary>
+    public event Action<PageBoss, BossExposeReason> WeakPointExposeRequested;
+
+    /// <summary>本体、部位或弱点受到伤害之后（已扣血）。参数：目标、实际扣血、伤害信息。</summary>
+    public event Action<IBossTarget, int, BossHitInfo> Damaged;
+
     /// <summary>玩家碰到 Boss 时受到的伤害。</summary>
     public abstract int Damage();
+
+    // ---------------- 本体：子类实现 ----------------
+
+    /// <summary>本体血量归零：子类播放死亡、发 RaiseDefeated、销毁。</summary>
+    protected abstract void Die();
+
+    /// <summary>本体真正扣血之后（已扣，BodyHealth 可能 ≤ 0，之后会调 Die）：子类做闪烁、给钱等表现。</summary>
+    protected virtual void OnBodyDamaged(int applied, BossHitInfo hit) { }
+
+    /// <summary>本体能否被打（例如 T2 离场时返回 false）。默认：没死就能打。</summary>
+    protected virtual bool BodyHittable { get { return true; } }
+
+    /// <summary>
+    /// 本体受击前的过滤（例如橡皮王只吃背面）：返回 false 表示挡下，不扣血。默认全部接受。
+    /// </summary>
+    protected virtual bool AcceptBodyHit(ref BossHitInfo hit) { return true; }
+
+    protected void InitBodyHealth(int max)
+    {
+        MaxBodyHealth = Mathf.Max(1, max);
+        BodyHealth = MaxBodyHealth;
+    }
+
+    // ---------------- IBossTarget（本体） ----------------
+
+    public PageBoss Boss { get { return this; } }
+    public BossHitZone Zone { get { return BossHitZone.Body; } }
+    public bool CanBeHit { get { return !IsDead && BodyHittable; } }
+    public virtual Transform AimTransform { get { return transform; } }
+
+    public virtual bool OverlapsLoop(List<Vector2> polygon, float margin)
+    {
+        Transform t = AimTransform;
+        return t != null && BossDamage.PointInLoop(t.position, polygon, margin);
+    }
+
+    public int TakeBossHit(BossHitInfo hit)
+    {
+        if (!CanBeHit || hit.damage <= 0) return 0;
+        if (!AcceptBodyHit(ref hit)) return 0;
+        return DamageBody(hit);
+    }
+
+    /// <summary>按本体倍率换算后的伤害：round(raw × bodyDamageMultiplier)，最少 minBodyDamage。</summary>
+    public int ScaleBodyDamage(int raw)
+    {
+        if (raw <= 0) return 0;
+        int scaled = Mathf.RoundToInt(raw * Mathf.Max(0f, bodyDamageMultiplier));
+        return Mathf.Max(Mathf.Max(0, minBodyDamage), scaled);
+    }
+
+    /// <summary>本体受伤（带倍率）。不经过 AcceptBodyHit 过滤；一般用 TakeBossHit。返回实际扣血。</summary>
+    public int DamageBody(BossHitInfo hit)
+    {
+        return ApplyBodyDamage(ScaleBodyDamage(hit.damage), hit, this);
+    }
+
+    /// <summary>
+    /// 弱点伤害入口（T2 的弱点组件调用）：不乘本体倍率，直接扣本体血。
+    /// hit.damage ≤ 0 时用 WeakPointDamage。返回实际扣血。
+    /// </summary>
+    public virtual int DamageWeakPoint(BossHitInfo hit, IBossTarget weakPoint = null)
+    {
+        if (IsDead) return 0;
+        int dmg = hit.damage > 0 ? hit.damage : WeakPointDamage;
+        return ApplyBodyDamage(dmg, hit, weakPoint);
+    }
+
+    int ApplyBodyDamage(int dmg, BossHitInfo hit, IBossTarget target)
+    {
+        if (IsDead || dmg <= 0) return 0;
+        BodyHealth -= dmg;
+        OnBodyDamaged(dmg, hit);
+        RaiseDamaged(target ?? this, dmg, hit);
+        if (BodyHealth <= 0)
+        {
+            BodyHealth = 0;
+            Die();
+        }
+        return dmg;
+    }
+
+    // ---------------- 部位 ----------------
+
+    readonly Dictionary<IBossTarget, int> partDamageSinceExpose = new Dictionary<IBossTarget, int>();
+
+    /// <summary>
+    /// 部位扣血之后调用（部位自己计血）：发 Damaged 事件；部位被打掉 → 露出一次弱点；
+    /// 否则累计伤害达到 partDamageExposeThreshold → 露出一次弱点并重新累计。
+    /// </summary>
+    public void ReportPartDamage(IBossTarget part, int applied, BossHitInfo hit, bool broken)
+    {
+        if (IsDead || part == null) return;
+        if (applied > 0) RaiseDamaged(part, applied, hit);
+        if (broken)
+        {
+            partDamageSinceExpose.Remove(part);
+            RequestWeakPointExpose(BossExposeReason.PartBroken);
+            return;
+        }
+        if (partDamageExposeThreshold <= 0 || applied <= 0) return;
+        int sum;
+        partDamageSinceExpose.TryGetValue(part, out sum);
+        sum += applied;
+        if (sum >= partDamageExposeThreshold)
+        {
+            sum = 0;
+            RequestWeakPointExpose(BossExposeReason.PartDamage);
+        }
+        partDamageSinceExpose[part] = sum;
+    }
+
+    /// <summary>请求露出弱点：发实例事件和 CombatEvents 静态事件（T2 订阅其中一个即可）。</summary>
+    protected void RequestWeakPointExpose(BossExposeReason reason)
+    {
+        if (IsDead) return;
+        if (logWeakPointEvents) Debug.Log("[Boss] " + DisplayName + " weak point expose requested: " + reason);
+        Action<PageBoss, BossExposeReason> h = WeakPointExposeRequested;
+        if (h != null) h(this, reason);
+        CombatEvents.RaiseBossWeakPointExposeRequested(this, reason);
+    }
+
+    void RaiseDamaged(IBossTarget target, int applied, BossHitInfo hit)
+    {
+        Action<IBossTarget, int, BossHitInfo> h = Damaged;
+        if (h != null) h(target, applied, hit);
+    }
+
+    // ---------------- 登记到 TargetService ----------------
+
+    protected virtual void OnEnable() { TargetService.RegisterBossTarget(this); }
+    protected virtual void OnDisable() { TargetService.UnregisterBossTarget(this); }
 
     protected void RaiseDefeated()
     {

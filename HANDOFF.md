@@ -26,7 +26,7 @@
 | 敌人缩放 | 敌人和子弹都按 0.7 倍缩放（基线里统一缩小过） |
 | 墨线层 | 墨线放在 Ignore Raycast 层（layer 2），避免触发 Cinemachine 碰撞震屏 |
 | Dog 已还原 | 接入刷怪，冲刺能被墨线反射 |
-| Boss 不继承 BasicEnemy | 天然免疫画圈伤害、激光和 Dog 冲撞；画圈仍能清掉 Boss 附近的子弹 |
+| Boss 伤害模型（T1） | Boss 不继承 BasicEnemy，本体和部位都实现 `IBossTarget` 统一受伤；本体伤害 × 0.1（最少 1），部位正常伤害；被击败只看本体 |
 | **只用英文** | 游戏内文字暂时只用英文；代码注释用中文 |
 | 技能不扣金币 | 技能释放只看冷却；技能的购买（解锁）价格不变 |
 | **左键画线、右键技能** | 12 月 3 日互换。鼠标在可点击的 UI（按钮）上、暂停或选卡时按下左键不会落笔，要松开后再按 |
@@ -50,6 +50,7 @@
 ### 敌人 `Assets/Scripts/Enemy/`
 - 接口（定义在 `BasicEnemy.cs`）：`Damage`、`Enemy.SetPosition`、`Enity.Hurt`、`Sensor.Activate`。
 - `BasicEnemy`：飞到 `endPosition` 就位，之后朝向 Bait 或玩家。**死亡的统一入口是 `BasicEnemy.Die()`**（protected，生成烟雾并销毁自身），血量走 `Hurt(int)`。
+- 倒戈敌人找目标用 `TargetService.NearestHostileTarget`（返回 Transform，同时考虑原阵营普通敌人和 Boss 本体 / 部位）；`NearestHostileEnemy` 仍只返回 BasicEnemy。
 - 子类：`BasicShooter` → `EnemyBallShooter`、`EnemyPrism`、`EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）、`EnemyDog`（不射击，进入约 3 单位感应范围后蓄力冲刺，优先冲诱饵；冲刺撞敌人造成友伤；碰到墨线按法线反射，有冷却防抖；用 `SensorCollider` 感应）。
 - 敌人在 `OnEnable/OnDisable` 向 `TargetService` 注册；被击杀时发 `CombatEvents.OnEnemyKilled`（飞出范围和清场不发）。
 - 阵营：`BasicEnemy.Faction`（`Enemy` / `Ally`）。倒戈由 `EnemyFaction.Flip(enemy, duration)` 挂组件实现（染红、到时恢复）；子弹和碰撞是否伤玩家统一问 `CombatRules`（`IsFriendlyToPlayer`、`IgnoreHitOn`、`BulletBonusVsEnemy`、`BulletPierce`、`AllyBulletsHome`）。
@@ -94,10 +95,14 @@
 - `PageHud`：页码和倒计时、Boss 名字和血条、翻页遮罩（全部 `raycastTarget = false`）。
 - **课间选路**（`Intermission` + `IntermissionUI`，task/intermission）：PageDirector 在 Awake 时挂到自己身上。第 1–3 页 Boss 死后 "PAGE CLEAR!" 停顿结束 → `Intermission.Run(页)`（暂停、禁用 InkSystem/SkillManager、清敌方子弹，"BREAK TIME" 随机 3 个节点：Snack Shop / Desk Mate / Swap Paper / Nap）→ 等 Desk Mate 给的额外选卡选完 → 才发 `PageTurnStarted`（卷页）。最后一页不出课间。"下一页"修正（敌人 +20%、射手/冲撞偏向、纸面样式、精英概率加成）按页序号记在 Intermission 里，`BeginPage` 调 `ApplyToPage` 套到刷怪设置上；纸面样式通过 `PaperTextureFactory.StyleOverride`。铅笔屑余额 = `RunManager.TotalShavingsCollected` − 已花掉的（不扣经验）。
 - **敌人按页加血 + 精英词缀**（`EnemyPageScaling` + `EliteAffix`）：`BasicEnemy.SpawnInitialized`（第一次 OnEnable，Instantiate 内同步）时生命 += `pageHealthBonus[页]`（默认 0/1/1/2），再按概率挂 `EliteAffix`（第 2 页起 10%，每页 +5%；Bold / Sketchy / Layered / Crayon）。F9 的敌人生命倍率在这之后乘上。从场上敌人 Instantiate 出来的分身（墨渍分裂、Layered 分裂）带序列化标记，不再加血、不再掷词缀；复制来的 `EliteAffix` 在 Awake 里自行还原并移除。精英击杀经验 ×2 走 `RunManager.KillXpMultiplier`。**F7** 循环强制词缀。
+- **Boss 伤害模型**（`Boss/BossDamage.cs` + `PageBoss`，T1 `task/boss-damage-model`）：Boss 本体（`PageBoss`）、部位（`InklingTentacle`、`PencilTurret`）实现 `IBossTarget`（`Zone` Body / Part / WeakPoint、`CanBeHit`、`AimTransform`、`OverlapsLoop`、`TakeBossHit(BossHitInfo)`），启用时登记到 `TargetService`（`RegisterBossTarget`、`CopyBossTargets`）。伤害来源：子弹（`BossDamage.HitByBullet`）、画圈（`InkSystem.ResolveLoop`）、LaserShooter 激光、被墨线反弹（`EnemyDog.InkBounced`）或倒戈的 Dog 冲撞、倒戈墨渍冲撞、直尺激光反射。
+  - 本体：`BodyHealth` / `MaxBodyHealth`，伤害 × `bodyDamageMultiplier`（0.1）最少 `minBodyDamage`（1）；血条（`HealthRatio`）只显示本体。子类实现 `Die`，可重写 `OnBodyDamaged`（表现）、`AcceptBodyHit`（橡皮王的背面判定）、`BodyHittable`（T2 离场时关掉）。
+  - 弱点钩子（T2 用）：`DamageWeakPoint(hit)`（不乘倍率，默认伤害 `WeakPointDamage` = 本体最大血量 × `weakPointDamageFraction` 0.25）、`BossHitZone.WeakPoint`。
+  - 露出弱点事件：`PageBoss.WeakPointExposeRequested(boss, reason)` + `CombatEvents.OnBossWeakPointExposeRequested`；原因 `BossExposeReason`：PartBroken / PartDamage（`partDamageExposeThreshold`，默认 0 = 关）/ DogRams / LaserReflected / BackHits / WallStun。`logWeakPointEvents` 打印到 Console。另有 `PageBoss.Damaged` 事件。
 - Boss 按页配置：`PageConfig.bossId`（默认第 2 页 `Inkling`，第 3 页 `PencilCarrier`，其余 `EraserKing`）→ `BossRegistry.Spawn(id, BossSpawnContext)`。Boss 都继承 `PageBoss`（`DisplayName`、`HealthRatio`、`Enraged`、`Defeated` 事件）；加新 Boss = 继承 `PageBoss` + 在 `BossRegistry` 静态构造里 `Register`。**Shift+F4** 在 `debugJumpPageNumbers`（默认 2、3）里轮流跳到那一页的 Boss；**Shift+数字** 直接跳到第 n 页的 Boss。
-- `Inkling`（第 2 页）：倒扣的墨水瓶停在中上部，4 条触手（`InklingTentacle`，各 10 血）是独立受击部位，每 3 秒从末端吐染黑的 BallShooter 子弹（独立对象池）；触手全断后本体（30 血）才能受伤，每 8 秒喷墨团（`InklingSplat`，只挡视线）、每 10 秒召唤 2 只 Dog。贴图由 `BossDoodle` 程序生成。
-- `PencilCarrier`（第 3 页，task/boss-pencil）：横躺的大铅笔（`PencilDoodle` 程序生成贴图）在纸面上部左右移动，身下 4 个卷笔刀炮台（`PencilTurret`，各 8 血）每 2.5 秒发三棱镜弹（借 Prism 预制体的子弹，走对象池）；炮台全毁前本体无敌。直尺激光（`RulerLaser`）每 10 秒：笔尖朝玩家画 1.5 秒预警线 → 1 秒激光，伤玩家、摧毁经过的炮台、碰墨线反射。第二阶段笔尖朝下、本体 40 血、每 4 秒 5 发扇面、激光 6 秒一次，被反射回来的激光打本体 5 血。激光折线计算在 `Enemy/LaserPath.cs`（EnemyLaser 也改用它）。
-- `EraserKing`：第 1、4 页。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）。
+- `Inkling`（第 2 页）：倒扣的墨水瓶停在中上部，4 条触手（`InklingTentacle`，各 10 血）是独立受击部位，每 3 秒从末端吐染黑的 BallShooter 子弹（独立对象池）；本体 30 血，任何阶段都能受伤（很少）；触手全断进入第二阶段，每 8 秒喷墨团（`InklingSplat`，只挡视线）、每 10 秒召唤 2 只 Dog；被反弹 / 倒戈的 Dog 撞瓶身累计 `dogRamsToExpose`（3）次请求露出弱点。贴图由 `BossDoodle` 程序生成。
+- `PencilCarrier`（第 3 页，task/boss-pencil）：横躺的大铅笔（`PencilDoodle` 程序生成贴图）在纸面上部左右移动，身下 4 个卷笔刀炮台（`PencilTurret`，各 8 血）每 2.5 秒发三棱镜弹（借 Prism 预制体的子弹，走对象池）；本体任何阶段都能受伤（很少）；打掉炮台、反射回来的激光打中本体都请求露出弱点。直尺激光（`RulerLaser`）每 10 秒：笔尖朝玩家画 1.5 秒预警线 → 1 秒激光，伤玩家、摧毁经过的炮台、碰墨线反射。第二阶段笔尖朝下、每 4 秒 5 发扇面、激光 6 秒一次；本体 40 血，被反射回来的激光打本体（两个阶段）原始伤害 5 × 本体倍率。激光折线计算在 `Enemy/LaserPath.cs`（EnemyLaser 也改用它）。
+- `EraserKing`：第 1、4 页。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝；激光、冲撞也按来向判断，画圈不判断）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）；每 12 秒蓄力冲刺，撞到活动范围边缘发晕 2.5 秒（T1 新增）。反弹子弹背面命中累计 5 次、撞墙发晕各请求一次露出弱点。
 
 ### 存档 `Assets/Scripts/Save/`
 - `SaveSystem`（静态）：唯一的存档入口，JSON 存在 `persistentDataPath/save.json`，写入是原子的（`.tmp` 替换，旧文件留 `.bak`）。常用：`Data`、`Coins`、`SetCoins`、`TryBuyShip`、`TryBuySkill`、`TryUpgradeShipStat`、`GetUpgradePrice`、`SelectShip`、`SelectSkill`、`Save`、`DeleteSave`。
@@ -148,7 +153,7 @@
 
 已知问题：
 - 菜单里购买飞船和技能没反应（任务 1）。
-- Boss 不继承 `BasicEnemy`：激光、Dog 冲撞、倒戈敌人都打不到 Boss。
+- Boss 弱点本身（离场、圈弱点）还没做（T2 `task/boss-weakpoint`）；在那之前打 Boss 本体只能靠次数（每次 -1）。
 - 从暂停菜单直接退出时，本局金币不会保存。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
 - 所有模组拿满后，再升级不会弹出卡片。
