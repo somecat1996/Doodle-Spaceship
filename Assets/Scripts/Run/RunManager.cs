@@ -649,6 +649,7 @@ public class RunManager : MonoBehaviour
             if (cb == null) continue;
             cb.ReflectBonusApplied = true; // 复制体不再加成、不再分裂（属性不序列化，Instantiate 不会复制，要手动设）
             cb.SetAlly(bullet.IsAllyBullet, bullet.AllyHoming); // 阵营是非序列化字段，Instantiate 不会复制
+            cb.CopySpeedScaleFrom(bullet); // 计算器 / 修正液怪的慢弹：复制体也保持慢速
             StartCoroutine(RedirectAfterStart(cb, d));
         }
     }
