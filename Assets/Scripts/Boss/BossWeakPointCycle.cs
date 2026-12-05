@@ -22,6 +22,12 @@ using UnityEngine;
 /// </summary>
 public class BossWeakPointCycle : MonoBehaviour
 {
+    /// <summary>Boss 开始离场、准备露出弱点（"它要溜了！"）时触发（新手引导用，T12）。</summary>
+    public static event System.Action<PageBoss> LeaveStarted;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetLeaveStarted() { LeaveStarted = null; }
+
     public enum State { Present, LeaveWarning, Leaving, Away, Result, ReturnWarning, Returning }
 
     public State Current { get { return state; } }
@@ -102,6 +108,7 @@ public class BossWeakPointCycle : MonoBehaviour
         weakPointPos = ClampToArea(aim != null ? (Vector2)aim.position : (Vector2)homePosition);
         weakPointLook = boss.WeakPointLookFor(reason);
         Banner(Loc.Get("boss.wp.leaving"), cfg.leaveWarning + cfg.leaveDuration);
+        if (LeaveStarted != null) LeaveStarted(boss);
         if (boss.logWeakPointEvents) Debug.Log("[Boss] " + boss.DisplayName + " weak point: leaving (" + reason + ")");
     }
 

@@ -340,6 +340,8 @@ public static class SaveSystem
         if (d.activeSkill == null) d.activeSkill = "";
         d.language = Loc.Normalize(d.language); // 旧存档没有 language → 中文
         if (d.settings == null) d.settings = new SettingsSave(); // 旧存档没有设置 → 默认值
+        if (d.tutorial == null) d.tutorial = new TutorialSave(); // 旧存档没有引导进度 → 从头开始
+        if (d.tutorial.basicStep < 0) d.tutorial.basicStep = 0;
         d.settings.masterVolume = Mathf.Clamp01(d.settings.masterVolume);
         d.settings.musicVolume = Mathf.Clamp01(d.settings.musicVolume);
         d.settings.sfxVolume = Mathf.Clamp01(d.settings.sfxVolume);
