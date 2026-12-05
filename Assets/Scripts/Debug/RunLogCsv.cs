@@ -79,7 +79,8 @@ public static class RunLogCsv
             header.Add("page" + i + "_bossAt");
         }
         header.AddRange(new[] { "finalLevel", "levelUps", "modCount", "mods",
-            "kills", "killsByReflected", "killsByLoop", "killsByEnemyBullet", "killsByAllyBullet", "killsByOther" });
+            "kills", "killsByReflected", "killsByLoop", "killsByEnemyBullet", "killsByAllyBullet", "killsByOther",
+            "alliesTurned", "killsByAlly", "allyDamageToEnemies", "allyDamageToBoss", "allyBursts", "allyBurstHits" });
         foreach (string k in killTypes) header.Add("kill_" + k);
         header.Add("damageTaken");
         header.Add("hitsTaken");
@@ -125,6 +126,12 @@ public static class RunLogCsv
             row.Add(I(r.killsByEnemyBullet));
             row.Add(I(r.killsByAllyBullet));
             row.Add(I(r.killsByOther));
+            row.Add(I(r.alliesTurned));
+            row.Add(I(r.killsByAlly));
+            row.Add(I(r.allyDamageToEnemies));
+            row.Add(I(r.allyDamageToBoss));
+            row.Add(I(r.allyBursts));
+            row.Add(I(r.allyBurstHits));
             foreach (string k in killTypes) row.Add(I(Lookup(r.killsByType, k)));
             row.Add(I(r.damageTaken));
             row.Add(I(r.hitsTaken));
