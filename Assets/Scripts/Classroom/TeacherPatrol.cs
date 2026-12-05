@@ -190,6 +190,8 @@ public class TeacherPatrol : MonoBehaviour
     public void Suspend()
     {
         suspendCount++;
+        // 挂起时（Boss 出场前 / Boss 战）已排队、还没落地的粉笔擦一并取消；正在进行的张望在 Update 里中止
+        if (strike != null) strike.CancelAll();
     }
 
     /// <summary>解除一次挂起。</summary>
