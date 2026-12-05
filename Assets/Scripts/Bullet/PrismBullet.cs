@@ -13,6 +13,8 @@ public class PrismBullet : BasicBullet
         CaptureBaseStats();
         player = TargetService.Player;
         rigidbody2D = GetComponent<Rigidbody2D>();
+        // 新建实例在 Start 之前就被 Redirect 过（图钉怪爆开、分裂复制体）：保持那个方向和激活状态，不再瞄玩家
+        if (reflected) return;
         activate = false;
         lifeTimer = 0;
         if (ally)
