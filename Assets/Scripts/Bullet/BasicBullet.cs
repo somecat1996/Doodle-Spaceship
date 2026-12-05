@@ -140,9 +140,14 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
                 if (e != null && e.IsAlly) return;
             }
             // 穿透（局内模组 Bleed Through）：还有穿透次数时不销毁，敌人照常在自己的回调里扣血
+            // 同一个敌人身上的多个碰撞体（课本骑士的圆 + 书本方框、墨水瓶触手）只算一次穿透
+            Object pierceKey = collision.GetComponentInParent<BasicEnemy>();
+            if (pierceKey == null) pierceKey = collision.transform.root;
+            if (piercedCount > 0 && pierceKey == lastPierced) return;
             if (piercedCount < CombatRules.BulletPierce)
             {
                 piercedCount++;
+                lastPierced = pierceKey;
                 return;
             }
             Die();
@@ -212,6 +217,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         ally = false;
         allyHoming = false;
         piercedCount = 0;
+        lastPierced = null;
         Grazed = false;
         ReflectBonusApplied = false;
         StraightDoubled = false;
@@ -237,6 +243,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     protected bool ally;         // 策反敌人射出的子弹：只打原阵营敌人，不伤玩家
     protected bool allyHoming;   // 策反子弹是否追踪敌人（Red Ink）
     int piercedCount;            // 已穿透的敌人数
+    Object lastPierced;          // 最近一次穿透的敌人（同一敌人的多个碰撞体不重复计数）
 
     /// <summary>是否是策反敌人射出的子弹（不伤玩家）。</summary>
     public bool IsAllyBullet { get { return ally; } }
