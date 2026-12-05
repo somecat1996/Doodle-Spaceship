@@ -57,6 +57,8 @@ public class MenuController : MonoBehaviour
         LanguageToggle.Create(wallet != null ? wallet.canvas : null);
         // 设置按钮（T11，语言按钮下面；切换语言重新加载后自动重新打开设置面板）
         SettingsPanel.CreateMenuButton(wallet != null ? wallet.canvas : null);
+        // 涂鸦图鉴按钮（T14，设置按钮下面）
+        CodexPanel.CreateMenuButton(wallet != null ? wallet.canvas : null);
     }
 
     // 调试：左键按下时打印 UI 射线命中的前几个对象（只在 debugLog 打开时）

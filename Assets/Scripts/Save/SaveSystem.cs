@@ -342,6 +342,10 @@ public static class SaveSystem
         if (d.settings == null) d.settings = new SettingsSave(); // 旧存档没有设置 → 默认值
         if (d.tutorial == null) d.tutorial = new TutorialSave(); // 旧存档没有引导进度 → 从头开始
         if (d.tutorial.basicStep < 0) d.tutorial.basicStep = 0;
+        if (d.codex == null) d.codex = new CodexSave(); // 旧存档没有图鉴 → 全部未解锁
+        if (d.codex.enemies == null) d.codex.enemies = new System.Collections.Generic.List<CodexEnemySave>();
+        if (d.codex.mods == null) d.codex.mods = new System.Collections.Generic.List<string>();
+        d.codex.enemies.RemoveAll(e => e == null || string.IsNullOrEmpty(e.key));
         d.settings.masterVolume = Mathf.Clamp01(d.settings.masterVolume);
         d.settings.musicVolume = Mathf.Clamp01(d.settings.musicVolume);
         d.settings.sfxVolume = Mathf.Clamp01(d.settings.sfxVolume);
