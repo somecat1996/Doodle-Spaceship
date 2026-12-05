@@ -73,6 +73,12 @@
 - 阵营：`BasicEnemy.Faction`（`Enemy` / `Ally`）。倒戈由 `EnemyFaction.Flip(enemy, duration)` 挂组件实现（染红、到时恢复）；子弹和碰撞是否伤玩家统一问 `CombatRules`（`IsFriendlyToPlayer`、`IgnoreHitOn`、`BulletBonusVsEnemy`、`BulletPierce`、`AllyBulletsHome`）。
 - 预制体：`Assets/Prefabs/Enemy/` 下有 BallShooter、Prism、SpreadShooter、LaserShooter、Eraser、InkShield、Dog（以及测试用的 TestShooter）。
 
+### 第三批敌人 `Assets/Scripts/Enemy/Batch3/`（T13）
+- `Batch3Enemies` 代码生成模板（同第二批的做法，`ExtraEnemyRoster.Merge` 追加）；公共基类 `Batch3Enemy`（游走、受击、`FireStraight`）。
+- 修正液怪 `EnemyWhiteOut` + `WhiteOutPuddle`（对象池；`InkSystem` 每帧查 `WhiteOutPuddle.BlocksDrawing`）；计算器 `EnemyCalculator`（3×5 数字点阵）；胶水怪 `EnemyGlueStick` + `GlueTrail`（全场胶水点管理器：`PlayerController.Glue`、`BasicBullet.Slow`、倒戈胶水在 LateUpdate 里缩回敌人位移）。
+- 只从第 2 页出现：`SpawnSettings.MinPage`，`PageConfig.BuildSpawnSettings(base, pageIndex)` 把之前页的权重置 0。
+- 子弹新接口：`BasicBullet.LaunchStraight(dir, speedMult)`：固定方向、固定倍速、立即激活（不算反弹）。
+
 ### 子弹 `Assets/Scripts/Bullet/`
 - `BasicBullet`：追踪 Bait 或玩家，`lifeTimer` 到期后直线飞。离开发射者的碰撞体后才激活（tag 变成 `Bullet`），之后碰到 Enemy、Player 或 Bait 就销毁，敌人在自己的碰撞回调里扣血（友伤）。
   - 墨线钩子：`Reflect(normal, lockTime)`、`IsReflected`、`IsReflectLocked()`；`Die()` 是 public。反弹时发 `CombatEvents.OnBulletReflected`。
@@ -184,6 +190,7 @@
 | T10 | `task/ally-expansion` | 敌人倒戈扩充：每种敌人的倒戈行为、统一标记、上限 4、结束时墨水爆开、3 张倒戈模组、倒戈统计 | 第 28 节 |
 | T11 | `task/settings-menu` | 设置菜单（主菜单 + 暂停菜单）：主音量、震屏强度、全屏、语言，存进存档 | 第 29 节 |
 | T12 | `task/tutorial-hints` | 新手引导：第 1 页逐步便利贴提示 + 弱点 / 倒戈情境提示，设置里可重置 | 第 30 节 |
+| T13 | `task/enemies-batch3` | 第三批敌人：修正液怪、计算器怪、胶水怪（第 2 页起），含倒戈行为 | 第 31 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
 
