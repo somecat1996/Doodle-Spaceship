@@ -44,6 +44,10 @@
 ### 新手引导 `Pages/TutorialHints.cs`（T12）
 - Main 场景自动创建 `[Tutorial]`。进度在存档 `SaveData.tutorial`（`basicStep`、`weakPointSeen`、`allySeen`）。监听 CombatEvents、`SkillManager.SkillUsed`、`TeacherPatrol.OnPatrolWarning`、`BossWeakPointCycle.LeaveStarted`（T12 新加的两个静态事件）。在设置面板注册"重置新手引导"。
 
+### 涂鸦图鉴 `Core/CodexData.cs`、`Run/CodexTracker.cs`、`Menu/CodexPanel.cs`（T14）
+- 存档 `SaveData.codex`（`enemies`：key + kills + turned；`mods`：拿到过的 RunMod.id）。敌人 key = 预制体名（小墨渍算 InkBlot）或 `Boss:类型名`；目录在 `CodexData.EnemyKeys`，**新加敌人要加进去并在 LocTable 加 `codex.<key>.name/.desc`**。
+- `CodexTracker`（Main 场景自动创建）记遇到 / 击杀 / 倒戈 / 模组，一局结束、离开场景、关游戏时写盘；第一次遇到某种敌人时把它最大的精灵存成 `persistentDataPath/codex/<key>.png`，菜单读这张图。
+
 ### 字体和本地化 `Assets/Scripts/Core/`（T3）
 - `UIFont`：`UIFont.Default` = 内置 `LegacyRuntime.ttf`。进场景时自动创建 `[UIFont]`（DontDestroyOnLoad），每次加载场景扫一遍全部 Text（含未激活），之后每 `UIFont.sweepInterval`（0.5 秒，实时）扫新出现的 Text：换字体，第一次碰到时按 `LocTable.StaticTexts` 把场景里写死的英文（Buy / Select / Game Over / 技能说明等，区分大小写）换成当前语言。
 - `Loc`：`Get(key[, fallback])`、`Format(key, args)`、`FormatOr`、`En(key)`（英文，日志用）、`BossName(boss)`（`boss.<类型名>`）、`Language` / `IsChinese` / `SetLanguage` / `ToggleLanguage`、事件 `LanguageChanged`。查找顺序：当前语言 → 英文 → fallback → key（并警告一次）。
@@ -191,6 +195,7 @@
 | T11 | `task/settings-menu` | 设置菜单（主菜单 + 暂停菜单）：主音量、震屏强度、全屏、语言，存进存档 | 第 29 节 |
 | T12 | `task/tutorial-hints` | 新手引导：第 1 页逐步便利贴提示 + 弱点 / 倒戈情境提示，设置里可重置 | 第 30 节 |
 | T13 | `task/enemies-batch3` | 第三批敌人：修正液怪、计算器怪、胶水怪（第 2 页起），含倒戈行为 | 第 31 节 |
+| T14 | `task/codex` | 涂鸦图鉴：敌人 / 模组 / 装备，遇到才解锁，敌人有累计击杀和倒戈次数 | 第 32 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
 
