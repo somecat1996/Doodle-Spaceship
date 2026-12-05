@@ -17,6 +17,7 @@ public class SaveData
     public string activeShip = "";
     public string activeSkill = "";   // 空字符串 = 未选择技能
     public string language = "zh-CN"; // 界面语言：zh-CN / en（旧存档没有这个字段 → 默认中文，见 Loc）
+    public SettingsSave settings = new SettingsSave(); // 设置（T11，旧存档没有 → 默认值，见 GameSettings）
     public List<ShipSave> ships = new List<ShipSave>();
     public List<SkillSave> skills = new List<SkillSave>();
 
@@ -35,6 +36,17 @@ public class SaveData
             if (skills[i] != null && skills[i].name == name) return skills[i];
         return null;
     }
+}
+
+/// <summary>玩家设置（T11，GameSettings 读写）。</summary>
+[Serializable]
+public class SettingsSave
+{
+    public float masterVolume = 1f;
+    public float musicVolume = 1f;     // 目前没有音乐，先存着
+    public float sfxVolume = 1f;       // 目前没有音效，先存着
+    public float shake = 1f;           // 震屏强度 0~1
+    public int fullscreen = -1;        // -1 = 没设置过（不改窗口模式），0 = 窗口，1 = 全屏
 }
 
 /// <summary>一项可升级的属性：最终值 = baseValue + upgrade × level。</summary>

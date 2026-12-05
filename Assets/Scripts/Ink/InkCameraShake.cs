@@ -19,6 +19,7 @@ public class InkCameraShake : MonoBehaviour
     /// <summary>开始一次震动。若已在震动，取较强的一次。</summary>
     public void Shake(float amp, float dur)
     {
+        amp = GameSettings.Shake(amp); // 设置里的震屏强度（T11）
         if (amp <= 0f || dur <= 0f) return;
         float remainAmp = timer < duration ? amplitude * Decay() : 0f;
         if (amp >= remainAmp)

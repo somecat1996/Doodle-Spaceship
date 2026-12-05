@@ -193,7 +193,7 @@ public class BossWeakPointCycle : MonoBehaviour
 
     void Shake(Vector3 center)
     {
-        Vector2 s = Random.insideUnitCircle * Mathf.Max(0f, cfg.warningShake);
+        Vector2 s = Random.insideUnitCircle * GameSettings.Shake(Mathf.Max(0f, cfg.warningShake));
         boss.transform.position = center + new Vector3(s.x, s.y, 0f);
     }
 
