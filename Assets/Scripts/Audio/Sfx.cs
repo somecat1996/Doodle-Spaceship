@@ -254,6 +254,9 @@ public class Sfx : MonoBehaviour
             return;
         }
 
+        // Esc 暂停中（AudioListener.pause）请求的普通音效不播：否则会被挂起、继续游戏时才突然响
+        if (AudioListener.pause) return;
+
         // 限流：同时最多几个（超过时抢掉同名里最早的那个）
         int same = 0, oldestSame = -1;
         for (int i = 0; i < pool.Length; i++)
