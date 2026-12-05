@@ -320,7 +320,7 @@ public class HitFeedback : MonoBehaviour
     /// <summary>敌人身后的墨色剪影（描边加粗）；同一帧同一个敌人只闪一次。</summary>
     void Flash(BasicEnemy e, SpriteRenderer r)
     {
-        if (e == null || r == null) return;
+        if (e == null || r == null || !r.enabled || !r.gameObject.activeInHierarchy) return;
         FeedbackSettings s = settings;
         int id = e.GetInstanceID();
         int f;
@@ -355,7 +355,7 @@ public class HitFeedback : MonoBehaviour
         float bestArea = 0f;
         foreach (SpriteRenderer r in e.GetComponentsInChildren<SpriteRenderer>())
         {
-            if (r == null || r.sprite == null || r.GetComponent<AllyVisualPiece>() != null) continue;
+            if (r == null || r.sprite == null || !r.enabled || r.GetComponent<AllyVisualPiece>() != null) continue;
             Vector3 size = r.bounds.size;
             float area = size.x * size.y;
             if (area > bestArea) { bestArea = area; best = r; }
