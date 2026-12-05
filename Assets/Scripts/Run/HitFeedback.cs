@@ -50,12 +50,14 @@ public class HitFeedback : MonoBehaviour
     static float stopUntil;
     static float stopScale;
     static int lastStopFrame = -1;
+    static float lastStopEnd = -999f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         stopping = false;
         lastStopFrame = -1;
+        lastStopEnd = -999f;
         Instance = null;
     }
 
@@ -351,6 +353,7 @@ public class HitFeedback : MonoBehaviour
     void RequestHitStop(FeedbackSettings s)
     {
         if (s.hitStopDuration <= 0f || Time.frameCount == lastStopFrame || stopping) return;
+        if (Time.unscaledTime - lastStopEnd < Mathf.Max(0f, s.hitStopCooldown)) return; // 连续击杀：顿完要隔一会儿才再顿
         if (!Mathf.Approximately(Time.timeScale, 1f)) return; // 暂停、选卡、课间、卷页时不顿
         GameController gc = TargetService.GameController;
         if (gc != null && (gc.IsPaused || gc.IsEnded)) return;
@@ -368,6 +371,7 @@ public class HitFeedback : MonoBehaviour
     {
         if (!stopping) return;
         stopping = false;
+        lastStopEnd = Time.unscaledTime;
         if (Mathf.Approximately(Time.timeScale, stopScale)) Time.timeScale = 1f; // 期间被别人改过就不动
     }
 
