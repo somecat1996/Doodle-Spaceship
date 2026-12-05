@@ -97,6 +97,10 @@ public class PageDirector : MonoBehaviour
     [Tooltip("Boss 相对原预制体的放大倍数")]
     public float bossScaleMultiplier = 3f;
 
+    [Header("老师")]
+    [Tooltip("普通阶段剩余不到这么多秒时挂起老师巡视（不再开始新的张望，已排队的粉笔擦取消），直到 Boss 战结束翻页后恢复。0 = 清场阶段开始时才挂起")]
+    public float teacherQuietBeforeBoss = 8f;
+
     [Header("翻页")]
     [Tooltip("Boss 死后停顿多久再翻页（秒）")]
     public float pageClearPause = 1.5f;
@@ -220,6 +224,8 @@ public class PageDirector : MonoBehaviour
         {
             case PagePhase.Normal:
                 PhaseTimeLeft -= dt;
+                // Boss 出场前一段时间老师不巡视（Lin 12-05 决定：免得 Boss 入场时板擦还在落）
+                if (PhaseTimeLeft <= Mathf.Max(0f, teacherQuietBeforeBoss)) SuspendTeacher();
                 if (PhaseTimeLeft <= 0f)
                 {
                     PhaseTimeLeft = 0f;
@@ -293,6 +299,7 @@ public class PageDirector : MonoBehaviour
         clearCheckTimer = 0f;
         gc.SpawningEnabled = false;
         gc.ShowSpawnerIdle();
+        SuspendTeacher(); // 清场阶段起老师就不巡视（F4 / Shift+数字跳 Boss 也会走这里）
         hud.ShowBanner(Loc.Get("banner.boss_incoming"), 2f, bossBannerColor);
     }
 
