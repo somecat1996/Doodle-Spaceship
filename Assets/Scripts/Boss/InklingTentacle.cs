@@ -167,7 +167,7 @@ public class InklingTentacle : MonoBehaviour, Damage, IBossTarget
         if (aimPoint != null) aimPoint.position = pts[Mathf.RoundToInt(0.6f * (Points - 1))];
 
         // 碰撞体沿触手均匀分布，末端那个最靠外（墨点子弹从这里吐出，离开它后才会激活）
-        bool on = !Broken && extension >= 0.5f;
+        bool on = !Broken && extension >= 0.5f && !owner.IsAway; // Boss 离场期间碰撞体保持关闭（弱点流程关掉后这里不能再打开）
         for (int i = 0; i < ColliderCount; i++)
         {
             float s = (float)(i + 1) / ColliderCount;
