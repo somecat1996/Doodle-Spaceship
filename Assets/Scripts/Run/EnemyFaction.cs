@@ -32,17 +32,17 @@ public class EnemyFaction : MonoBehaviour
     /// <summary>当前是否处于倒戈状态（AllyVisualPiece 用来判断自己是否该存在）。</summary>
     public bool Active { get { return enabled && enemy != null && enemy.IsAlly; } }
 
-    /// <summary>把敌人策反 duration 秒；已经是 Ally 时刷新为两者中较长的时间。</summary>
-    public static EnemyFaction Flip(BasicEnemy e, float duration)
+    /// <summary>把敌人策反 duration 秒；已经是 Ally 时刷新为两者中较长的时间。inherited = true 表示继承来的倒戈（墨渍分裂出的小墨渍），不算一次新的倒戈事件。</summary>
+    public static EnemyFaction Flip(BasicEnemy e, float duration, bool inherited = false)
     {
         if (e == null || duration <= 0f || e.health <= 0) return null;
         EnemyFaction f = e.GetComponent<EnemyFaction>();
         if (f == null) f = e.gameObject.AddComponent<EnemyFaction>();
-        f.Begin(e, duration);
+        f.Begin(e, duration, inherited);
         return f;
     }
 
-    void Begin(BasicEnemy e, float duration)
+    void Begin(BasicEnemy e, float duration, bool inherited)
     {
         bool wasAlly = enabled && enemy == e && e.Faction == Faction.Ally && renderers != null;
         enemy = e;
@@ -60,7 +60,7 @@ public class EnemyFaction : MonoBehaviour
             enemy.Faction = Faction.Ally;
             enabled = true;
             CreateVisuals();
-            CombatEvents.RaiseEnemyTurned(enemy);
+            if (!inherited) CombatEvents.RaiseEnemyTurned(enemy); // 继承来的不重复计数（图鉴、统计、教程）
         }
         enemy.Faction = Faction.Ally;
         enabled = true;

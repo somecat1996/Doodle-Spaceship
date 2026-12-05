@@ -271,7 +271,7 @@ public class EnemyInkBlot : BasicEnemy
             child.SetPosition(transform.position + dir * splitSpread);
             // Instantiate 会把 EnemyFaction 组件也复制过去，但它的运行时状态不会复制：按父体剩余时间重新倒戈
             // （复用复制来的组件；父体不是倒戈状态时，复制来的组件下一帧会自行 End 并停用）
-            if (allyRemaining > 0f) EnemyFaction.Flip(child, allyRemaining);
+            if (allyRemaining > 0f) EnemyFaction.Flip(child, allyRemaining, true);
         }
         Die(true);
     }
