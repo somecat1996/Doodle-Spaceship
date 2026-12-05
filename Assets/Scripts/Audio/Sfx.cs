@@ -372,7 +372,10 @@ public class Sfx : MonoBehaviour
         if (!Input.GetMouseButtonDown(0)) return;
         EventSystem es = EventSystem.current;
         if (es == null) return;
-        if (RunManager.Instance != null && RunManager.Instance.IsChoosing) return;
+        GameController gc = TargetService.GameController;
+        bool pauseMenu = gc != null && gc.IsPaused;
+        // 选卡时点卡片由 card_pick 代替；但选卡中按 Esc 打开的暂停菜单照常有按钮声
+        if (RunManager.Instance != null && RunManager.Instance.IsChoosing && !pauseMenu) return;
         if (uiPointer == null || uiPointerOwner != es)
         {
             uiPointer = new PointerEventData(es);
