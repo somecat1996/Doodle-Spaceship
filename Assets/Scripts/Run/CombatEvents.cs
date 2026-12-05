@@ -61,6 +61,24 @@ public static class CombatEvents
     /// <summary>倒戈结束时墨水爆开。参数：爆开的敌人、位置、炸到的目标数（敌人 + Boss 目标）。</summary>
     public static event Action<BasicEnemy, Vector2, int> OnAllyBurst;
 
+    // ---------------- T16：只给音效 / 表现用的事件 ----------------
+
+    /// <summary>降落的敌人落地。参数：落点。</summary>
+    public static event Action<Vector3> OnEnemyLanded;
+
+    /// <summary>老师的粉笔擦落地（伤害结算前）。参数：落点。</summary>
+    public static event Action<Vector2> OnTeacherStrikeImpact;
+
+    public static void RaiseEnemyLanded(Vector3 position)
+    {
+        if (OnEnemyLanded != null) OnEnemyLanded(position);
+    }
+
+    public static void RaiseTeacherStrikeImpact(Vector2 position)
+    {
+        if (OnTeacherStrikeImpact != null) OnTeacherStrikeImpact(position);
+    }
+
     public static void RaiseEnemyTurned(BasicEnemy e)
     {
         if (OnEnemyTurned != null) OnEnemyTurned(e);

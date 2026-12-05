@@ -187,7 +187,7 @@ public class SettingsPanel : MonoBehaviour
         dim.color = DimColor;
 
         int extra = ExtraButtons.Count;
-        int rows = 4 + extra; // 主音量、震屏、全屏、语言 + 额外按钮
+        int rows = 6 + extra; // 主音量、音乐、音效、震屏、全屏、语言 + 额外按钮
         float height = 120f + rows * RowHeight + 110f;
 
         GameObject p = new GameObject("Paper", typeof(RectTransform));
@@ -208,6 +208,8 @@ public class SettingsPanel : MonoBehaviour
         y -= 84f;
 
         SliderRow(ref y, "settings.master", () => GameSettings.MasterVolume, v => { GameSettings.SetMasterVolume(v, false); dirty = true; });
+        SliderRow(ref y, "settings.music", () => GameSettings.MusicVolume, v => { GameSettings.SetMusicVolume(v, false); dirty = true; });
+        SliderRow(ref y, "settings.sfx", () => GameSettings.SfxVolume, v => { GameSettings.SetSfxVolume(v, false); dirty = true; });
         SliderRow(ref y, "settings.shake", () => GameSettings.ShakeScale, v => { GameSettings.SetShake(v, false); dirty = true; });
         ToggleRow(ref y, "settings.fullscreen", () => GameSettings.Fullscreen, v => GameSettings.SetFullscreen(v));
         LanguageRow(ref y);

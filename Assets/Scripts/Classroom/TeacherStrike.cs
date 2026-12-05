@@ -264,6 +264,7 @@ public class TeacherStrike : MonoBehaviour
     /// <summary>粉笔擦落地：结算圈内的伤害，并震屏。</summary>
     public void Impact(Vector2 center, float radius)
     {
+        CombatEvents.RaiseTeacherStrikeImpact(center); // T16 音效
         // 玩家
         Transform p = TargetService.PlayerTransform;
         if (p != null && playerDamage > 0 && Vector2.Distance(p.position, center) <= radius)

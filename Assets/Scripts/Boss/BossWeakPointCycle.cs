@@ -25,8 +25,16 @@ public class BossWeakPointCycle : MonoBehaviour
     /// <summary>Boss 开始离场、准备露出弱点（"它要溜了！"）时触发（新手引导用，T12）。</summary>
     public static event System.Action<PageBoss> LeaveStarted;
 
+    /// <summary>弱点流程的关键阶段（T16 音效用）：LeaveWarning（要溜了）、Result（参数 hit = 圈中弱点）、ReturnWarning（要回来了）。</summary>
+    public static event System.Action<PageBoss, State, bool> PhaseChanged;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetLeaveStarted() { LeaveStarted = null; }
+    static void ResetLeaveStarted() { LeaveStarted = null; PhaseChanged = null; }
+
+    static void RaisePhase(PageBoss b, State s, bool hit)
+    {
+        if (PhaseChanged != null) PhaseChanged(b, s, hit);
+    }
 
     public enum State { Present, LeaveWarning, Leaving, Away, Result, ReturnWarning, Returning }
 
@@ -109,6 +117,7 @@ public class BossWeakPointCycle : MonoBehaviour
         weakPointLook = boss.WeakPointLookFor(reason);
         Banner(Loc.Get("boss.wp.leaving"), cfg.leaveWarning + cfg.leaveDuration);
         if (LeaveStarted != null) LeaveStarted(boss);
+        RaisePhase(boss, State.LeaveWarning, false);
         if (boss.logWeakPointEvents) Debug.Log("[Boss] " + boss.DisplayName + " weak point: leaving (" + reason + ")");
     }
 
@@ -257,6 +266,7 @@ public class BossWeakPointCycle : MonoBehaviour
             weakPoint = null; // 结果动画结束后自行销毁
         }
         Banner(Loc.Get(bannerKey), Mathf.Max(0.6f, cfg.resultPause + 0.4f));
+        RaisePhase(boss, State.Result, hit);
         if (boss.logWeakPointEvents) Debug.Log("[Boss] " + boss.DisplayName + " weak point: " + (hit ? "hit" : bannerKey));
     }
 
@@ -265,6 +275,7 @@ public class BossWeakPointCycle : MonoBehaviour
         state = State.ReturnWarning;
         timer = 0f;
         Banner(Loc.Get("boss.wp.returning"), cfg.returnWarning + cfg.returnDuration);
+        RaisePhase(boss, State.ReturnWarning, false);
         // 回场位置的标记（红色虚线圈，大小按 Boss 尺寸）
         GameObject m = new GameObject("BossReturnMarker");
         m.transform.position = new Vector3(homePosition.x, homePosition.y, 0f);
