@@ -15,7 +15,6 @@ public class RunUI : MonoBehaviour
 
     public static Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
     public const int SortingOrder = 300;              // 高于墨水 HUD（50）
-    public const string FontName = "MEllybO0_fONt";
 
     static readonly Color InkColor = new Color(0.08f, 0.12f, 0.38f, 1f);
     static readonly Color BarBack = new Color(1f, 1f, 1f, 0.55f);
@@ -72,9 +71,7 @@ public class RunUI : MonoBehaviour
 
     static Font FindFont()
     {
-        foreach (Font f in Resources.FindObjectsOfTypeAll<Font>())
-            if (f != null && f.name == FontName) return f;
-        return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return UIFont.Default; // 运行时 UI 统一用 Unity 自带字体（见 UIFont）
     }
 
     // ---------------- 顶部经验条 ----------------
@@ -144,7 +141,7 @@ public class RunUI : MonoBehaviour
         if (owner.Level != lastLevel)
         {
             lastLevel = owner.Level;
-            levelText.text = "LV " + owner.Level;
+            levelText.text = Loc.Format("run.lv", owner.Level);
             shownRatio = 0f; // 升级后从头涨
         }
         shownRatio = Mathf.MoveTowards(shownRatio, ratio, Time.unscaledDeltaTime * 2f);
@@ -175,7 +172,7 @@ public class RunUI : MonoBehaviour
         choiceRoot = root.gameObject;
 
         Text title = NewText("Title", root, 72, TextAnchor.MiddleCenter);
-        title.text = "LEVEL UP!";
+        title.text = Loc.Get("run.level_up");
         title.color = Color.white;
         RectTransform tr = title.rectTransform;
         tr.anchorMin = tr.anchorMax = new Vector2(0.5f, 0.5f);
@@ -222,8 +219,8 @@ public class RunUI : MonoBehaviour
     void UpdateSubtitle()
     {
         int more = owner != null ? owner.PendingLevelUps - 1 : 0;
-        string main = string.IsNullOrEmpty(subtitleOverride) ? "Pick one sticky note" : subtitleOverride;
-        subtitleText.text = more > 0 ? main + "  (+" + more + " more)" : main;
+        string main = string.IsNullOrEmpty(subtitleOverride) ? Loc.Get("run.pick_one") : subtitleOverride;
+        subtitleText.text = more > 0 ? Loc.Format("run.more", main, more) : main;
     }
 
     GameObject BuildCard(RunMod mod, int index, Vector2 pos, float tilt, RunStats stats)
@@ -278,7 +275,7 @@ public class RunUI : MonoBehaviour
             badgeImg.color = SlotBadgeColor;
             badgeImg.raycastTarget = false;
             Text slot = NewText("SlotText", badge, 24, TextAnchor.MiddleCenter);
-            slot.text = mod.slotLabel;
+            slot.text = mod.SlotLabelText;
             slot.color = NoteYellow;
             RectTransform srt = slot.rectTransform;
             srt.anchorMin = Vector2.zero;
@@ -295,7 +292,7 @@ public class RunUI : MonoBehaviour
         Place(desc.rectTransform, new Vector2(0f, -150f), new Vector2(280f, 110f), new Vector2(0.5f, 1f));
 
         Text tags = NewText("Tags", card, 22, TextAnchor.LowerLeft);
-        tags.text = string.Join(" / ", mod.tags).ToUpperInvariant();
+        tags.text = string.Join(" / ", System.Array.ConvertAll(mod.tags, RunMod.TagText));
         tags.color = new Color(InkColor.r, InkColor.g, InkColor.b, 0.6f);
         Place(tags.rectTransform, new Vector2(18f, 14f), new Vector2(200f, 34f), new Vector2(0f, 0f));
 
@@ -365,7 +362,6 @@ public class RunUI : MonoBehaviour
         if (anchor != null)
         {
             t = NewText("RunSummary", anchor.transform, Mathf.Max(20, Mathf.RoundToInt(anchor.fontSize * 0.5f)), TextAnchor.UpperCenter);
-            if (anchor.font != null) t.font = anchor.font;
             t.color = anchor.color;
             RectTransform rt = t.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);

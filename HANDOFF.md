@@ -11,7 +11,8 @@
   - 墨线消耗墨水，墨水随时间恢复；每笔有留存时间，到时淡出。
 - 飞船实时跟随鼠标。**右键**释放当前技能（Bait 诱饵 / Shield 护盾 / Invensible 无敌）。（12 月 3 日起左右键互换，之前是右键画线、左键技能。）
 - 一局 = 4 页纸，每页普通阶段 2:30，之后出 Boss；击杀掉铅笔屑，升级时三选一模组；老师会不定期巡视。
-- 字体 `MEllybO0_fONt` 只有 ASCII 字符，所以**游戏内文字一律用英文**。
+- 运行时 UI 统一用 Unity 自带字体 `LegacyRuntime.ttf`（`UIFont.Default`），中文靠系统字体回退。手写体 `MEllybO0_fONt` 不再用于 UI（T3）。
+- **玩家可见文字走本地化表**（`Loc.Get("key")`，表在 `Core/LocTable.cs`），语言 zh-CN（默认）/ en，存在存档里，菜单右上角切换（T3）。
 - 仓库：`main` 分支；git 历史从"基线"提交 `86cb794` 开始。
 
 ## 2. 已做的决定
@@ -27,13 +28,21 @@
 | 墨线层 | 墨线放在 Ignore Raycast 层（layer 2），避免触发 Cinemachine 碰撞震屏 |
 | Dog 已还原 | 接入刷怪，冲刺能被墨线反射 |
 | Boss 伤害模型（T1） | Boss 不继承 BasicEnemy，本体和部位都实现 `IBossTarget` 统一受伤；本体伤害 × 0.1（最少 1），部位正常伤害；被击败只看本体 |
-| **只用英文** | 游戏内文字暂时只用英文；代码注释用中文 |
+| **中英双语，默认中文** | 玩家可见文字走 `Loc` 本地化表（中文、英文都要填）；日志、存档记录、调参面板仍用英文；代码注释用中文（T3） |
+| 标准字体 | 运行时 UI 一律 `UIFont.Default`（LegacyRuntime.ttf），场景 / 预制体里的 Text 由 `UIFont` 运行时覆盖，不改 YAML（T3） |
 | 技能不扣金币 | 技能释放只看冷却；技能的购买（解锁）价格不变 |
 | **左键画线、右键技能** | 12 月 3 日互换。鼠标在可点击的 UI（按钮）上、暂停或选卡时按下左键不会落笔，要松开后再按 |
 | 存档只走 SaveSystem | `data.xml` 只作为只读的默认模板，运行时不再写 XML |
 | 新对象用代码创建 | 新系统大多用 `[RuntimeInitializeOnLoadMethod]` 在 `Main` 场景自动创建，尽量不改场景和预制体 |
 
 ## 3. 当前系统一览
+
+### 字体和本地化 `Assets/Scripts/Core/`（T3）
+- `UIFont`：`UIFont.Default` = 内置 `LegacyRuntime.ttf`。进场景时自动创建 `[UIFont]`（DontDestroyOnLoad），每次加载场景扫一遍全部 Text（含未激活），之后每 `UIFont.sweepInterval`（0.5 秒，实时）扫新出现的 Text：换字体，第一次碰到时按 `LocTable.StaticTexts` 把场景里写死的英文（Buy / Select / Game Over / 技能说明等，区分大小写）换成当前语言。
+- `Loc`：`Get(key[, fallback])`、`Format(key, args)`、`FormatOr`、`En(key)`（英文，日志用）、`BossName(boss)`（`boss.<类型名>`）、`Language` / `IsChinese` / `SetLanguage` / `ToggleLanguage`、事件 `LanguageChanged`。查找顺序：当前语言 → 英文 → fallback → key（并警告一次）。
+- `LocTable`：`A(key, 中文, 英文)` 普通文字；`S(英文原文, key, 中文)` 场景里写死的文字；`Mod(id, 中文名, 中文描述, 英文名, 英文描述)` 生成 `mod.<id>.name/.desc`。
+- 语言存在 `SaveData.language`（"zh-CN" / "en"，旧存档 → 中文）。菜单右上角的 `LanguageToggle`（`MenuController` 生成）点一下切换并重新加载菜单，立即生效；战斗中没有切换入口。
+- `RunMod.displayName` / `description` 是按 id 查表的属性，数字参数放 `descArgs`；`EnglishName` 给日志用。`RunLoadout.PenLabel/ToolLabel/HullLabel` 是界面名，`PenName/ToolName/HullName` 是英文名。
 
 ### 墨线 `Assets/Scripts/Ink/`
 - `InkSystem`：单例 `InkSystem.Instance`，进入场景时用 `[RuntimeInitializeOnLoadMethod]` 自动创建（场景里已有就不重复创建）。
@@ -76,7 +85,7 @@
 - `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
 - `RunManager`（单例 `RunManager.Instance`，在 Main 场景自动创建）：铅笔屑经验（`PencilShaving`，靠近约 2 单位被吸）、升级、便利贴三选一（`RunUI`）。`IsChoosing` 为 true 时 `timeScale = 0`，并禁用 InkSystem 和 SkillManager，选完后下一帧才恢复。**F3** 立即升级。`RunStats` 存本局的各项倍率，`ApplyInkStats` 每帧把它写进 InkSystem。
 - **兜底奖励卡**（`RunFallbackCards`，T6）：普通模组抽不满一组（包括全部拿满）时，`RunManager.NextChoices` 用兜底卡补齐：Snack Break 回血、Lunch Money 金币、Spare Cartridge 墨水上限倍率，浅蓝色便利贴，可无限次选，不进 `RunModLibrary`、不出现在结算 MODS 列表。数值在 `RunManager.fallbackCards`（`FallbackCardTuning`：enabled、healAmount 1、coins 20、inkCapacityBonus 0.1）。
-- `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
+- `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、名字和描述（走本地化表 mod.<id>.name/.desc）、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
   - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
@@ -166,7 +175,7 @@
 4. 尽量不手改场景和预制体 YAML。需要新对象时，用 `[RuntimeInitializeOnLoadMethod]` 或代码动态创建。确实要改预制体时，在汇报里说明原因。新文件要配 `.meta`，GUID 用随机生成的 32 位十六进制。
 5. 存档结构的改动必须兼容旧存档。
 6. 只改任务范围内的文件；需要动范围外的文件时，做最小改动并在汇报里列出。不要做任务以外的重构。
-7. 游戏内文字一律用英文；代码注释用中文。
+7. 玩家可见文字一律走本地化表，中文和英文都要填（`Core/LocTable.cs`，界面用 `Loc.Get` / `Loc.Format`）；日志、调参面板可以只用英文；代码注释用中文。
 8. 所有可调参数用 `[SerializeField]` 或 public 字段，并给默认值。
 9. 提交信息用中文，可以分多次提交；不要推送，不要合并到 main。
 10. 新的子弹和特效走 `ObjectPool`，查找目标走 `TargetService`，击杀、升级等事件走 `CombatEvents`。

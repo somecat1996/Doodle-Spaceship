@@ -16,6 +16,7 @@ public class SaveData
     public int coins = 0;
     public string activeShip = "";
     public string activeSkill = "";   // 空字符串 = 未选择技能
+    public string language = "zh-CN"; // 界面语言：zh-CN / en（旧存档没有这个字段 → 默认中文，见 Loc）
     public List<ShipSave> ships = new List<ShipSave>();
     public List<SkillSave> skills = new List<SkillSave>();
 

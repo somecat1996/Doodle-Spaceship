@@ -56,15 +56,7 @@ public class InkHud : MonoBehaviour
     /// </summary>
     static Font FindFont(InkSystem owner)
     {
-        if (owner.hudFont != null) return owner.hudFont;
-        if (!string.IsNullOrEmpty(owner.hudFontName))
-        {
-            foreach (Font f in Resources.FindObjectsOfTypeAll<Font>())
-            {
-                if (f != null && f.name == owner.hudFontName) return f;
-            }
-        }
-        return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return UIFont.Default; // 运行时 UI 统一用 Unity 自带字体（hudFont / hudFontName 已停用）
     }
 
     void Build(Font font)
@@ -157,10 +149,10 @@ public class InkHud : MonoBehaviour
 
         // ---- 状态文字（只在内容变化时赋值，避免每帧重建网格）----
         string status;
-        if (!on) status = "INK  OFF     F1  turn on";
-        else if (exhausted) status = "OUT OF INK  -  release Left Mouse";
-        else if (drawing) status = "INK  ON     drawing...";
-        else status = "INK  ON     Left Mouse  draw     Right Mouse  skill     F1  off";
+        if (!on) status = Loc.Get("ink.off");
+        else if (exhausted) status = Loc.Get("ink.out");
+        else if (drawing) status = Loc.Get("ink.drawing");
+        else status = Loc.Get("ink.idle");
         if (status != lastStatus)
         {
             statusText.text = status;

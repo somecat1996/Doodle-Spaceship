@@ -13,7 +13,6 @@ using UnityEngine.UI;
 public class PageHud : MonoBehaviour
 {
     public const int SortingOrder = 250;
-    const string FontName = "MEllybO0_fONt";
 
     PageDirector owner;
     Font font;
@@ -55,9 +54,7 @@ public class PageHud : MonoBehaviour
 
     static Font FindFont()
     {
-        foreach (Font f in Resources.FindObjectsOfTypeAll<Font>())
-            if (f != null && f.name == FontName) return f;
-        return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return UIFont.Default; // 运行时 UI 统一用 Unity 自带字体（见 UIFont）
     }
 
     void Build()
@@ -170,7 +167,7 @@ public class PageHud : MonoBehaviour
     public void UpdateBoss(string name, float ratio, bool enraged)
     {
         if (!bossRoot.gameObject.activeSelf) return;
-        bossName.text = enraged ? name + " - ENRAGED" : name;
+        bossName.text = enraged ? Loc.Format("boss.enraged", name) : name;
         shownRatio = Mathf.MoveTowards(shownRatio, Mathf.Clamp01(ratio), Time.unscaledDeltaTime * 1.5f);
         bossFill.anchorMax = new Vector2(shownRatio, 1f);
         bossFillImage.color = enraged ? owner.bossBarEnragedColor : owner.bossBarColor;

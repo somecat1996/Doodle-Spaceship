@@ -33,7 +33,8 @@ public class LoadoutTuning
 
 /// <summary>
 /// 装备槽的卡片（复用 RunMod，带 slotLabel；不在 RunModLibrary 里，不会被当成普通模组抽到，也不进结算的 MODS 列表）。
-/// 游戏内文字只用英文。
+/// 卡片文字走本地化表（mod.pen_xxx / mod.tool_xxx / mod.hull_xxx）；PenName / ToolName / HullName 是英文（日志用），
+/// 界面显示用 PenLabel / ToolLabel / HullLabel。
 /// </summary>
 public static class RunLoadout
 {
@@ -59,9 +60,9 @@ public static class RunLoadout
     {
         switch (slot)
         {
-            case LoadoutSlot.Pen: return "Pick your pen";
-            case LoadoutSlot.Tool: return "Pick your tool (right click)";
-            default: return "Pick a hull trait for this run";
+            case LoadoutSlot.Pen: return Loc.Get("slot.sub.pen", "Pick your pen");
+            case LoadoutSlot.Tool: return Loc.Get("slot.sub.tool", "Pick your tool (right click)");
+            default: return Loc.Get("slot.sub.hull", "Pick a hull trait for this run");
         }
     }
 
@@ -91,23 +92,23 @@ public static class RunLoadout
             case LoadoutSlot.Hull:
                 float pInk = tuning.paperPlaneInkMult;
                 int pHp = tuning.paperPlaneHealth;
-                list.Add(Card(new RunMod(HullPaperPlane, "Paper Plane",
+                list.Add(Args(Card(new RunMod(HullPaperPlane, "Paper Plane",
                     Percent(pInk) + " ink, " + Signed(pHp) + " max HP.", T("hull", "ink"), null, 1,
                     s => { s.hullTrait = HullPaperPlane; s.inkCapacityMult *= pInk; s.maxHealthBonus += pHp; if (pHp > 0) s.pendingHeal += pHp; s.loadoutStep++; }),
-                    LoadoutSlot.Hull));
+                    LoadoutSlot.Hull), Percent(pInk), Signed(pHp)));
 
                 float hit = tuning.ufoHitboxScale;
-                list.Add(Card(new RunMod(HullUfoMode, "UFO Mode",
+                list.Add(Args(Card(new RunMod(HullUfoMode, "UFO Mode",
                     "Smaller hitbox (" + Percent(hit) + ").", T("hull", "defense"), null, 1,
                     s => { s.hullTrait = HullUfoMode; s.hitboxScale *= hit; s.loadoutStep++; }),
-                    LoadoutSlot.Hull));
+                    LoadoutSlot.Hull), Percent(hit)));
 
                 float tInk = tuning.pencilTankInkMult;
                 int tHp = tuning.pencilTankHealth;
-                list.Add(Card(new RunMod(HullPencilTank, "Pencil Tank",
+                list.Add(Args(Card(new RunMod(HullPencilTank, "Pencil Tank",
                     Signed(tHp) + " max HP, " + Percent(tInk) + " ink.", T("hull", "defense"), null, 1,
                     s => { s.hullTrait = HullPencilTank; s.inkCapacityMult *= tInk; s.maxHealthBonus += tHp; if (tHp > 0) s.pendingHeal += tHp; s.loadoutStep++; }),
-                    LoadoutSlot.Hull));
+                    LoadoutSlot.Hull), Signed(tHp), Percent(tInk)));
                 break;
         }
         return list;
@@ -126,7 +127,33 @@ public static class RunLoadout
         return m;
     }
 
-    // ---------------- 名称（游戏内文字，英文） ----------------
+    /// <summary>描述的格式参数（本地化表 mod.hull_xxx.desc 里的 {0} {1}）。</summary>
+    static RunMod Args(RunMod m, params object[] args)
+    {
+        m.descArgs = args;
+        return m;
+    }
+
+    // ---------------- 当前语言的名称（界面显示用） ----------------
+
+    public static string PenLabel(PenType pen)
+    {
+        return Loc.Get("mod.pen_" + pen.ToString().ToLowerInvariant() + ".name", PenName(pen));
+    }
+
+    public static string ToolLabel(string skill)
+    {
+        if (string.IsNullOrEmpty(skill)) return Loc.Get("run.none", "none");
+        return Loc.Get("mod.tool_" + skill + ".name", ToolName(skill));
+    }
+
+    public static string HullLabel(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return Loc.Get("run.none", "none");
+        return Loc.Get("mod." + id + ".name", HullName(id));
+    }
+
+    // ---------------- 英文名称（日志用） ----------------
 
     public static string PenName(PenType pen)
     {
@@ -168,7 +195,7 @@ public static class RunLoadout
             case "Bait": return "Throw a bait. Bullets and enemies chase it.";
             case "Shield": return "Gain shield points.";
             case "Invensible": return "Become invincible for a short time.";
-            default: return "Use this skill with right click.";
+            default: return Loc.Get("tool.generic_desc", "Use this skill with right click.");
         }
     }
 

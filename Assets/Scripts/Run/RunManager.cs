@@ -106,7 +106,7 @@ public class RunManager : MonoBehaviour
     [Header("超级模组（第三批）")]
     [Tooltip("升到这些等级时，这次升级改为从超级模组里三选一")]
     public int[] superModLevels = { 10, 20, 30 };
-    [Tooltip("超级模组选择时的副标题")]
+    [Tooltip("超级模组选择时的副标题（实际显示本地化表 run.super_subtitle；表里没有时才用这里）")]
     public string superSubtitle = "SUPER MOD! Pick one pink note";
 
     [Header("调试")]
@@ -477,7 +477,7 @@ public class RunManager : MonoBehaviour
             unblockAtFrame = -1;
             Block();
         }
-        string subtitle = slot.HasValue ? RunLoadout.SlotSubtitle(slot.Value) : (CurrentIsSuper ? superSubtitle : null);
+        string subtitle = slot.HasValue ? RunLoadout.SlotSubtitle(slot.Value) : (CurrentIsSuper ? Loc.Get("run.super_subtitle", superSubtitle) : null);
         if (ui != null) ui.ShowChoices(choices, PendingLevelUps, Stats, Pick, subtitle);
     }
 
@@ -850,9 +850,9 @@ public class RunManager : MonoBehaviour
         cachedTool = Stats.toolSkill;
         cachedHull = Stats.hullTrait;
         cachedActiveSkill = activeSkill;
-        string tool = !string.IsNullOrEmpty(Stats.toolSkill) ? RunLoadout.ToolName(Stats.toolSkill)
-                    : (skillManager != null && !string.IsNullOrEmpty(skillManager.ActiveSkillName) ? RunLoadout.ToolName(skillManager.ActiveSkillName) : "none");
-        loadoutCache = "PEN: " + RunLoadout.PenName(Stats.pen) + "   TOOL: " + tool + "   HULL: " + RunLoadout.HullName(Stats.hullTrait);
+        string tool = !string.IsNullOrEmpty(Stats.toolSkill) ? RunLoadout.ToolLabel(Stats.toolSkill)
+                    : (skillManager != null && !string.IsNullOrEmpty(skillManager.ActiveSkillName) ? RunLoadout.ToolLabel(skillManager.ActiveSkillName) : Loc.Get("run.none"));
+        loadoutCache = Loc.Format("run.loadout", RunLoadout.PenLabel(Stats.pen), tool, RunLoadout.HullLabel(Stats.hullTrait));
         return loadoutCache;
     }
 
@@ -871,12 +871,12 @@ public class RunManager : MonoBehaviour
             int n = Stats.GetStacks(id);
             parts.Add(n > 1 ? m.displayName + " x" + n : m.displayName);
         }
-        return parts.Count > 0 ? string.Join(", ", parts.ToArray()) : "none";
+        return parts.Count > 0 ? string.Join(Loc.IsChinese ? "、" : ", ", parts.ToArray()) : Loc.Get("run.none");
     }
 
     string EndSummary()
     {
         FindSkillManager();
-        return "LEVEL " + Level + "   " + LoadoutText() + "\nMODS: " + ModListText();
+        return Loc.Format("run.summary", Level, LoadoutText(), ModListText());
     }
 }

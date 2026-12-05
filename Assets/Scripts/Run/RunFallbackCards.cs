@@ -20,7 +20,7 @@ public class FallbackCardTuning
 /// <summary>
 /// 兜底奖励卡：模组池耗尽（或剩下的不够一组）时补进三选一，可以无限次选。
 /// 不在 RunModLibrary 里（不会被普通抽卡抽到，也不会出现在结算的 MODS 列表里）。
-/// 卡片文字是游戏内文字，只用英文。
+/// 卡片文字走本地化表（mod.fallback_xxx），数字放在 descArgs。
 /// </summary>
 public static class RunFallbackCards
 {
@@ -39,7 +39,7 @@ public static class RunFallbackCards
             int heal = t.healAmount;
             list.Add(Card(new RunMod(HealId, "Snack Break",
                 "Restore " + heal + " health.", new[] { "bonus" }, null, 1,
-                s => s.pendingHeal += heal), t)); // RunManager.Pick 之后的 ApplyHealth 会结算
+                s => s.pendingHeal += heal), t, heal)); // RunManager.Pick 之后的 ApplyHealth 会结算
         }
         if (t.coins > 0)
         {
@@ -50,14 +50,14 @@ public static class RunFallbackCards
                 {
                     GameController gc = TargetService.GameController;
                     if (gc != null) gc.AddMoney(coins); // 进本局钱包，结算 / 退出时随本局金币一起存档
-                }), t));
+                }), t, coins));
         }
         if (t.inkCapacityBonus > 0f)
         {
             float bonus = t.inkCapacityBonus;
             list.Add(Card(new RunMod(InkId, "Spare Cartridge",
                 "Max ink +" + Mathf.RoundToInt(bonus * 100f) + "%.", new[] { "bonus", "ink" }, null, 1,
-                s => s.inkCapacityMult += bonus), t));
+                s => s.inkCapacityMult += bonus), t, Mathf.RoundToInt(bonus * 100f)));
         }
         return list;
     }
@@ -73,9 +73,10 @@ public static class RunFallbackCards
         }
     }
 
-    static RunMod Card(RunMod m, FallbackCardTuning t)
+    static RunMod Card(RunMod m, FallbackCardTuning t, params object[] descArgs)
     {
         m.noteColor = t.noteColor;
+        m.descArgs = descArgs;
         return m;
     }
 }

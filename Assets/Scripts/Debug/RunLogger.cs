@@ -286,7 +286,7 @@ public class RunLogger : MonoBehaviour
     {
         if (written || mod == null) return;
         RunManager run = RunManager.Instance;
-        rec.mods.Add(new ModRecord { id = mod.id, name = mod.displayName, time = Now, level = run != null ? run.Level : 0 });
+        rec.mods.Add(new ModRecord { id = mod.id, name = mod.EnglishName, time = Now, level = run != null ? run.Level : 0 });
     }
 
     void HandlePlayerDamaged(int amount, string kind, GameObject source)

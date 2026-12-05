@@ -46,7 +46,7 @@ public class AttributeController : MonoBehaviour
 
             select.gameObject.SetActive(false);
             buy.gameObject.SetActive(true);
-            priceText.text = "BUY: " + price.ToString();
+            priceText.text = Loc.Format("ui.buy_price", price);
         }
 
         InitStat(health, settings.health);

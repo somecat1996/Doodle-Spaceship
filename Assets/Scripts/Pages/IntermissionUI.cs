@@ -12,7 +12,6 @@ using UnityEngine.UI;
 public class IntermissionUI : MonoBehaviour
 {
     public const int SortingOrder = 320;
-    const string FontName = "MEllybO0_fONt";
 
     static readonly Color InkColor = new Color(0.08f, 0.12f, 0.38f, 1f);
     static readonly Color TapeColor = new Color(1f, 1f, 1f, 0.55f);
@@ -65,9 +64,7 @@ public class IntermissionUI : MonoBehaviour
 
     static Font FindFont()
     {
-        foreach (Font f in Resources.FindObjectsOfTypeAll<Font>())
-            if (f != null && f.name == FontName) return f;
-        return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return UIFont.Default; // 运行时 UI 统一用 Unity 自带字体（见 UIFont）
     }
 
     void Build()
@@ -101,7 +98,7 @@ public class IntermissionUI : MonoBehaviour
         btn.targetGraphic = bImg;
         btn.onClick.AddListener(Back);
         Text bt = NewText("Label", b, 30, TextAnchor.MiddleCenter);
-        bt.text = "BACK";
+        bt.text = Loc.Get("break.back");
         Stretch(bt.rectTransform);
         backButton = b.gameObject;
 
