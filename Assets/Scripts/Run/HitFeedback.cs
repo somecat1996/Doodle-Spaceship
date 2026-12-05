@@ -77,6 +77,9 @@ public class HitFeedback : MonoBehaviour
     // ---------------- 状态 ----------------
 
     GameObject spriteTemplate, lineTemplate;
+    // 贴图在 Awake 取一次（DoodleArt 的缓存 key 是字符串拼接，每次命中都取会产生垃圾）
+    Sprite starSprite, checkSprite;
+    readonly Sprite[] shardSprites = new Sprite[3];
     Material lineMaterial;
     int defaultLayer;
     int fxOrder = 20;
@@ -122,6 +125,9 @@ public class HitFeedback : MonoBehaviour
         lineTemplate.AddComponent<FeedbackFx>();
 
         lineMaterial = new Material(Shader.Find("Sprites/Default"));
+        starSprite = DoodleArt.HitStar(1f);
+        checkSprite = DoodleArt.InkCheck(1f);
+        for (int i = 0; i < shardSprites.Length; i++) shardSprites[i] = DoodleArt.PaperShard(1f, i);
         defaultLayer = SortingLayer.NameToID("Gameobject");
         BuildUI();
     }
@@ -206,7 +212,7 @@ public class HitFeedback : MonoBehaviour
         Flash(e, r);
         Vector3 at = r != null ? r.bounds.center : e.transform.position;
         at += (Vector3)(Random.insideUnitCircle * 0.12f);
-        SpawnPop(DoodleArt.HitStar(1f), s.hitStarColor, s.hitStarSize, s.hitStarTime, at, Random.Range(0f, 360f), r);
+        SpawnPop(starSprite, s.hitStarColor, s.hitStarSize, s.hitStarTime, at, Random.Range(0f, 360f), r);
     }
 
     void HandleBossHit(IBossTarget target, int applied, BossHitInfo hit)
@@ -217,7 +223,7 @@ public class HitFeedback : MonoBehaviour
         if (((Vector2)at).sqrMagnitude < 1e-6f && target.AimTransform != null) at = target.AimTransform.position;
         float scale = target.Zone == BossHitZone.Body ? s.bossBodyScale : 1f;
         if (scale <= 0f) return;
-        SpawnPop(DoodleArt.HitStar(1f), s.hitStarColor, s.hitStarSize * scale, s.hitStarTime, at, Random.Range(0f, 360f), null);
+        SpawnPop(starSprite, s.hitStarColor, s.hitStarSize * scale, s.hitStarTime, at, Random.Range(0f, 360f), null);
     }
 
     void HandleKilled(Vector3 pos, GameObject enemy)
@@ -237,7 +243,7 @@ public class HitFeedback : MonoBehaviour
                 Vector3 dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 FeedbackFx fx = SpawnFx(spriteTemplate, pos + dir * 0.08f, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
                 if (fx == null) continue;
-                fx.PlayShard(DoodleArt.PaperShard(1f, Random.Range(0, 3)), s.debrisColor, s.debrisSize * Random.Range(0.7f, 1.2f),
+                fx.PlayShard(shardSprites[Random.Range(0, shardSprites.Length)], s.debrisColor, s.debrisSize * Random.Range(0.7f, 1.2f),
                     s.debrisTime * Random.Range(0.8f, 1.15f), dir * s.debrisSpeed * Random.Range(0.6f, 1.2f),
                     Random.Range(-540f, 540f), layer, order);
             }
@@ -272,7 +278,7 @@ public class HitFeedback : MonoBehaviour
         Vector2 v = rb != null ? rb.linearVelocity : Vector2.up;
         float ang = v.sqrMagnitude > 1e-6f ? Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg - 90f : 0f; // V 的开口朝向新的飞行方向
         SpriteRenderer br = b.GetComponentInChildren<SpriteRenderer>();
-        SpawnPop(DoodleArt.InkCheck(1f), s.reflectMarkColor, s.reflectMarkSize, s.reflectMarkTime, b.transform.position, ang, br, 0.8f);
+        SpawnPop(checkSprite, s.reflectMarkColor, s.reflectMarkSize, s.reflectMarkTime, b.transform.position, ang, br, 0.8f);
     }
 
     void HandleLoop(List<Vector2> polygon, List<BasicEnemy> inside)
