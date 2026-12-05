@@ -459,6 +459,10 @@ public class InkSystem : MonoBehaviour
             waitForInputRelease = held;
         }
 
+        // T13：笔尖在修正液里不能画线：当前这一笔在边缘断开，离开修正液后（仍按着）重新起笔
+        bool whitedOut = player != null && WhiteOutPuddle.BlocksDrawing(player.transform.position);
+        if (current != null && whitedOut) EndStroke();
+
         if (current != null)
         {
             if (!held)
@@ -466,7 +470,7 @@ public class InkSystem : MonoBehaviour
             else
                 ExtendStroke(player.transform.position);
         }
-        else if (held && !waitForRelease && !waitForInputRelease && ink >= minInkToStart)
+        else if (held && !whitedOut && !waitForRelease && !waitForInputRelease && ink >= minInkToStart)
         {
             current = InkStroke.Create(this, player.transform.position);
         }

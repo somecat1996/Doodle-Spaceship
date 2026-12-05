@@ -26,6 +26,23 @@ public class PlayerController : MonoBehaviour, Player
     float speed = 5f;
     float acceleration = 5f;
 
+    // ===== T13：胶水减速 =====
+    float glueMaxSpeed = -1f;
+    float glueUntil = -1f;
+
+    /// <summary>
+    /// 胶水怪的胶水痕：duration 秒内飞船最快只能以 maxSpeed（世界单位/秒）移动（实时跟随模式下限制每帧位移）。
+    /// 持续调用即可保持；同时有多个时取最慢的。
+    /// </summary>
+    public void Glue(float maxSpeed, float duration)
+    {
+        bool active = Time.time < glueUntil;
+        glueMaxSpeed = active ? Mathf.Min(glueMaxSpeed, maxSpeed) : maxSpeed;
+        glueUntil = Mathf.Max(glueUntil, Time.time + duration);
+    }
+
+    public bool IsGlued { get { return Time.time < glueUntil; } }
+
     // 目标服务：子弹和敌人通过 TargetService 找玩家
     void OnEnable()
     {
@@ -88,6 +105,7 @@ public class PlayerController : MonoBehaviour, Player
         }
 
         rigidbody2D.linearVelocity = currentSpeedVector * speed;
+        if (IsGlued) rigidbody2D.linearVelocity = Vector2.ClampMagnitude(rigidbody2D.linearVelocity, Mathf.Max(0.1f, glueMaxSpeed));
     }
 
     /// <summary>
@@ -119,6 +137,12 @@ public class PlayerController : MonoBehaviour, Player
         }
 
         Vector2 delta = target - rigidbody2D.position;
+        if (IsGlued)
+        {
+            // T13：粘在胶水里，每帧最多移动 glueMaxSpeed × dt
+            delta = Vector2.ClampMagnitude(delta, Mathf.Max(0.1f, glueMaxSpeed) * Time.deltaTime);
+            target = rigidbody2D.position + delta;
+        }
         rigidbody2D.position = target;
         transform.position = new Vector3(target.x, target.y, transform.position.z);
         rigidbody2D.linearVelocity = Vector2.zero;

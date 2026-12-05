@@ -272,4 +272,140 @@ public static class DoodleArt
             return cv.ToSprite("Thumbtack", worldWidth);
         });
     }
+
+    // ================= 第三批敌人（T13） =================
+
+    /// <summary>修正液怪：一支修正液瓶（白瓶身 + 蓝瓶盖 + 刷头），瓶身上一双眯眯眼。朝上。</summary>
+    public static Sprite WhiteOut(float worldWidth)
+    {
+        return Cached("WhiteOut" + worldWidth, () =>
+        {
+            const int S = 128;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.42f);
+            Func<Vector2, float> bottle = Box(c, new Vector2(S * 0.22f, S * 0.27f), S * 0.08f);
+            cv.Fill(bottle, Color.white);
+            cv.Stroke(bottle, 4f, InkBlack);
+            Vector2 capC = c + new Vector2(0f, S * 0.36f);
+            Func<Vector2, float> cap = Box(capC, new Vector2(S * 0.12f, S * 0.1f), S * 0.03f);
+            cv.Fill(cap, new Color(0.35f, 0.55f, 0.95f, 1f));
+            cv.Stroke(cap, 3.5f, InkBlack);
+            // 标签
+            Func<Vector2, float> label = Box(c + new Vector2(0f, -S * 0.02f), new Vector2(S * 0.18f, S * 0.08f), 2f);
+            cv.Fill(label, new Color(0.35f, 0.55f, 0.95f, 0.8f));
+            cv.Stroke(label, 2.5f, InkBlack);
+            // 眯眯眼
+            Line(cv, c + new Vector2(-S * 0.12f, S * 0.14f), c + new Vector2(-S * 0.04f, S * 0.12f), 3f, InkBlack);
+            Line(cv, c + new Vector2(S * 0.04f, S * 0.12f), c + new Vector2(S * 0.12f, S * 0.14f), 3f, InkBlack);
+            // 底下滴着的一滴修正液
+            Func<Vector2, float> drip = Circle(c + new Vector2(S * 0.12f, -S * 0.33f), S * 0.05f);
+            cv.Fill(drip, Color.white);
+            cv.Stroke(drip, 2.5f, InkBlack);
+            return cv.ToSprite("WhiteOut", worldWidth);
+        });
+    }
+
+    /// <summary>修正液水洼：一摊不规则的白色修正液（浅灰边，带一圈虚线提示"这里不能画"）。</summary>
+    public static Sprite WhiteOutPuddle(float worldWidth)
+    {
+        return Cached("WhiteOutPuddle" + worldWidth, () =>
+        {
+            const int S = 128;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.5f);
+            Func<Vector2, float> body = WobblyCircle(c, S * 0.44f, 0.05f, 6, 0.4f);
+            cv.Fill(body, new Color(1f, 1f, 1f, 0.95f));
+            cv.Stroke(body, 3f, new Color(0.55f, 0.58f, 0.66f, 1f));
+            // 虚线：沿内圈每隔一段画一小截
+            for (int i = 0; i < 16; i += 2)
+            {
+                float a0 = i * Mathf.PI * 2f / 16f, a1 = (i + 1) * Mathf.PI * 2f / 16f;
+                Line(cv, c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * S * 0.3f, c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * S * 0.3f, 2f, new Color(0.6f, 0.64f, 0.72f, 0.9f));
+            }
+            return cv.ToSprite("WhiteOutPuddle", worldWidth);
+        });
+    }
+
+    /// <summary>计算器怪：方形机身 + 液晶屏 + 3×3 按键 + 一双眼睛（在屏幕上）。</summary>
+    public static Sprite Calculator(float worldWidth)
+    {
+        return Cached("Calculator" + worldWidth, () =>
+        {
+            const int S = 128;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.5f);
+            Func<Vector2, float> body = Box(c, new Vector2(S * 0.32f, S * 0.42f), S * 0.06f);
+            cv.Fill(body, new Color(0.78f, 0.8f, 0.84f, 1f));
+            cv.Stroke(body, 4f, InkBlack);
+            Vector2 sc = c + new Vector2(0f, S * 0.24f);
+            Func<Vector2, float> screen = Box(sc, new Vector2(S * 0.25f, S * 0.11f), 3f);
+            cv.Fill(screen, new Color(0.72f, 0.86f, 0.66f, 1f));
+            cv.Stroke(screen, 3f, InkBlack);
+            cv.Fill(Circle(sc + new Vector2(-S * 0.08f, 0f), S * 0.035f), InkBlack);
+            cv.Fill(Circle(sc + new Vector2(S * 0.08f, 0f), S * 0.035f), InkBlack);
+            for (int r = 0; r < 3; r++)
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector2 bc = c + new Vector2((k - 1) * S * 0.17f, -S * 0.02f - r * S * 0.12f);
+                    Func<Vector2, float> key = Box(bc, new Vector2(S * 0.06f, S * 0.04f), 2f);
+                    cv.Fill(key, PaperFill);
+                    cv.Stroke(key, 2.5f, InkBlack);
+                }
+            return cv.ToSprite("Calculator", worldWidth);
+        });
+    }
+
+    /// <summary>胶水怪：一支胶棒（橙色瓶身 + 白色胶头），胶头往下滴。</summary>
+    public static Sprite GlueStick(float worldWidth)
+    {
+        return Cached("GlueStick" + worldWidth, () =>
+        {
+            const int S = 128;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.55f);
+            Func<Vector2, float> tube = Box(c, new Vector2(S * 0.17f, S * 0.3f), S * 0.04f);
+            cv.Fill(tube, new Color(0.98f, 0.66f, 0.28f, 1f));
+            cv.Stroke(tube, 4f, InkBlack);
+            Line(cv, c + new Vector2(-S * 0.17f, S * 0.12f), c + new Vector2(S * 0.17f, S * 0.12f), 3f, InkBlack);
+            Vector2 tipC = c + new Vector2(0f, -S * 0.36f);
+            Func<Vector2, float> tip = Box(tipC, new Vector2(S * 0.14f, S * 0.07f), S * 0.05f);
+            cv.Fill(tip, new Color(0.97f, 0.97f, 0.9f, 1f));
+            cv.Stroke(tip, 3f, InkBlack);
+            Func<Vector2, float> drip = Circle(tipC + new Vector2(-S * 0.06f, -S * 0.1f), S * 0.04f);
+            cv.Fill(drip, new Color(0.97f, 0.97f, 0.9f, 1f));
+            cv.Stroke(drip, 2f, InkBlack);
+            cv.Fill(Circle(c + new Vector2(-S * 0.07f, -S * 0.04f), S * 0.03f), InkBlack);
+            cv.Fill(Circle(c + new Vector2(S * 0.07f, -S * 0.04f), S * 0.03f), InkBlack);
+            Line(cv, c + new Vector2(-S * 0.05f, -S * 0.13f), c + new Vector2(S * 0.05f, -S * 0.13f), 2.5f, InkBlack);
+            return cv.ToSprite("GlueStick", worldWidth);
+        });
+    }
+
+    /// <summary>实心小圆点（计算器屏幕上的数字预览）。</summary>
+    public static Sprite Dot(float worldWidth)
+    {
+        return Cached("Dot" + worldWidth, () =>
+        {
+            const int S = 16;
+            Canvas cv = new Canvas(S, S);
+            cv.Fill(Circle(new Vector2(S * 0.5f, S * 0.5f), S * 0.4f), Color.white);
+            return cv.ToSprite("Dot", worldWidth);
+        });
+    }
+
+    /// <summary>胶水痕：一小摊半透明的胶水（浅黄，带亮边），颜色由 SpriteRenderer 再染。</summary>
+    public static Sprite GlueBlob(float worldWidth)
+    {
+        return Cached("GlueBlob" + worldWidth, () =>
+        {
+            const int S = 64;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.5f);
+            Func<Vector2, float> body = WobblyCircle(c, S * 0.42f, 0.08f, 5, 1.3f);
+            cv.Fill(body, new Color(1f, 1f, 1f, 0.55f));
+            cv.Stroke(body, 2.5f, new Color(1f, 1f, 1f, 0.9f));
+            cv.Stroke(Circle(c + new Vector2(-S * 0.12f, S * 0.12f), S * 0.08f), 2f, new Color(1f, 1f, 1f, 0.95f));
+            return cv.ToSprite("GlueBlob", worldWidth);
+        });
+    }
 }

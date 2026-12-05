@@ -65,9 +65,9 @@ public class Intermission : MonoBehaviour
     [Tooltip("另一类敌人：权重倍率")]
     public float biasOtherWeight = 0.5f;
     [Tooltip("射手型（按预制体名称）")]
-    public string[] shooterNames = { "BallShooter", "Prism", "SpreadShooter", "LaserShooter", "BookKnight", "InkShield" };
+    public string[] shooterNames = { "BallShooter", "Prism", "SpreadShooter", "LaserShooter", "BookKnight", "InkShield", "Calculator", "WhiteOut" };
     [Tooltip("冲撞型（按预制体名称）")]
-    public string[] chargerNames = { "Dog", "InkBlot", "Eraser", "ThumbtackMiner" };
+    public string[] chargerNames = { "Dog", "InkBlot", "Eraser", "ThumbtackMiner", "GlueStick" };
     [Tooltip("纸面预览图的分辨率（每世界单位像素）")]
     public float previewPixelsPerUnit = 18f;
 

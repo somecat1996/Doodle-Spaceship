@@ -284,7 +284,7 @@ public class PageDirector : MonoBehaviour
         PageConfig cfg = pages[PageIndex] ?? new PageConfig();
         Phase = PagePhase.Normal;
         PhaseTimeLeft = Mathf.Max(0f, cfg.normalDuration);
-        SpawnSettings spawn = cfg.BuildSpawnSettings(gc.spawnSettings);
+        SpawnSettings spawn = cfg.BuildSpawnSettings(gc.spawnSettings, PageIndex); // 按页过滤第三批敌人（T13）
         float interval = cfg.intervalScale;
         if (intermission != null) intermission.ApplyToPage(PageIndex, spawn, ref interval); // 课间的"下一页"修正
         gc.RestartSpawner(spawn, interval);
