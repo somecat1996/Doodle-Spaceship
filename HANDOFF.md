@@ -158,7 +158,8 @@
 - 新增的统计钩子：`PlayerCollider.TakeHit(d, kind, source)`（后两个参数可省略，只用于统计；老师传 "Teacher"，激光传 "Laser"）。新敌人如果自己写子弹碰撞回调，请在扣血前调用 `CombatEvents.RaiseBulletHitTarget`，否则它的反弹击杀会算进 "other"。
 
 ### 玩家 `Assets/Scripts/Player/`
-- `PlayerController`（Rocket / Plane / UFO 子类）、`PlayerCollider`（受击 + 无敌时间 1 秒；**非碰撞伤害走 `PlayerCollider.TakeHit(int)`，会遵守无敌**）、`HealthManager`（生命和护盾 UI；`Damage(int)` 本身不检查无敌）。
+- `PlayerController`（Rocket / Plane / UFO 子类）：飞船实时跟随鼠标。胶水（`Glue(maxSpeed, duration)`）里限速；离开胶水后以 `glueCatchUpSpeed`（18）追上鼠标，不瞬移（T15）。`IsLagging` 时 `IntendedPosition` 是鼠标位置，TeacherPatrol 按它判断"移动"，飞船自己追鼠标不算动。
+- `PlayerCollider`（受击 + 无敌时间 1 秒；**非碰撞伤害走 `PlayerCollider.TakeHit(int)`，会遵守无敌**）、`HealthManager`（生命和护盾 UI；`Damage(int)` 本身不检查无敌）。
 
 ### 技能 `Assets/Scripts/Skill/`
 - `SkillManager`：**右键**释放（`skillMouseButton` 默认 1），只看冷却，不扣金币；暂停时不释放，选卡期间被 RunManager 禁用。
@@ -179,7 +180,7 @@
 
 第二批 9 个任务（修菜单购买、三个装备槽 + 三支新笔、新敌人墨渍 / 课本骑士 / 图钉怪、墨水瓶 Boss、第三批模组、课间选路 + 按页加血 + 精英词缀、每局记录 + 调参面板、纸面与翻页、铅笔母舰）也已合并到 `main`。第 1 次试玩（`main @ b401b64`）的反馈和设计方案见 `PLAYTEST.md`。
 
-**12 月 5 日任务 T1–T7 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
+**12 月 5 日任务 T1–T15 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
 
 | 任务 | 分支 | 内容 | 验收 |
 |---|---|---|---|
@@ -196,8 +197,9 @@
 | T12 | `task/tutorial-hints` | 新手引导：第 1 页逐步便利贴提示 + 弱点 / 倒戈情境提示，设置里可重置 | 第 30 节 |
 | T13 | `task/enemies-batch3` | 第三批敌人：修正液怪、计算器怪、胶水怪（第 2 页起），含倒戈行为 | 第 31 节 |
 | T14 | `task/codex` | 涂鸦图鉴：敌人 / 模组 / 装备，遇到才解锁，敌人有累计击杀和倒戈次数 | 第 32 节 |
+| T15 | `task/code-review-sweep-2` | 第二轮代码审查（T9–T14）修 bug（6 个）：胶水离开瞬移、同帧倒戈互炸给金币、分叉复制体慢弹变快、墨渍碎片重复计倒戈、复制体带倒戈色、情境提示没显示就记看过 | 第 33 节 |
 
-以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
+以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T15，末尾有合并验收时待 Lin 决定的设计点）。
 
 已知问题和风险：
 - **弱点伤害可能过高**：默认 `weakPointDamageFraction` 0.25，墨水瓶 4 条触手、铅笔母舰 4 个炮台各露出一次弱点，全部圈中就是 100% 本体血量，可能在第一阶段就打死 Boss（第二阶段打不到）。建议试玩后把部位露出的弱点伤害降到约 0.15，或每个 Boss 单独设。
@@ -210,6 +212,9 @@
 - 一局中途直接关窗（Alt+F4）现在也会结算本局金币（T9，`GameController.OnApplicationQuit`）。
 - 菜单购买飞船和技能没反应的问题已在 `task/fix-menu-buy`（12 月 3 日合并）修复，第 1 次试玩没有再报告；第 2 次试玩顺带确认。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
+- **死亡帧内的敌人**：`BasicEnemy.Die` 只标记、`Destroy` 到帧末，这一帧里敌人仍在 TargetService 列表中。新写"对周围敌人生效"的代码请跳过 `IsDead`（T15 加的）。
+- **复制运行中的物体**（`Instantiate` 分裂、分身）：非序列化字段（阵营、`speedScale`、反弹标记）和被倒戈染过的颜色都要手动处理，见 `RunManager` 分叉、`EnemyInkBlot.Split`、`EnemyPageScaling.SpawnLayeredSplits`。
+- **T15 审查留下的可疑点（未改）**：墨渍图鉴击杀按碎片累计；修正液里按住左键墨水照常回复；倒戈墨渍的小墨渍不受倒戈上限限制。都写进了 ACCEPTANCE "设计上可能不同" 第 54–56 条。
 
 ## 5. 给 agent 的工作约定
 
