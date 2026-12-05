@@ -230,6 +230,20 @@ public class EnemyFaction : MonoBehaviour
         enabled = false;
     }
 
+    /// <summary>
+    /// 把复制体（Instantiate 本体得到的，层级相同）的精灵颜色还原成倒戈前的原色：
+    /// 复制会带上染成倒戈色的颜色，而复制体上的 EnemyFaction 被去掉后没人还原（Layered 精英分裂用）。
+    /// </summary>
+    public void RestoreOriginalColorsOn(GameObject clone)
+    {
+        if (clone == null || renderers == null || originalColors == null || !Active) return;
+        List<SpriteRenderer> list = new List<SpriteRenderer>();
+        foreach (SpriteRenderer r in clone.GetComponentsInChildren<SpriteRenderer>(true))
+            if (r != null && r.GetComponent<AllyVisualPiece>() == null) list.Add(r);
+        if (list.Count != originalColors.Length) return; // 层级对不上：不冒险乱改
+        for (int i = 0; i < list.Count; i++) list[i].color = originalColors[i];
+    }
+
     void OnDestroy()
     {
         DestroyVisuals();

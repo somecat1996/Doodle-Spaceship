@@ -239,6 +239,8 @@ public class EnemyPageScaling : MonoBehaviour
             GameObject c = Instantiate(source, pos, source.transform.rotation, holder.transform);
             c.name = source.name;
             c.transform.localScale = source.transform.localScale * Mathf.Max(0.05f, layeredSplitScale);
+            EnemyFaction sourceFaction = source.GetComponent<EnemyFaction>();
+            if (sourceFaction != null) sourceFaction.RestoreOriginalColorsOn(c); // 倒戈本体的复制体别带着倒戈色（看着像自己人）
             foreach (EnemyFaction f in c.GetComponents<EnemyFaction>()) DestroyImmediate(f);
             BasicEnemy be = c.GetComponent<BasicEnemy>();
             if (be != null) be.health = Mathf.Max(1, layeredSplitHealth);
