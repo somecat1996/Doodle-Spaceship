@@ -9,6 +9,10 @@ using UnityEngine;
 /// 墨线互动：冲刺中碰到墨线时，按线段法线反射冲刺方向，继续冲刺，可以被墨线"引"进敌群。
 /// 每次反射后有 inkBounceCooldown 秒冷却，避免贴着墨线来回抖动。
 /// 墨线关闭（F1）或 InkSystem 不存在时直接穿过，不做任何反射。
+///
+/// Boss（PageBoss 伤害模型）：只有被墨线反弹过（InkBounced）或倒戈中的狗，冲刺撞到 Boss 本体 / 部位才造成伤害
+/// （伤害来源 Ram，本体再乘本体倍率）；同一个目标 bossRamCooldown 秒内只算一次。普通的狗冲向玩家时穿过 Boss 不算。
+/// 倒戈中的狗也会把 Boss 本体和部位当作感应目标（TargetService.NearestHostileTarget）。
 /// </summary>
 public class EnemyDog : BasicEnemy, Sensor
 {
@@ -34,8 +38,17 @@ public class EnemyDog : BasicEnemy, Sensor
     [Tooltip("反射后沿法线额外推开的距离（世界单位），防止下一帧又判定在线上")]
     public float inkPushOut = 0.05f;
 
+    [Header("撞 Boss")]
+    [Tooltip("同一个 Boss 目标（本体 / 某个部位）两次冲撞结算之间的最短间隔（秒）：部位有多个碰撞圆，避免一次穿过算多次")]
+    public float bossRamCooldown = 0.4f;
+
     bool aggressive = false;
     float bounceTimer;
+    IBossTarget lastRamTarget;
+    float lastRamTime;
+
+    /// <summary>这只狗冲刺时被墨线反弹过（撞 Boss 造成伤害的条件之一）。</summary>
+    public bool InkBounced { get; private set; }
 
     /// <summary>是否已经开始冲刺（蓄力结束）。</summary>
     public bool IsDashing { get { return aggressive && dashCountdown < 0; } }
@@ -53,9 +66,9 @@ public class EnemyDog : BasicEnemy, Sensor
                 // 策反中：只感应最近的原阵营敌人
                 if (IsAlly)
                 {
-                    BasicEnemy foe = TargetService.NearestHostileEnemy(transform.position, this);
-                    if (foe != null && (transform.position - foe.transform.position).magnitude <= sensorRange)
-                        Activate(foe.transform.position);
+                    Transform foe = TargetService.NearestHostileTarget(transform.position, this); // 含 Boss 本体和部位
+                    if (foe != null && (transform.position - foe.position).magnitude <= sensorRange)
+                        Activate(foe.position);
                     return;
                 }
                 // 感应：优先诱饵（最近的一个），其次玩家
@@ -130,6 +143,7 @@ public class EnemyDog : BasicEnemy, Sensor
         transform.position += (Vector3)(normal * inkPushOut);
         Rotate(direction);
         bounceTimer = inkBounceCooldown;
+        InkBounced = true;
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
@@ -145,6 +159,13 @@ public class EnemyDog : BasicEnemy, Sensor
         }
         else if (aggressive && collision.tag == "Enemy")
         {
+            // Boss 本体 / 部位：走统一伤害入口（只有被反弹或倒戈的狗才算）
+            IBossTarget boss = BossDamage.FindTarget(collision);
+            if (boss != null)
+            {
+                RamBoss(boss, collision);
+                return;
+            }
             // 冲刺友伤：撞到的敌人扣血，自己也吃对方的接触伤害（保留原设计）
             Enity other = collision.GetComponentInParent<Enity>();
             if (other == null || ReferenceEquals(other, this)) return;
@@ -161,6 +182,20 @@ public class EnemyDog : BasicEnemy, Sensor
                 gc.AddMoney(money);
             }
         }
+    }
+
+    /// <summary>冲刺撞到 Boss 目标：被墨线反弹过或倒戈中才造成伤害；自己照样吃对方的接触伤害。</summary>
+    void RamBoss(IBossTarget target, Collider2D collision)
+    {
+        if (!IsDashing || (!IsAlly && !InkBounced)) return;
+        if (ReferenceEquals(target, lastRamTarget) && Time.time - lastRamTime < bossRamCooldown) return;
+        lastRamTarget = target;
+        lastRamTime = Time.time;
+
+        BossHitInfo hit = new BossHitInfo(Damage(), BossDamageSource.Ram, gameObject, direction, transform.position);
+        target.TakeBossHit(hit);
+        Damage otherDamage = collision.GetComponentInParent<Damage>();
+        if (takeRamDamage && otherDamage != null) Hurt(otherDamage.Damage());
     }
 
     static GameController FindController()

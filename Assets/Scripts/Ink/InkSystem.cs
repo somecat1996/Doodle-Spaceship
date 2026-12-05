@@ -125,6 +125,8 @@ public class InkSystem : MonoBehaviour
     public float loopInkRefundRatio = 0.5f;
     [Tooltip("每圈到一个敌人额外返还的墨水")]
     public float loopInkRefundPerEnemy = 2f;
+    [Tooltip("一个圈里圈到的 Boss 目标（本体、部位）最多按几个敌人算返还墨水（防止圈住整个 Boss 刷墨水）")]
+    public int loopInkRefundBossTargetsMax = 1;
     [Tooltip("自动闭合时排除最近画过的路径长度 = 闭合距离 × 此倍数（越小越容易闭合小圈）")]
     public float autoCloseRecentPathFactor = 2f;
     [Tooltip("画圈成功时轮廓的颜色")]
@@ -482,6 +484,7 @@ public class InkSystem : MonoBehaviour
     }
 
     readonly List<BasicEnemy> loopEnemies = new List<BasicEnemy>(); // 画圈结算时的圈内敌人（复用）
+    readonly List<IBossTarget> loopBossTargets = new List<IBossTarget>(); // 画圈结算时遍历 Boss 目标（复用）
 
     /// <summary>开/关墨线系统。关闭时清空场上所有墨线。</summary>
     public void SetEnabled(bool on)
@@ -678,6 +681,20 @@ public class InkSystem : MonoBehaviour
             if (gameController != null)
                 gameController.AddMoney(money);
         }
+
+        // Boss 本体和部位（PageBoss 伤害模型）：圈住就按画圈伤害结算，本体由 Boss 自己乘本体倍率
+        int bossHit = 0;
+        TargetService.CopyBossTargets(loopBossTargets);
+        for (int i = 0; i < loopBossTargets.Count; i++)
+        {
+            IBossTarget t = loopBossTargets[i];
+            if (t == null || !t.CanBeHit || !t.OverlapsLoop(poly, enemyLoopMargin)) continue;
+            Transform at = t.AimTransform;
+            Vector2 p = at != null ? (Vector2)at.position : InkGeometry.PolygonCenter(poly);
+            if (t.TakeBossHit(new BossHitInfo(loopDamage, BossDamageSource.Loop, gameObject, Vector2.zero, p)) > 0) bossHit++;
+        }
+        loopBossTargets.Clear();
+        enemiesHit += Mathf.Min(bossHit, Mathf.Max(0, loopInkRefundBossTargetsMax));
 
         // 返还墨水：圈越大、圈到的敌人越多返还越多，便于连续画圈
         float refund = InkGeometry.PolygonPerimeter(poly) * loopInkRefundRatio + loopInkRefundPerEnemy * enemiesHit;

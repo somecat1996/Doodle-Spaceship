@@ -27,9 +27,9 @@ public class BasicShooter : BasicEnemy, Shooter
         if (player == null)
             Die();
         Move();
-        // 策反中：场上没有原阵营敌人时不开火
+        // 策反中：场上没有原阵营敌人（也没有能打的 Boss 本体 / 部位）时不开火
         // Passing Notes：老师巡视期间原阵营敌人停火（计时也暂停）
-        if (inPosition && !CombatRules.HoldFire(this) && (!IsAlly || TargetService.NearestHostileEnemy(transform.position, this) != null))
+        if (inPosition && !CombatRules.HoldFire(this) && (!IsAlly || TargetService.NearestHostileTarget(transform.position, this) != null))
             Shoot();
     }
 

@@ -253,13 +253,13 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         allyHoming = isAlly && homing;
     }
 
-    /// <summary>策反子弹的瞄准方向：最近的原阵营敌人；没有时沿当前朝向（发射者的朝向）。</summary>
+    /// <summary>策反子弹的瞄准方向：最近的原阵营敌人或 Boss 本体 / 部位；没有时沿当前朝向（发射者的朝向）。</summary>
     protected Vector2 AllyAimDirection()
     {
-        BasicEnemy target = TargetService.NearestHostileEnemy(transform.position);
+        Transform target = TargetService.NearestHostileTarget(transform.position);
         if (target != null)
         {
-            Vector2 d = target.transform.position - transform.position;
+            Vector2 d = target.position - transform.position;
             if (d.sqrMagnitude > 1e-8f) return d.normalized;
         }
         return transform.right;
@@ -270,10 +270,10 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     {
         if (!reflected && allyHoming)
         {
-            BasicEnemy target = TargetService.NearestHostileEnemy(transform.position);
+            Transform target = TargetService.NearestHostileTarget(transform.position);
             if (target != null)
             {
-                Vector2 want = ((Vector2)(target.transform.position - transform.position)).normalized;
+                Vector2 want = ((Vector2)(target.position - transform.position)).normalized;
                 if (currentSpeedVector.sqrMagnitude < 1e-6f)
                     currentSpeedVector = want;
                 else

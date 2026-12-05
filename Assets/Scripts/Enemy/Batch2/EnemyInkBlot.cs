@@ -191,7 +191,18 @@ public class EnemyInkBlot : BasicEnemy
         }
         else if (IsAlly && ramTimer <= 0f && collision.CompareTag("Enemy"))
         {
-            // 倒戈：撞原阵营敌人（Boss 不是 BasicEnemy，撞不到）
+            // 倒戈：撞 Boss 本体 / 部位（统一伤害入口，来源 Ram）
+            IBossTarget boss = BossDamage.FindTarget(collision);
+            if (boss != null)
+            {
+                ramTimer = allyRamCooldown;
+                recoilTimer = recoilTime * 0.5f;
+                boss.TakeBossHit(new BossHitInfo(allyRamDamage, BossDamageSource.Ram, gameObject, direction, transform.position));
+                Flash();
+                Hurt(1);
+                return;
+            }
+            // 倒戈：撞原阵营敌人
             BasicEnemy other = collision.GetComponentInParent<BasicEnemy>();
             if (other == null || other == this || other.IsAlly || other.health <= 0) return;
             ramTimer = allyRamCooldown;

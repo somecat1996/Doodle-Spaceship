@@ -5,23 +5,24 @@ using UnityEngine;
 /// 第 3 页 Boss：铅笔母舰 "PENCIL CARRIER"。由 PageDirector 按 PageConfig.bossId 通过 BossRegistry 生成（id "PencilCarrier"）。
 ///
 /// 一支横躺的巨大铅笔（笔尖朝左，代码生成的涂鸦贴图），在纸面上方缓慢左右移动，身下挂着 turretCount 个卷笔刀炮台：
-///  第一阶段：本体无敌（子弹打到本体被弹开，闪蓝）。每个炮台（PencilTurret）是独立的受击部位：生命 turretHealth，
+///  伤害模型见 PageBoss：本体（生命 bodyHealth）任何阶段都能受伤，但只吃 × bodyDamageMultiplier 的伤害（最少 1）；
+///  炮台是部位，吃正常伤害。血条只显示本体。子弹、画圈、激光、被反弹 / 倒戈的敌人冲撞都按这套规则结算。
+///  打掉一个炮台、或被墨线反射回来的直尺激光打中本体，都会请求露出一次弱点（T2 实现）。
+///  第一阶段：每个炮台（PencilTurret）是独立的受击部位：生命 turretHealth，
 ///           每 turretShootInterval 秒朝玩家发一颗三棱镜直线弹（借 Prism 预制体的子弹，走对象池，可以被墨线反弹）。
 ///  直尺激光（RulerLaser）：每 laserInterval 秒，铅笔停下，从笔尖朝玩家方向在纸上画一条淡淡的预警线（laserWarningDuration 秒），
 ///           然后沿这条线拉出直尺激光（laserBeamDuration 秒）。激光伤害玩家，也摧毁它经过的炮台（包括母舰自己的）；
 ///           碰到墨线会反射（同 LaserShooter：钢笔的线不挡，其他笔的线都反射）。
-///  第二阶段：炮台全毁 → 铅笔转成笔尖朝下（phaseTwoTurnDuration 秒），本体可以受伤（生命 bodyHealth），Enraged = true；
+///  第二阶段：炮台全毁 → 铅笔转成笔尖朝下（phaseTwoTurnDuration 秒），Enraged = true；
 ///           每 fanInterval 秒从笔尖朝玩家连续射出 fanCount 颗三棱镜弹的扇面；激光间隔缩短为 laserIntervalPhaseTwo。
-///           激光被墨线反射回来打中本体时造成 laserBodyDamage 伤害。
-///  血条 = (本体 + 所有炮台) 剩余生命 / 总生命。
-///  不继承 BasicEnemy → 不受画圈伤害；画圈仍能清掉附近的子弹（见 PageBoss）。
+///  激光被墨线反射回来打中本体（两个阶段都算）：原始伤害 laserBodyDamage（再乘本体倍率），并请求露出弱点。
 /// 所有对象都是代码创建的，不改场景和预制体。
 /// </summary>
 public class PencilCarrier : PageBoss
 {
     [Header("基础")]
     public string displayName = "PENCIL CARRIER";
-    [Tooltip("本体生命（第二阶段才能打）")]
+    [Tooltip("本体生命（Boss 被击败只看它；受伤 × bodyDamageMultiplier）")]
     public int bodyHealth = 40;
     [Tooltip("每个炮台的生命")]
     public int turretHealth = 8;
@@ -50,11 +51,11 @@ public class PencilCarrier : PageBoss
     [Tooltip("碰撞盒相对贴图粗细的比例")]
     public float bodyColliderThickness = 0.85f;
     public Color hitFlashColor = new Color(1f, 0.35f, 0.35f, 1f);
-    public Color blockFlashColor = new Color(0.55f, 0.75f, 1f, 1f);
+    [Tooltip("本体受伤时的闪烁颜色（本体只吃很少的伤害，用浅一点的颜色和部位区分）")]
+    public Color bodyHitFlashColor = new Color(1f, 0.6f, 0.6f, 1f);
     public float flashTime = 0.15f;
-    [Tooltip("第一阶段子弹打到本体时弹开残影的速度")]
-    public float bounceGhostSpeed = 7f;
-    public float bounceGhostTime = 0.4f;
+    [Tooltip("画圈判定：沿笔杆取几个采样点（任一个被圈住就算圈到本体）")]
+    public int loopSamplePoints = 5;
 
     [Header("炮台（卷笔刀）")]
     public int turretCount = 4;
@@ -103,7 +104,7 @@ public class PencilCarrier : PageBoss
     public int laserMaxInkBounces = 2;
     [Tooltip("激光对玩家（和诱饵）的伤害")]
     public int laserDamage = 1;
-    [Tooltip("第二阶段激光反射回来打中本体时的伤害")]
+    [Tooltip("激光被反射回来打中本体时的原始伤害（再乘 bodyDamageMultiplier，最少 1）")]
     public int laserBodyDamage = 5;
     [Tooltip("直尺刻度纹理每块对应的长度（世界单位）")]
     public float rulerTileLength = 1f;
@@ -134,7 +135,6 @@ public class PencilCarrier : PageBoss
 
     // ---------------- 状态 ----------------
 
-    public int BodyHealth { get; private set; }
     public bool PhaseTwo { get; private set; }
     public int MaxTurretHealth { get { return maxTurret; } }
     /// <summary>入场结束、炮台开始射击（第一阶段，未在转身）。</summary>
@@ -144,17 +144,6 @@ public class PencilCarrier : PageBoss
     public Vector2 TipPosition { get { return transform.TransformPoint(new Vector3(-bodyLength * 0.5f, 0f, 0f)); } }
 
     public override string DisplayName { get { return displayName; } }
-
-    public override float HealthRatio
-    {
-        get
-        {
-            int max = Mathf.Max(1, maxBody + maxTurret * turrets.Count);
-            int cur = Mathf.Max(0, BodyHealth);
-            foreach (PencilTurret t in turrets) if (t != null) cur += Mathf.Max(0, t.Health);
-            return Mathf.Clamp01((float)cur / max);
-        }
-    }
 
     public override int Damage()
     {
@@ -240,7 +229,7 @@ public class PencilCarrier : PageBoss
             restY = transform.position.y;
             baseX = transform.position.x;
         }
-        BodyHealth = maxBody;
+        InitBodyHealth(maxBody);
 
         Rigidbody2D rb = gameObject.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Kinematic;
@@ -442,10 +431,12 @@ public class PencilCarrier : PageBoss
         t.DestroyByLaser();
     }
 
-    public void OnLaserHitBody()
+    /// <summary>被墨线反射回来的直尺激光打中本体（RulerLaser 只在反射后的段调用）：本体受伤并请求露出弱点。</summary>
+    public void OnLaserHitBody(Vector2 point, Vector2 direction)
     {
-        if (!PhaseTwo || IsDead) return;
-        HurtBody(laserBodyDamage);
+        if (IsDead) return;
+        TakeBossHit(new BossHitInfo(laserBodyDamage, BossDamageSource.Laser, laser != null ? laser.gameObject : gameObject, direction, point));
+        if (!IsDead) RequestWeakPointExpose(BossExposeReason.LaserReflected);
     }
 
     // ===================== 炮台回调 =====================
@@ -549,44 +540,32 @@ public class PencilCarrier : PageBoss
     void OnTriggerEnter2D(Collider2D collision)
     {
         if (IsDead || !collision.CompareTag("Bullet")) return;
-
-        if (!PhaseTwo)
-        {
-            // 第一阶段本体无敌：子弹（碰到 Enemy 标签后自己会消失）弹开，闪蓝
-            flashTimer = flashTime;
-            flashColor = blockFlashColor;
-            Rigidbody2D rb = collision.attachedRigidbody;
-            Vector2 v = rb != null ? rb.linearVelocity : Vector2.zero;
-            Vector2 bulletPos = collision.transform.position;
-            Vector2 normal = bulletPos - (Vector2)transform.position;
-            normal = new Vector2(0f, normal.y); // 横躺的铅笔：按上下表面反弹
-            if (normal.sqrMagnitude < 1e-6f) normal = Vector2.down;
-            Vector2 outDir = v.sqrMagnitude > 1e-6f ? Vector2.Reflect(v.normalized, normal.normalized) : normal.normalized;
-            if (Vector2.Dot(outDir, normal) < 0f) outDir = normal.normalized;
-            BossBounceFx.Spawn(collision.GetComponentInChildren<SpriteRenderer>(), bulletPos, outDir * bounceGhostSpeed, bounceGhostTime, blockFlashColor);
-            return;
-        }
-
-        CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
-        Damage src = collision.GetComponentInParent<Damage>();
-        HurtBody(src != null ? Mathf.Max(1, src.Damage()) : 1);
+        // 任何阶段都能打到本体，只是伤害很少（PageBoss.bodyDamageMultiplier）
+        BossDamage.HitByBullet(this, collision);
     }
 
-    void HurtBody(int dmg)
+    protected override void OnBodyDamaged(int applied, BossHitInfo hit)
     {
-        if (IsDead || dmg <= 0) return;
-        BodyHealth -= dmg;
         flashTimer = flashTime;
-        flashColor = hitFlashColor;
+        flashColor = bodyHitFlashColor;
         AddMoney(moneyPerHit);
-        if (BodyHealth <= 0)
-        {
-            BodyHealth = 0;
-            Die();
-        }
     }
 
-    void Die()
+    /// <summary>画圈：沿笔杆（本地 x 轴）取 loopSamplePoints 个点，任一个被圈住（或离边不超过 margin + 半个粗细）就算。</summary>
+    public override bool OverlapsLoop(List<Vector2> polygon, float margin)
+    {
+        int n = Mathf.Max(1, loopSamplePoints);
+        float half = bodyLength * PencilDoodle.PencilAspect * 0.5f * Mathf.Abs(transform.lossyScale.y);
+        for (int i = 0; i < n; i++)
+        {
+            float f = n == 1 ? 0.5f : (float)i / (n - 1);
+            Vector2 p = transform.TransformPoint(new Vector3(Mathf.Lerp(-0.4f, 0.4f, f) * bodyLength, 0f, 0f));
+            if (BossDamage.PointInLoop(p, polygon, margin + half)) return true;
+        }
+        return false;
+    }
+
+    protected override void Die()
     {
         if (IsDead) return;
         IsDead = true;

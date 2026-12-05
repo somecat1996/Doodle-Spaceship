@@ -11,7 +11,7 @@ using UnityEngine;
 ///  各种笔：铅笔 / 荧光笔 / 修正带的线反射激光；钢笔的线不挡激光（RaycastInk 跳过）。
 ///
 ///  伤害：玩家（走 PlayerCollider.TakeHit，类型 "Laser"）、诱饵；经过的炮台直接摧毁（包括母舰自己的）；
-///  第二阶段反射回来打中本体时造成 owner.laserBodyDamage 伤害（第一段从笔尖出发，不算打中本体）。
+///  反射回来打中本体时（两个阶段都算）：本体受 owner.laserBodyDamage × 本体倍率的伤害，并请求露出弱点（第一段从笔尖出发，不算打中本体）。
 ///  每次发射每个目标只结算一次。
 /// </summary>
 public class RulerLaser : MonoBehaviour
@@ -224,7 +224,7 @@ public class RulerLaser : MonoBehaviour
 
                 // 本体：只有反射回来的段（i >= 1）才算，第一段从笔尖出发
                 if (i >= 1 && col.gameObject == owner.gameObject && hitThisShot.Add(owner.GetInstanceID()))
-                    owner.OnLaserHitBody();
+                    owner.OnLaserHitBody(h.point, seg / len);
             }
         }
     }

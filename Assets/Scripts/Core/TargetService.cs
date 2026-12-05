@@ -20,6 +20,7 @@ public static class TargetService
     static HealthManager healthManager;
     static readonly List<Bait> baits = new List<Bait>();
     static readonly List<BasicEnemy> enemies = new List<BasicEnemy>();
+    static readonly List<IBossTarget> bossTargets = new List<IBossTarget>();
 
     static float nextPlayerLookup, nextControllerLookup, nextHealthLookup;
 
@@ -32,6 +33,7 @@ public static class TargetService
         healthManager = null;
         baits.Clear();
         enemies.Clear();
+        bossTargets.Clear();
         altAimTarget = null;
         nextPlayerLookup = nextControllerLookup = nextHealthLookup = 0f;
     }
@@ -47,6 +49,10 @@ public static class TargetService
     // 敌人在 BasicEnemy.OnEnable/OnDisable 注册/注销（用于"最近的敌对单位"查询）
     public static void RegisterEnemy(BasicEnemy e) { if (e != null && !enemies.Contains(e)) enemies.Add(e); }
     public static void UnregisterEnemy(BasicEnemy e) { enemies.Remove(e); }
+
+    // Boss 本体和部位（以及 T2 的弱点）在 OnEnable/OnDisable 注册/注销（倒戈敌人找目标、画圈等区域伤害用）
+    public static void RegisterBossTarget(IBossTarget t) { if (t != null && !bossTargets.Contains(t)) bossTargets.Add(t); }
+    public static void UnregisterBossTarget(IBossTarget t) { bossTargets.Remove(t); }
 
     public static void RegisterGameController(GameController gc) { if (gc != null) gameController = gc; }
     public static void UnregisterGameController(GameController gc) { if (gameController == gc) gameController = null; }
@@ -188,6 +194,53 @@ public static class TargetService
         }
         return best;
     }
+
+    /// <summary>
+    /// 距离 from 最近的"敌对目标"：原阵营的普通敌人（同 NearestHostileEnemy），以及能被打的 Boss 本体和部位
+    /// （弱点不算，留给玩家画圈）。返回瞄准用的 Transform（Boss 目标是 AimTransform）；没有时返回 null。
+    /// 策反敌人朝向、找冲撞目标，策反子弹瞄准都用它，这样倒戈的敌人也会去打 Boss。
+    /// </summary>
+    public static Transform NearestHostileTarget(Vector3 from, BasicEnemy exclude = null)
+    {
+        Transform best = null;
+        float bestSqr = float.PositiveInfinity;
+        BasicEnemy e = NearestHostileEnemy(from, exclude);
+        if (e != null)
+        {
+            best = e.transform;
+            bestSqr = (e.transform.position - from).sqrMagnitude;
+        }
+        for (int i = bossTargets.Count - 1; i >= 0; i--)
+        {
+            IBossTarget t = bossTargets[i];
+            if (t == null || (t is Object && (Object)t == null)) { bossTargets.RemoveAt(i); continue; }
+            if (!t.CanBeHit || t.Zone == BossHitZone.WeakPoint) continue;
+            Transform a = t.AimTransform;
+            if (a == null) continue;
+            float d = (a.position - from).sqrMagnitude;
+            if (d < bestSqr)
+            {
+                bestSqr = d;
+                best = a;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>把当前已注册的 Boss 目标（本体、部位、弱点；跳过已销毁的，不过滤 CanBeHit）复制到 buffer（先清空）。</summary>
+    public static void CopyBossTargets(List<IBossTarget> buffer)
+    {
+        buffer.Clear();
+        for (int i = bossTargets.Count - 1; i >= 0; i--)
+        {
+            IBossTarget t = bossTargets[i];
+            if (t == null || (t is Object && (Object)t == null)) { bossTargets.RemoveAt(i); continue; }
+            buffer.Add(t);
+        }
+    }
+
+    /// <summary>当前已注册的 Boss 目标数（本体 + 部位 + 弱点，含暂时不能被打的）。</summary>
+    public static int BossTargetCount { get { return bossTargets.Count; } }
 
     /// <summary>当前已注册（激活中）的敌人数（含策反中的）。</summary>
     public static int EnemyCount { get { return enemies.Count; } }

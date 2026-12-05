@@ -1,15 +1,19 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// 铅笔母舰身上的卷笔刀炮台：独立的受击部位。由 PencilCarrier 创建和驱动，参数都读 owner 的字段。
 ///
 ///  - 挂在铅笔下方（PencilCarrier 的子物体，跟着本体移动），有自己的运动学刚体，碰撞回调只发给本物体。
+///  - 是 Boss 的身体部位（IBossTarget，Zone = Part），启用时登记到 TargetService：
+///    子弹、画圈、LaserShooter 的激光、被反弹 / 倒戈的敌人冲撞都吃正常伤害；扣血后报告给 owner（PageBoss.ReportPartDamage，
+///    被打掉时请求露出一次弱点）。
 ///  - 被激活的子弹（Bullet 标签）打中：扣血、闪红；血量归零 → 碰撞体关闭，冒烟、往下掉并淡出。
 ///  - 直尺激光扫过时直接被摧毁（PencilCarrier.RulerLaser 调 DestroyByLaser）。
 ///  - 每 owner.turretShootInterval 秒朝玩家发一颗三棱镜弹（由 owner 走对象池生成，出生在炮台碰撞体里，离开后才激活）。
 ///  - 玩家碰到炮台受 owner.contactDamage 伤害（实现 Damage 接口）。
 /// </summary>
-public class PencilTurret : MonoBehaviour, Damage
+public class PencilTurret : MonoBehaviour, Damage, IBossTarget
 {
     public int Health { get; private set; }
     public bool Broken { get; private set; }
@@ -115,32 +119,49 @@ public class PencilTurret : MonoBehaviour, Damage
         sr.color = Color.Lerp(Color.white, owner.hitFlashColor, f);
     }
 
-    // ---------------- 受伤 ----------------
+    // ---------------- 受伤（IBossTarget：部位） ----------------
+
+    void OnEnable() { TargetService.RegisterBossTarget(this); }
+    void OnDisable() { TargetService.UnregisterBossTarget(this); }
+
+    public PageBoss Boss { get { return owner; } }
+    public BossHitZone Zone { get { return BossHitZone.Part; } }
+    public bool CanBeHit { get { return owner != null && !Broken && !owner.IsDead; } }
+    public Transform AimTransform { get { return transform; } }
+
+    /// <summary>画圈：炮台中心被圈住，或离圈的边不超过 margin + 受击半径。</summary>
+    public bool OverlapsLoop(List<Vector2> polygon, float margin)
+    {
+        return BossDamage.PointInLoop(Center, polygon, margin + Radius);
+    }
 
     void OnTriggerEnter2D(Collider2D collision)
     {
-        if (owner == null || Broken || owner.IsDead || !collision.CompareTag("Bullet")) return;
-        CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
-        Damage src = collision.GetComponentInParent<Damage>();
-        int dmg = src != null ? Mathf.Max(1, src.Damage()) : 1;
-        Hit(dmg);
+        if (!CanBeHit || !collision.CompareTag("Bullet")) return;
+        BossDamage.HitByBullet(this, collision);
     }
 
-    void Hit(int dmg)
+    /// <summary>部位受伤：正常伤害（不乘本体倍率）。返回实际扣血。</summary>
+    public int TakeBossHit(BossHitInfo hit)
     {
-        if (Broken) return;
-        Health -= dmg;
+        if (!CanBeHit || hit.damage <= 0) return 0;
+        int applied = Mathf.Min(hit.damage, Health);
+        Health -= hit.damage;
         flashTimer = owner.flashTime;
         owner.OnTurretHit(this);
-        if (Health <= 0) Break();
+        bool broken = Health <= 0;
+        if (broken) Break();
+        owner.ReportPartDamage(this, applied, hit, broken);
+        return applied;
     }
 
-    /// <summary>被直尺激光扫到：直接摧毁。</summary>
+    /// <summary>被直尺激光扫到：直接摧毁（不论剩多少血）。</summary>
     public void DestroyByLaser()
     {
         if (Broken || owner == null) return;
-        Health = 0;
+        int applied = Health;
         Break();
+        owner.ReportPartDamage(this, applied, new BossHitInfo(applied, BossDamageSource.Laser, owner.gameObject, Vector2.zero, Center), true);
     }
 
     void Break()
