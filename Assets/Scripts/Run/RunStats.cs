@@ -36,7 +36,9 @@ public class RunStats
     // ---- 涂鸦策反（第二批） ----
     public bool flipOnLoop = false;        // 画圈后圈内存活的敌人被策反（Graffiti Turn）
     public float flipDuration = 6f;        // 策反时长（秒）
-    public int flipCap = 2;                // 同时策反的敌人上限
+    public int flipCap = 4;                // 同时策反的敌人上限（T10：默认 2 → 4）
+    public int allyBurstDamageBonus = 0;   // 倒戈结束墨水爆开的额外伤害（Leaky Pen）
+    public float allyBurstRadiusMult = 1f; // 倒戈结束墨水爆开的范围倍率（Leaky Pen）
     public bool allyBulletsHome = false;   // 策反敌人的子弹追踪敌人（Red Ink）
     public float allyXpMult = 1f;          // 策反中的敌人死亡时的铅笔屑（经验）倍率（Yearbook）
 

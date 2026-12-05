@@ -84,11 +84,12 @@ public class EnemyBookKnight : BasicEnemy
         }
         if (!activated) return;
 
+        if (!IsAlly) allyBlocks = 0;
         Move();
         if (inPosition)
         {
             if (!IsAlly) PushInk();
-            TryShoot();
+            if (!IsAlly || AllySettings.Current.knightKeepsShooting) TryShoot(); // T10：倒戈时当护盾，默认不开火
         }
         UpdateVisual(Time.deltaTime);
     }
@@ -100,6 +101,13 @@ public class EnemyBookKnight : BasicEnemy
             transform.position += direction * speed * Time.deltaTime;
             if ((transform.position - endPosition).magnitude <= 0.1f)
                 inPosition = true;
+            CheckRange();
+            return;
+        }
+
+        if (IsAlly)
+        {
+            GuardMove();
             CheckRange();
             return;
         }
@@ -137,7 +145,73 @@ public class EnemyBookKnight : BasicEnemy
         GameObject go = ObjectPool.Spawn(bullet, transform.position, transform.rotation);
         if (go == null) return;
         BasicBullet b = go.GetComponent<BasicBullet>();
-        if (b != null) b.SetAlly(IsAlly, IsAlly && CombatRules.AllyBulletsHome); // 出池时阵营已重置，这里总是重新设置
+        if (b != null)
+        {
+            b.SetAlly(IsAlly, IsAlly && CombatRules.AllyBulletsHome); // 出池时阵营已重置，这里总是重新设置
+            b.Shooter = gameObject; // 倒戈统计用
+        }
+    }
+
+    // ---------------- 倒戈：移动护盾（T10） ----------------
+
+    int allyBlocks; // 倒戈期间挡下的敌方子弹数，够 AllySettings.knightBlocks 就碎掉
+    static readonly List<BasicBullet> threatBuffer = new List<BasicBullet>();
+
+    /// <summary>跟在飞船身边，站到飞船和最近威胁（最近的敌方子弹，没有时最近的敌对目标）之间，课本朝外。</summary>
+    void GuardMove()
+    {
+        Transform p = TargetService.PlayerTransform;
+        if (p == null) return;
+        AllySettings cfg = AllySettings.Current;
+        Vector2 pp = p.position;
+        Vector2 threat;
+        if (!NearestThreat(pp, out threat)) threat = pp + Vector2.up; // 没有威胁时站在飞船上方
+        Vector2 dir = threat - pp;
+        if (dir.sqrMagnitude < 1e-6f) dir = Vector2.up;
+        dir.Normalize();
+        Vector2 guard = pp + dir * Mathf.Max(0.3f, cfg.knightGuardDistance);
+        Vector2 pos = transform.position;
+        Vector2 to = guard - pos;
+        float step = cfg.knightFollowSpeed * Time.deltaTime;
+        transform.position = to.magnitude <= step ? (Vector3)guard : transform.position + (Vector3)(to.normalized * step);
+
+        // 课本朝外（朝威胁方向）
+        float want = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+        float next = Mathf.MoveTowardsAngle(transform.eulerAngles.z, want, Mathf.Max(turnSpeed, 360f) * Time.deltaTime);
+        transform.rotation = Quaternion.Euler(0f, 0f, next);
+        direction = Facing;
+    }
+
+    bool NearestThreat(Vector2 from, out Vector2 threat)
+    {
+        threat = from;
+        float best = 16f; // 4 个单位以内的敌方子弹优先
+        bool found = false;
+        BasicBullet.CopyActive(threatBuffer);
+        foreach (BasicBullet b in threatBuffer)
+        {
+            if (b == null || !b.isActiveAndEnabled || b.IsAllyBullet || b.IsReflected) continue;
+            float d = ((Vector2)b.transform.position - from).sqrMagnitude;
+            if (d < best) { best = d; threat = b.transform.position; found = true; }
+        }
+        threatBuffer.Clear();
+        if (found) return true;
+        Transform t = TargetService.NearestHostileTarget(from, this);
+        if (t == null) return false;
+        threat = t.position;
+        return true;
+    }
+
+    /// <summary>倒戈时被非自己人的子弹打中：不掉血，挡下（反弹子弹也挡，但不计数）；挡够次数后碎掉（倒戈提前结束、墨水爆开）。</summary>
+    void AllyBlock(Collider2D collision, Vector2 hitPos)
+    {
+        Block(collision, hitPos);
+        BasicBullet b = collision.GetComponentInParent<BasicBullet>();
+        if (b != null && !b.IsReflected) allyBlocks++;
+        if (allyBlocks < Mathf.Max(1, AllySettings.Current.knightBlocks)) return;
+        allyBlocks = 0;
+        EnemyFaction f = GetComponent<EnemyFaction>();
+        if (f != null) f.BreakAndBurst();
     }
 
     // ---------------- 推开墨线 ----------------
@@ -189,6 +263,11 @@ public class EnemyBookKnight : BasicEnemy
             if (rb != null) hitPos -= rb.linearVelocity * Time.fixedDeltaTime;
         }
 
+        if (IsAlly && isBullet)
+        {
+            AllyBlock(collision, hitPos); // T10：倒戈时整个人就是护盾
+            return;
+        }
         if (IsFrontal(hitPos))
         {
             Block(collision, hitPos);
@@ -200,7 +279,7 @@ public class EnemyBookKnight : BasicEnemy
         GameController gc = TargetService.GameController;
         if (gc != null) gc.AddMoney(money);
         bodyFlashTimer = flashTime;
-        Hurt(dmg);
+        HurtFrom(dmg, collision);
     }
 
     /// <summary>正面挡下：不扣血；课本闪蓝并向前顶一下，子弹残影被弹飞。子弹本身碰到 Enemy 会自行消失。</summary>

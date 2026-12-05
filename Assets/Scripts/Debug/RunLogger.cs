@@ -100,6 +100,10 @@ public class RunLogger : MonoBehaviour
         CombatEvents.OnModPicked += HandleModPicked;
         CombatEvents.OnBulletHitTarget += HandleBulletHitTarget;
         CombatEvents.OnPlayerDamaged += HandlePlayerDamaged;
+        CombatEvents.OnEnemyTurned += HandleEnemyTurned;
+        CombatEvents.OnAllyDamage += HandleAllyDamage;
+        CombatEvents.OnAllyKill += HandleAllyKill;
+        CombatEvents.OnAllyBurst += HandleAllyBurst;
         TeacherPatrol.OnPatrolWarning += HandlePatrolWarning;
         TeacherPatrol.OnCaught += HandleCaught;
     }
@@ -118,6 +122,10 @@ public class RunLogger : MonoBehaviour
         CombatEvents.OnModPicked -= HandleModPicked;
         CombatEvents.OnBulletHitTarget -= HandleBulletHitTarget;
         CombatEvents.OnPlayerDamaged -= HandlePlayerDamaged;
+        CombatEvents.OnEnemyTurned -= HandleEnemyTurned;
+        CombatEvents.OnAllyDamage -= HandleAllyDamage;
+        CombatEvents.OnAllyKill -= HandleAllyKill;
+        CombatEvents.OnAllyBurst -= HandleAllyBurst;
         TeacherPatrol.OnPatrolWarning -= HandlePatrolWarning;
         TeacherPatrol.OnCaught -= HandleCaught;
 
@@ -233,6 +241,35 @@ public class RunLogger : MonoBehaviour
             case KillCause.AllyBullet: rec.killsByAllyBullet += n; break;
             default: rec.killsByOther += n; break;
         }
+    }
+
+    // ---- 倒戈（T10）----
+    void HandleEnemyTurned(BasicEnemy e)
+    {
+        if (written) return;
+        rec.alliesTurned++;
+    }
+
+    void HandleAllyDamage(GameObject ally, GameObject target, int amount, bool boss)
+    {
+        if (written) return;
+        if (boss) rec.allyDamageToBoss += amount;
+        else rec.allyDamageToEnemies += amount;
+    }
+
+    // 在 OnEnemyKilled 之前触发（同一次死亡两个事件都会来；kills / killsByType 仍由 HandleEnemyKilled 统计）
+    void HandleAllyKill(GameObject victim, GameObject ally)
+    {
+        if (written) return;
+        rec.killsByAlly++;
+        CountRecord.Add(rec.allyKillsByType, ally != null ? EnemyTypeName(ally) : "Unknown", 1);
+    }
+
+    void HandleAllyBurst(BasicEnemy e, Vector2 position, int hits)
+    {
+        if (written) return;
+        rec.allyBursts++;
+        rec.allyBurstHits += hits;
     }
 
     void HandleBulletHitTarget(GameObject target, BasicBullet bullet)

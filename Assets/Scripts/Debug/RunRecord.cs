@@ -45,6 +45,15 @@ public class RunRecord
     public int killsByAllyBullet;       // 策反敌人的子弹打死
     public int killsByOther;            // 激光、Dog 冲撞、撞玩家等
 
+    // ---- 倒戈（T10，旧记录没有这些字段时为 0）----
+    public int alliesTurned;            // 被画圈策反的次数（同一只重新倒戈不重复算）
+    public int killsByAlly;             // 倒戈敌人造成的击杀（子弹 / 冲撞 / 激光 / 图钉 / 墨水爆开，和上面的死因分类可重叠）
+    public List<CountRecord> allyKillsByType = new List<CountRecord>(); // 按"出手的倒戈敌人"类型
+    public int allyDamageToEnemies;     // 倒戈敌人对普通敌人造成的伤害
+    public int allyDamageToBoss;        // 倒戈敌人对 Boss 本体 / 部位造成的伤害
+    public int allyBursts;              // 倒戈结束时墨水爆开的次数
+    public int allyBurstHits;           // 墨水爆开炸到的目标数
+
     // ---- 受到的伤害 ----
     public int damageTaken;
     public int hitsTaken;

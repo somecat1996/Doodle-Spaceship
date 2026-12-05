@@ -85,13 +85,19 @@
 - `GameplayInputBlock`（静态，T7）：选卡（RunManager）和课间（Intermission）暂时禁用画线和技能时共用，按引用计数 `Acquire` / `Release`，最后一个释放才恢复原状态。以后新的"暂停式"界面也请走它，不要自己保存 / 恢复 `InkSystem.enabled`。
 
 ### 局内成长 `Assets/Scripts/Run/`
-- `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
+- `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；倒戈相关（T10）：`OnEnemyTurned(enemy)`、`OnAllyDamage(ally, target, amount, boss)`、`OnAllyKill(victim, ally)`（在同一次的 OnEnemyKilled 之前）、`OnAllyBurst(enemy, pos, hits)`；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
 - `RunManager`（单例 `RunManager.Instance`，在 Main 场景自动创建）：铅笔屑经验（`PencilShaving`，靠近约 2 单位被吸）、升级、便利贴三选一（`RunUI`）。`IsChoosing` 为 true 时 `timeScale = 0`，并禁用 InkSystem 和 SkillManager，选完后下一帧才恢复。**F3** 立即升级。`RunStats` 存本局的各项倍率，`ApplyInkStats` 每帧把它写进 InkSystem。
 - **兜底奖励卡**（`RunFallbackCards`，T6）：普通模组抽不满一组（包括全部拿满）时，`RunManager.NextChoices` 用兜底卡补齐：Snack Break 回血、Lunch Money 金币、Spare Cartridge 墨水上限倍率，浅蓝色便利贴，可无限次选，不进 `RunModLibrary`、不出现在结算 MODS 列表。数值在 `RunManager.fallbackCards`（`FallbackCardTuning`：enabled、healAmount 1、coins 20、inkCapacityBonus 0.1）。
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、名字和描述（走本地化表 mod.<id>.name/.desc）、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
   - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
+- **倒戈（T10）**：画圈没圈死的敌人挂 `EnemyFaction`（Graffiti Turn；One-Stroke Art 的 `LoopZone` 不受上限限制）。时长 `RunStats.flipDuration`（6 秒）、同时上限 `flipCap`（默认 4）；其余参数都在 `RunManager.ally`（`AllySettings`，`AllySettings.Current` 读取）。
+  - 统一标记：染蓝（`allyColor` / `tintStrength`）+ 身后放大剪影描边 + 头顶小星星（`AllyVisualPiece`，主人倒戈结束或被复制出来时自毁），最后 `blinkTime` 秒闪烁。
+  - 结束时 `burstOnEnd`（默认开）：`AllyInkBurst.Explode` 对半径内原阵营敌人 `HurtByAlly`、对 Boss 本体/部位走 `TakeBossHit`（来源 Other，弱点不吃），特效 `AllyInkBurstFx`（对象池），然后 `BasicEnemy.Vanish()`（不算击杀，照常掉铅笔屑）。关掉 = 变回敌人。
+  - 伤害归属约定：倒戈敌人的子弹设 `BasicBullet.Shooter`；敌人的受击回调用 `HurtFrom(d, collider)`（是倒戈子弹就走 `HurtByAlly`）；冲撞 / 激光 / 爆开直接 `HurtByAlly(d, ally)`；打 Boss 时自己发 `CombatEvents.RaiseAllyDamage`。新敌人照这个写，倒戈统计才完整。
+  - 各敌人：射手类朝最近敌人/Boss 部位开火；Dog 反复冲撞（`dogDashTime` 后停下重找目标）；墨渍冲撞；课本骑士 = 飞船旁的移动护盾（`knightBlocks` 发后碎掉提前爆开）；图钉怪在敌人最密处加速布雷；橡皮怪追着擦敌方子弹（没子弹时开火）。
+  - 模组：Overtime 拖堂（时长 +2）、Study Group 学习小组（上限 +1）、Leaky Pen 漏墨钢笔（爆开伤害 +1、半径 ×1.25，`RunStats.allyBurstDamageBonus` / `allyBurstRadiusMult`），都要 Graffiti Turn，各 2 层。
 - **超级模组**（`Run/Batch3/RunSuperMods.cs` + `SuperModRunner.cs`）：升到 `RunManager.superModLevels`（默认 10/20/30）级时那次升级改为粉色便利贴三选一（`RunStats.pendingSuperPicks`，**F6** 直接给一次）；每个只能选一次。Doodle Master（子弹 1 秒后变友方，`BasicBullet.TurnFriendly`；刷怪间隔走 `GameController.ModSpawnIntervalMultiplier`）、One-Stroke Art（画圈留下 `LoopZone` 倒戈区）、Ruler & Compass（`InkStroke.Straighten`，直线反弹伤害翻倍）、Carbon Copy（`CarbonCopyClone` 镜像分身 + 镜像墨线；子弹用 `TargetService.GetAimTarget(from, seed)` 在玩家和分身间二选一）、Passed Note Network（前置 Passing Notes，在 ThemeMods 里）。
   - 子弹新钩子：`BasicBullet.CopyActive(list)`（激活子弹登记表，代替 FindObjectsByType）、`Age`、`AimSeed`、`Slow(factor, duration)`、`TurnFriendly(homing, tint)`；`InkSystem.CurrentStroke`；`HealthManager.Shield`。
 - 结算面板显示 "LEVEL n   PEN/TOOL/HULL" 和 "MODS: ..."；Restart 后清空。
@@ -129,7 +135,7 @@
 - `ShipSaveData`：墨水上限和墨水恢复的等级。
 
 ### 每局记录与调参 `Assets/Scripts/Debug/`
-- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔、文具和飞船特性：一局结束时从 `RunManager.Stats`（`pen`、`penChosen`、`toolSkill`、`hullTrait`）读取，记到 `pen` / `tool` / `hullTrait` 字段，CSV 里各占一列。
+- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔、文具和飞船特性：一局结束时从 `RunManager.Stats`（`pen`、`penChosen`、`toolSkill`、`hullTrait`）读取，记到 `pen` / `tool` / `hullTrait` 字段，CSV 里各占一列。倒戈统计（T10）：`alliesTurned`、`killsByAlly`、`allyKillsByType`、`allyDamageToEnemies` / `allyDamageToBoss`、`allyBursts` / `allyBurstHits`。
 - `TuningPanel`：**F9** 开关的 OnGUI 面板，显示页码、时长、等级、同屏敌人和子弹数；三个本局有效的倍率：刷怪间隔（`GameController.SpawnIntervalMultiplier` → `SpawnDirector.SetIntervalMultiplier`）、普通敌人生命、墨水上限（乘到 `RunStats.inkCapacityMult`）。面板打开时设置 `InkSystem.ExternalInputBlock`，不能画线。
 - 编辑器菜单 Tools/Doodle：Open Run Logs / Summarize Run Logs（`RunLogCsv` 汇总成 runs/summary.csv，每局一行）。
 - 新增的统计钩子：`PlayerCollider.TakeHit(d, kind, source)`（后两个参数可省略，只用于统计；老师传 "Teacher"，激光传 "Laser"）。新敌人如果自己写子弹碰撞回调，请在扣血前调用 `CombatEvents.RaiseBulletHitTarget`，否则它的反弹击杀会算进 "other"。
@@ -168,6 +174,7 @@
 | T2 | `task/boss-weakpoint` | Boss 弱点：离场、圈弱点、回场 | 第 25 节 |
 | T7 | `task/code-review-sweep` | 代码审查修 bug（15 个） | 第 26 节 |
 | T9 | `task/review-followups` | 待定点处理（Lin 12-05 决定）：Boss 出场前老师不巡视、关窗结算金币、图钉怪子弹修复 | 第 27 节 |
+| T10 | `task/ally-expansion` | 敌人倒戈扩充：每种敌人的倒戈行为、统一标记、上限 4、结束时墨水爆开、3 张倒戈模组、倒戈统计 | 第 28 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
 
@@ -178,6 +185,7 @@
 - **离场期间任何画圈都算用掉弱点机会**（包括在别处画圈清子弹）：Lin 已确认保持现状。
 - **中文字体**：`LegacyRuntime.ttf` 本身没有中文字形，中文靠操作系统的字体回退。Windows / macOS 一般正常；如果某台机器上中文显示成方块，需要导入一个带中文的开源字体并设为 `UIFont.Default`。
 - **Boss 出场前和 Boss 战期间老师不巡视**（T9）：普通阶段剩余不到 `PageDirector.teacherQuietBeforeBoss`（默认 8 秒）时、以及清场阶段开始时挂起 TeacherPatrol，挂起时取消已排队、未落地的粉笔擦；翻页后恢复。所以正常流程里板擦打 Boss 的伤害（`bossDamage`）只有 F8 调试时才会出现。
+- **倒戈数值全部未试玩**（T10）：爆开伤害 2 / 半径 1.3、骑士挡 6 发、上限 4 都是估的；倒戈敌人现在结束时消失而不是变回敌人，经济（少一次击杀的金币）和节奏要试玩确认。待 Lin 定的点见 ACCEPTANCE "设计上可能不同" 第 39–43 条。
 - 一局中途直接关窗（Alt+F4）现在也会结算本局金币（T9，`GameController.OnApplicationQuit`）。
 - 菜单购买飞船和技能没反应的问题已在 `task/fix-menu-buy`（12 月 3 日合并）修复，第 1 次试玩没有再报告；第 2 次试玩顺带确认。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。

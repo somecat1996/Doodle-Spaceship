@@ -222,6 +222,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         lastPierced = null;
         Grazed = false;
         ReflectBonusApplied = false;
+        Shooter = null;
         StraightDoubled = false;
         ResetBatch3State();
         direction = Vector2.zero;
@@ -256,6 +257,9 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     /// <summary>反弹加成（Speed Strip / Split Nib / 反弹加伤）是否已对这颗子弹生效过（分裂出的复制体也标记）；回池时重置。</summary>
     public bool ReflectBonusApplied { get; set; }
+
+    /// <summary>射出这颗子弹的敌人（倒戈统计用，T10）；图钉弹射、Doodle Master 转化等没有时为 null。回池时清空。</summary>
+    public GameObject Shooter { get; set; }
 
     /// <summary>Ruler & Compass 的直线反弹翻倍是否已对这颗子弹生效过；回池时重置。</summary>
     public bool StraightDoubled { get; set; }

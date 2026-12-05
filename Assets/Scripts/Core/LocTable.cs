@@ -123,10 +123,13 @@ public static class LocTable
         Mod("blackout", "涂黑", "画圈伤害 +1。", "Blackout", "Loop damage +1.");
         Mod("paper_armor", "纸板盔甲", "生命上限 +1，并回复 1 点。", "Paper Armor", "Max health +1 and heal 1.");
         // ---- 第二批模组 ----
-        Mod("graffiti_turn", "涂鸦策反", "画圈没圈死的敌人倒戈 6 秒。", "Graffiti Turn", "Enemies surviving a loop switch sides for 6s.");
+        Mod("graffiti_turn", "涂鸦策反", "画圈没圈死的敌人倒戈 6 秒，结束时墨水爆开。", "Graffiti Turn", "Enemies surviving a loop switch sides for 6s, then burst into ink.");
         Mod("red_ink", "红墨水", "倒戈敌人的子弹会追着敌人飞。", "Red Ink", "Turned enemies' bullets seek enemies.");
         Mod("whole_class", "全班起立", "倒戈时间 +3 秒，同时多策反 2 个敌人。", "Whole Class", "Turn time +3s. Turn 2 more enemies at once.");
         Mod("yearbook", "毕业纪念册", "倒戈敌人死后掉双倍铅笔屑。", "Yearbook", "Turned enemies drop 2x shavings on death.");
+        Mod("overtime", "拖堂", "倒戈的敌人多帮你 2 秒。", "Overtime", "Turned enemies stay turned 2s longer.");
+        Mod("study_group", "学习小组", "同时倒戈的敌人上限 +1。", "Study Group", "Turn 1 more enemy at once.");
+        Mod("leaky_pen", "漏墨钢笔", "倒戈结束时的墨水爆开：伤害 +1，范围 +25%。", "Leaky Pen", "Turned enemies' final ink burst: +1 damage, +25% radius.");
         Mod("heavy_ink", "浓墨", "子弹对敌人的伤害 +1。", "Heavy Ink", "Bullets deal +1 damage to enemies.");
         Mod("bleed_through", "力透纸背", "子弹多穿透 1 个敌人。", "Bleed Through", "Bullets pierce 1 more enemy.");
         Mod("graze_refill", "擦边蘸墨", "子弹擦身而过时回墨。", "Graze Refill", "Bullets grazing you refill ink.");

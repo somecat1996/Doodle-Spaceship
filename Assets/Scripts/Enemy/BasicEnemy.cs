@@ -138,6 +138,44 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         }
     }
 
+    // 本次伤害是否来自倒戈单位（HurtByAlly 期间为 true；Die 里据此发 OnAllyKill）
+    bool allyHitPending;
+    GameObject allyAttacker;
+
+    /// <summary>
+    /// 倒戈单位造成的伤害（子弹、冲撞、激光、图钉、墨水爆开）：照常 Hurt，另外发 CombatEvents.OnAllyDamage，
+    /// 打死时发 OnAllyKill（统计倒戈输出，T10）。ally = 倒戈单位，可为 null（不知道是谁射的倒戈子弹）。
+    /// </summary>
+    public void HurtByAlly(int d, GameObject ally)
+    {
+        if (health <= 0) { Hurt(d); return; }
+        int before = health;
+        allyHitPending = true;
+        allyAttacker = ally;
+        Hurt(d);
+        allyHitPending = false;
+        allyAttacker = null;
+        CombatEvents.RaiseAllyDamage(ally, gameObject, Mathf.Clamp(before - Mathf.Max(0, health), 0, Mathf.Max(0, d)), false);
+    }
+
+    /// <summary>子类不走 Hurt 的死亡路径（例如墨渍分裂）用：标记"接下来的死亡算倒戈单位打的"，结束后 ClearAllyHit。</summary>
+    protected void MarkAllyHit(GameObject ally) { allyHitPending = true; allyAttacker = ally; }
+    protected void ClearAllyHit() { allyHitPending = false; allyAttacker = null; }
+
+    /// <summary>碰撞回调里扣血用：碰到的是倒戈子弹时按倒戈伤害结算（统计），否则同 Hurt。</summary>
+    protected void HurtFrom(int d, Collider2D col)
+    {
+        BasicBullet b = col != null && col.CompareTag("Bullet") ? col.GetComponentInParent<BasicBullet>() : null;
+        if (b != null && b.IsAllyBullet) HurtByAlly(d, b.Shooter);
+        else Hurt(d);
+    }
+
+    /// <summary>移除（不算击杀：不掉经验、不给钱），播放烟雾。倒戈结束墨水爆开后用。</summary>
+    public void Vanish()
+    {
+        Die(false);
+    }
+
     public int Damage()
     {
         return damage;
@@ -190,7 +228,10 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         if (dead) return;
         dead = true;
         if (killed && player != null)
+        {
+            if (allyHitPending) CombatEvents.RaiseAllyKill(gameObject, allyAttacker); // 倒戈单位打死的（统计）
             CombatEvents.RaiseEnemyKilled(transform.position, gameObject);
+        }
         ObjectPool.Spawn(smoke, transform.position, transform.rotation); // 烟雾走对象池；敌人本身不池化
         Destroy(gameObject);
     }

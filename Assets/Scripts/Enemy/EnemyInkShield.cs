@@ -56,7 +56,7 @@ public class EnemyInkShield : EnemyPrism
         }
 
         if (collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
-        Hurt(dmg);
+        HurtFrom(dmg, collision);
         if (gameController == null)
             gameController = TargetService.GameController;
         if (gameController != null) gameController.AddMoney(money);
