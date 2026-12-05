@@ -166,6 +166,8 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
 
     protected void Rotate(Vector3 d)
     {
+        // 方向为零（刚降落时 FinishDropIn 清零、策反后找不到目标）时 Atan(0/0) = NaN，旋转会变成 NaN：保持原朝向
+        if (direction.x * direction.x + direction.y * direction.y < 1e-10f) return;
         if (d.x < 0)
             transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan(direction.y / direction.x) * 180 / Mathf.PI + 180);
         else
