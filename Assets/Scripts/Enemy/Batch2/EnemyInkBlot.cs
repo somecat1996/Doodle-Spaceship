@@ -197,7 +197,8 @@ public class EnemyInkBlot : BasicEnemy
             {
                 ramTimer = allyRamCooldown;
                 recoilTimer = recoilTime * 0.5f;
-                boss.TakeBossHit(new BossHitInfo(allyRamDamage, BossDamageSource.Ram, gameObject, direction, transform.position));
+                int applied = boss.TakeBossHit(new BossHitInfo(allyRamDamage, BossDamageSource.Ram, gameObject, direction, transform.position));
+                CombatEvents.RaiseAllyDamage(gameObject, (boss as Component) != null ? ((Component)boss).gameObject : null, applied, true);
                 Flash();
                 Hurt(1);
                 return;
@@ -208,7 +209,7 @@ public class EnemyInkBlot : BasicEnemy
             ramTimer = allyRamCooldown;
             recoilTimer = recoilTime * 0.5f;
             int otherMoney = other.money;
-            other.Hurt(allyRamDamage);
+            other.HurtByAlly(allyRamDamage, gameObject);
             GameController gc = TargetService.GameController;
             if (gc != null) gc.AddMoney(otherMoney);
             Flash();
@@ -230,13 +231,18 @@ public class EnemyInkBlot : BasicEnemy
 
         if (!isSmall)
         {
+            // 被倒戈子弹打到分裂也算倒戈击杀（统计）
+            BasicBullet ab = collision.GetComponentInParent<BasicBullet>();
+            bool byAlly = ab != null && ab.IsAllyBullet;
+            if (byAlly) MarkAllyHit(ab.Shooter);
             Split();
+            if (byAlly) ClearAllyHit();
             return;
         }
 
         Damage d = collision.GetComponentInParent<Damage>();
         int dmg = (d != null ? d.Damage() : 1) + CombatRules.BulletBonusVsEnemy(collision);
-        Hurt(dmg);
+        HurtFrom(dmg, collision);
     }
 
     void AddMoneyOnHit()

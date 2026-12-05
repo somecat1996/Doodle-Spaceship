@@ -43,6 +43,16 @@ public class EnemyDog : BasicEnemy, Sensor
     public float bossRamCooldown = 0.4f;
 
     bool aggressive = false;
+    float allyDashTimer;
+
+    /// <summary>是否快冲出可玩区域（倒戈的狗在边上提前停下，免得飞出屏幕被移除）。</summary>
+    bool NearPlayAreaEdge()
+    {
+        Rect r = EnemyDropIn.PlayArea();
+        Vector2 p = transform.position;
+        Vector2 ahead = p + (Vector2)direction * 0.4f;
+        return !r.Contains(ahead);
+    }
     float bounceTimer;
     IBossTarget lastRamTarget;
     float lastRamTime;
@@ -67,7 +77,8 @@ public class EnemyDog : BasicEnemy, Sensor
                 if (IsAlly)
                 {
                     Transform foe = TargetService.NearestHostileTarget(transform.position, this); // 含 Boss 本体和部位
-                    if (foe != null && (transform.position - foe.position).magnitude <= sensorRange)
+                    float range = Mathf.Max(sensorRange, AllySettings.Current.dogSensorRange); // T10：倒戈时感应范围更大
+                    if (foe != null && (transform.position - foe.position).magnitude <= range)
                         Activate(foe.position);
                     return;
                 }
@@ -88,7 +99,20 @@ public class EnemyDog : BasicEnemy, Sensor
             if (dashCountdown >= 0)
                 dashCountdown -= Time.deltaTime;
             else
+            {
                 Dash(Time.deltaTime);
+                // T10：倒戈的狗冲一小段就停下，重新找目标再冲（不再一路冲出屏幕）
+                if (IsAlly)
+                {
+                    allyDashTimer += Time.deltaTime;
+                    if (allyDashTimer >= Mathf.Max(0.1f, AllySettings.Current.dogDashTime) || NearPlayAreaEdge())
+                    {
+                        allyDashTimer = 0f;
+                        aggressive = false;
+                        dashCountdown = Mathf.Max(0f, AllySettings.Current.dogRewindup);
+                    }
+                }
+            }
         }
         else if (inPosition)
         {
@@ -154,7 +178,7 @@ public class EnemyDog : BasicEnemy, Sensor
         {
             Damage d = collision.GetComponentInParent<Damage>();
             if (d != null && collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
-            if (d != null) Hurt(d.Damage() + CombatRules.BulletBonusVsEnemy(collision));
+            if (d != null) HurtFrom(d.Damage() + CombatRules.BulletBonusVsEnemy(collision), collision);
             if (gc) gc.AddMoney(money);
         }
         else if (aggressive && collision.tag == "Enemy")
@@ -174,7 +198,9 @@ public class EnemyDog : BasicEnemy, Sensor
             int otherMoney = otherEnemy ? otherEnemy.money : 0;
             Damage otherDamage = collision.GetComponentInParent<Damage>();
 
-            other.Hurt(Damage());
+            BasicEnemy otherBe = other as BasicEnemy;
+            if (IsAlly && otherBe != null) otherBe.HurtByAlly(Damage(), gameObject); // 倒戈统计
+            else other.Hurt(Damage());
             if (takeRamDamage && otherDamage != null) Hurt(otherDamage.Damage());
             if (gc)
             {
@@ -193,7 +219,8 @@ public class EnemyDog : BasicEnemy, Sensor
         lastRamTime = Time.time;
 
         BossHitInfo hit = new BossHitInfo(Damage(), BossDamageSource.Ram, gameObject, direction, transform.position);
-        target.TakeBossHit(hit);
+        int applied = target.TakeBossHit(hit);
+        if (IsAlly) CombatEvents.RaiseAllyDamage(gameObject, (target as Component) != null ? ((Component)target).gameObject : null, applied, true);
         Damage otherDamage = collision.GetComponentInParent<Damage>();
         if (takeRamDamage && otherDamage != null) Hurt(otherDamage.Damage());
     }

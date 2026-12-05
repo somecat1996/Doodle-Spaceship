@@ -145,7 +145,10 @@ public class EnemyLaser : EnemyPrism
                 if (boss != null)
                 {
                     if (hitThisShot.Add(((Component)boss).GetInstanceID()))
-                        boss.TakeBossHit(new BossHitInfo(damage, BossDamageSource.Laser, gameObject, seg / len, h.point));
+                    {
+                        int applied = boss.TakeBossHit(new BossHitInfo(damage, BossDamageSource.Laser, gameObject, seg / len, h.point));
+                        if (IsAlly) CombatEvents.RaiseAllyDamage(gameObject, ((Component)boss).gameObject, applied, true); // 倒戈统计
+                    }
                     continue;
                 }
 
@@ -156,7 +159,8 @@ public class EnemyLaser : EnemyPrism
                     if (hitThisShot.Add(e.GetInstanceID()))
                     {
                         int money = e.money;
-                        e.Hurt(damage);
+                        if (IsAlly) e.HurtByAlly(damage, gameObject); // 倒戈统计
+                        else e.Hurt(damage);
                         if (gameController == null)
                             gameController = TargetService.GameController;
                         if (gameController != null) gameController.AddMoney(money);

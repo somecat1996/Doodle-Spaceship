@@ -112,15 +112,57 @@ public class EnemyThumbtackMiner : BasicEnemy
 
         if (IsAlly)
         {
-            Transform foe = TargetService.NearestHostileTarget(transform.position, this); // 含 Boss 本体和部位
-            if (foe != null)
+            // T10：倒戈时去敌人最密集的地方布雷（没有普通敌人时去最近的 Boss 本体 / 部位）
+            Vector2 c;
+            bool has = DensestHostileSpot(out c);
+            if (!has)
             {
-                Vector2 p = (Vector2)foe.position + Random.insideUnitCircle * allyTargetJitter;
+                Transform foe = TargetService.NearestHostileTarget(transform.position, this);
+                if (foe != null) { c = foe.position; has = true; }
+            }
+            if (has)
+            {
+                Vector2 p = c + Random.insideUnitCircle * allyTargetJitter;
                 wanderTarget = new Vector2(Mathf.Clamp(p.x, area.xMin, area.xMax), Mathf.Clamp(p.y, area.yMin, area.yMax));
                 return;
             }
         }
         wanderTarget = new Vector2(Random.Range(area.xMin, area.xMax), Random.Range(area.yMin, area.yMax));
+    }
+
+    static readonly List<BasicEnemy> clusterBuffer = new List<BasicEnemy>();
+
+    /// <summary>原阵营敌人最密集的位置（以每个敌人为中心数 minerClusterRadius 内的敌人数，取最多的那几个的平均位置）。没有敌人时返回 false。</summary>
+    bool DensestHostileSpot(out Vector2 spot)
+    {
+        spot = Vector2.zero;
+        TargetService.CopyEnemies(clusterBuffer);
+        float r2 = AllySettings.Current.minerClusterRadius * AllySettings.Current.minerClusterRadius;
+        int bestCount = 0;
+        for (int i = 0; i < clusterBuffer.Count; i++)
+        {
+            BasicEnemy a = clusterBuffer[i];
+            if (a == null || a == this || a.IsAlly || a.health <= 0) continue;
+            Vector2 ap = a.transform.position;
+            Vector2 sum = Vector2.zero;
+            int n = 0;
+            for (int j = 0; j < clusterBuffer.Count; j++)
+            {
+                BasicEnemy b = clusterBuffer[j];
+                if (b == null || b == this || b.IsAlly || b.health <= 0) continue;
+                Vector2 bp = b.transform.position;
+                if ((bp - ap).sqrMagnitude > r2) continue;
+                sum += bp;
+                n++;
+            }
+            if (n > bestCount)
+            {
+                bestCount = n;
+                spot = sum / n;
+            }
+        }
+        clusterBuffer.Clear();
+        return bestCount > 0;
     }
 
     // ---------------- 图钉 ----------------
@@ -129,7 +171,8 @@ public class EnemyThumbtackMiner : BasicEnemy
     {
         if (CombatRules.HoldFire(this)) return; // Passing Notes：巡视期间不放图钉
         placeTimer += dt;
-        if (placeTimer < placeInterval) return;
+        float interval = IsAlly ? placeInterval * Mathf.Max(0.1f, AllySettings.Current.minerPlaceIntervalMultiplier) : placeInterval; // T10：倒戈时布雷更快
+        if (placeTimer < interval) return;
         placeTimer = 0f;
         PlaceTack();
     }
@@ -183,7 +226,7 @@ public class EnemyThumbtackMiner : BasicEnemy
         GameController gc = TargetService.GameController;
         if (gc != null) gc.AddMoney(money);
         flashTimer = flashTime;
-        Hurt(dmg);
+        HurtFrom(dmg, collision);
     }
 
     // ---------------- 表现 ----------------

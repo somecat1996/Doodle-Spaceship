@@ -42,6 +42,45 @@ public static class CombatEvents
     /// </summary>
     public static event Action<PageBoss, BossExposeReason> OnBossWeakPointExposeRequested;
 
+    // ---------------- 倒戈（T10）：统计倒戈输出用 ----------------
+
+    /// <summary>敌人被倒戈（新倒戈，刷新时间不算）。参数：敌人。</summary>
+    public static event Action<BasicEnemy> OnEnemyTurned;
+
+    /// <summary>
+    /// 倒戈单位造成了伤害（子弹、冲撞、激光、图钉、墨水爆开）。参数：倒戈单位（可能为 null：不知道是谁射的倒戈子弹）、
+    /// 被打的对象、实际扣血、是否是 Boss 目标（本体 / 部位）。
+    /// </summary>
+    public static event Action<GameObject, GameObject, int, bool> OnAllyDamage;
+
+    /// <summary>
+    /// 倒戈单位打死了原阵营敌人（在 OnEnemyKilled 之前发）。参数：被打死的敌人、倒戈单位（可能为 null）。
+    /// </summary>
+    public static event Action<GameObject, GameObject> OnAllyKill;
+
+    /// <summary>倒戈结束时墨水爆开。参数：爆开的敌人、位置、炸到的目标数（敌人 + Boss 目标）。</summary>
+    public static event Action<BasicEnemy, Vector2, int> OnAllyBurst;
+
+    public static void RaiseEnemyTurned(BasicEnemy e)
+    {
+        if (OnEnemyTurned != null) OnEnemyTurned(e);
+    }
+
+    public static void RaiseAllyDamage(GameObject ally, GameObject target, int amount, bool boss)
+    {
+        if (amount > 0 && OnAllyDamage != null) OnAllyDamage(ally, target, amount, boss);
+    }
+
+    public static void RaiseAllyKill(GameObject victim, GameObject ally)
+    {
+        if (OnAllyKill != null) OnAllyKill(victim, ally);
+    }
+
+    public static void RaiseAllyBurst(BasicEnemy e, Vector2 position, int hits)
+    {
+        if (OnAllyBurst != null) OnAllyBurst(e, position, hits);
+    }
+
     public static void RaiseBossWeakPointExposeRequested(PageBoss boss, BossExposeReason reason)
     {
         if (OnBossWeakPointExposeRequested != null) OnBossWeakPointExposeRequested(boss, reason);

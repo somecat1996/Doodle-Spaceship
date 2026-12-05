@@ -85,6 +85,9 @@ public class RunManager : MonoBehaviour
     [Tooltip("一次画圈最多新策反几个（实际还受 RunStats.flipCap 同时上限限制）；0 = 不限")]
     public int maxFlipsPerLoop = 0;
 
+    [Header("倒戈（T10）：统一标记、结束时墨水爆开、各敌人的倒戈行为")]
+    public AllySettings ally = new AllySettings();
+
     [Header("擦弹回墨（Graze Refill）")]
     [Tooltip("子弹离飞船多近算擦弹（世界单位）")]
     public float grazeRadius = 0.6f;
@@ -320,6 +323,15 @@ public class RunManager : MonoBehaviour
     // ---------------- 经验与升级 ----------------
 
     void HandleEnemyKilled(Vector3 position, GameObject enemy)
+    {
+        DropShavings(position, enemy);
+    }
+
+    /// <summary>
+    /// 按"打死这个敌人"掉铅笔屑（经验）。击杀时由 OnEnemyKilled 调用；
+    /// 倒戈结束墨水爆开、敌人消失时（不算击杀）由 AllyInkBurst 调用（T10，Yearbook 照常翻倍）。
+    /// </summary>
+    public void DropShavings(Vector3 position, GameObject enemy)
     {
         int money = 0;
         if (enemy != null)

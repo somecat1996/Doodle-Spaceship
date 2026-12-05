@@ -39,7 +39,7 @@ public class BasicShooter : BasicEnemy, Shooter
         if (collision.tag == "Bullet" || collision.tag == "Player")
         {
             if (collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
-            Hurt(collision.gameObject.GetComponent<Damage>().Damage() + CombatRules.BulletBonusVsEnemy(collision));
+            HurtFrom(collision.gameObject.GetComponent<Damage>().Damage() + CombatRules.BulletBonusVsEnemy(collision), collision);
             GameController gc = TargetService.GameController;
             if (gc != null) gc.AddMoney(money);
         }
@@ -64,7 +64,11 @@ public class BasicShooter : BasicEnemy, Shooter
         {
             BasicBullet b = go.GetComponent<BasicBullet>();
             // 复用的子弹在出池时已重置阵营，这里总是重新设置一次
-            if (b != null) b.SetAlly(IsAlly, IsAlly && CombatRules.AllyBulletsHome);
+            if (b != null)
+            {
+                b.SetAlly(IsAlly, IsAlly && CombatRules.AllyBulletsHome);
+                b.Shooter = gameObject; // 倒戈统计用
+            }
         }
         return go;
     }

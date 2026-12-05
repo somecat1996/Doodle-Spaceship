@@ -137,7 +137,9 @@ public static class BossDamage
         hit.reflected = bullet != null && bullet.IsReflected;
         Component c = target as Component;
         CombatEvents.RaiseBulletHitTarget(c != null ? c.gameObject : null, bullet); // 统计用（扣血前）
-        return target.TakeBossHit(hit);
+        int applied = target.TakeBossHit(hit);
+        if (bullet != null && bullet.IsAllyBullet) CombatEvents.RaiseAllyDamage(bullet.Shooter, c != null ? c.gameObject : null, applied, true); // 倒戈统计
+        return applied;
     }
 
     /// <summary>点到多边形：在多边形内，或离边不超过 margin。</summary>

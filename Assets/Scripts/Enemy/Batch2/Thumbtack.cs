@@ -43,7 +43,7 @@ public class Thumbtack : MonoBehaviour, IPoolable
     [Header("表现")]
     public GameObject smoke;
     [Tooltip("倒戈图钉的颜色")]
-    public Color allyTint = new Color(1f, 0.45f, 0.45f, 1f);
+    public Color allyTint = new Color(0.45f, 0.62f, 1f, 1f); // T10：和倒戈的统一标记一样用蓝墨水色
 
     EnemyThumbtackMiner owner;
     bool ally;
@@ -159,6 +159,7 @@ public class Thumbtack : MonoBehaviour, IPoolable
                 BasicBullet b = go.GetComponent<BasicBullet>();
                 if (b == null) continue;
                 b.SetAlly(ally, false);
+                if (ally && owner != null) b.Shooter = owner.gameObject; // 倒戈统计：算在布雷的图钉怪头上
                 if (burstBulletSpeed > 0) b.speed = burstBulletSpeed;
                 Batch2Runner.LaunchActive(b, dir, burstInkLockTime);
             }

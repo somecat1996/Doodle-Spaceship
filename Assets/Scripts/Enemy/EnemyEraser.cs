@@ -43,12 +43,14 @@ public class EnemyEraser : EnemyPrism
             return;
         }
 
-        // 策反中不擦玩家的墨线，按普通三棱镜行为（朝最近的原阵营敌人射击）
+        // 策反中不擦玩家的墨线，改为擦敌方子弹（T10）：追最近的敌方子弹，碰到就擦掉；附近没有子弹时按普通三棱镜行为（朝最近的原阵营敌人射击）
         if (IsAlly)
         {
-            chasing = false;
             target = null;
-            base.Move();
+            rubTimer = 0f;
+            chasing = AllyEraseBullets();
+            if (!chasing) base.Move();
+            CheckRange();
             return;
         }
 
@@ -102,6 +104,52 @@ public class EnemyEraser : EnemyPrism
         }
 
         CheckRange();
+    }
+
+    static readonly List<BasicBullet> bulletBuffer = new List<BasicBullet>();
+
+    /// <summary>倒戈：追最近的敌方子弹并擦掉附近的；附近有子弹可追时返回 true（这时不开火）。</summary>
+    bool AllyEraseBullets()
+    {
+        AllySettings cfg = AllySettings.Current;
+        Vector2 pos = transform.position;
+        float eraseR2 = cfg.eraserBulletRadius * cfg.eraserBulletRadius;
+        float bestD2 = cfg.eraserBulletDetect * cfg.eraserBulletDetect;
+        BasicBullet best = null;
+        int erased = 0;
+        BasicBullet.CopyActive(bulletBuffer);
+        for (int i = 0; i < bulletBuffer.Count; i++)
+        {
+            BasicBullet b = bulletBuffer[i];
+            // 只擦敌方子弹：倒戈子弹、被墨线反弹过的（玩家的输出）不擦
+            if (b == null || !b.isActiveAndEnabled || b.IsAllyBullet || b.IsReflected) continue;
+            float d2 = ((Vector2)b.transform.position - pos).sqrMagnitude;
+            if (d2 <= eraseR2)
+            {
+                b.Die();
+                erased++;
+                continue;
+            }
+            if (d2 < bestD2) { bestD2 = d2; best = b; }
+        }
+        bulletBuffer.Clear();
+        if (erased > 0)
+            transform.rotation *= Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 40f) * rubWobbleAngle); // 擦的动作
+        if (best == null) return erased > 0;
+
+        Vector2 to = (Vector2)best.transform.position - pos;
+        float dist = to.magnitude;
+        if (dist > 1e-4f)
+        {
+            direction = to / dist;
+            Vector3 np = transform.position + (Vector3)(direction * Mathf.Min(cfg.eraserChaseSpeed * Time.deltaTime, dist));
+            Rect area = EnemyDropIn.PlayArea(); // 不追出可玩区域（免得飞出范围被移除）
+            np.x = Mathf.Clamp(np.x, area.xMin, area.xMax);
+            np.y = Mathf.Clamp(np.y, area.yMin, area.yMax);
+            transform.position = np;
+            Rotate(direction);
+        }
+        return true;
     }
 
     public override void Shoot()
