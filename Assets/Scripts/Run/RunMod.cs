@@ -90,6 +90,10 @@ public static class RunModLibrary
     public const string RedInk = "red_ink";
     public const string WholeClass = "whole_class";
     public const string Yearbook = "yearbook";
+    // 倒戈扩充（T10）
+    public const string Overtime = "overtime";
+    public const string StudyGroup = "study_group";
+    public const string LeakyPen = "leaky_pen";
     public const string HeavyInk = "heavy_ink";
     public const string BleedThrough = "bleed_through";
     public const string GrazeRefill = "graze_refill";
@@ -148,7 +152,7 @@ public static class RunModLibrary
                 T("defense"), null, 3, s => { s.maxHealthBonus += 1; s.pendingHeal += 1; }),
 
             // ---- 第二批：涂鸦策反流派 ----
-            new RunMod(GraffitiTurn, "Graffiti Turn", "Enemies surviving a loop switch sides for 6s.",
+            new RunMod(GraffitiTurn, "Graffiti Turn", "Enemies surviving a loop switch sides for 6s, then burst into ink.",
                 T("loop", "ally"), T(LoopPractice), 1, s => s.flipOnLoop = true),
 
             new RunMod(RedInk, "Red Ink", "Turned enemies' bullets seek enemies.",
@@ -159,6 +163,16 @@ public static class RunModLibrary
 
             new RunMod(Yearbook, "Yearbook", "Turned enemies drop 2x shavings on death.",
                 T("ally", "xp"), T(WholeClass), 1, s => s.allyXpMult *= 2f),
+
+            // ---- T10：倒戈扩充（时长、上限、结束时的墨水爆开） ----
+            new RunMod(Overtime, "Overtime", "Turned enemies stay turned 2s longer.",
+                T("ally"), T(GraffitiTurn), 2, s => s.flipDuration += 2f),
+
+            new RunMod(StudyGroup, "Study Group", "Turn 1 more enemy at once.",
+                T("ally"), T(GraffitiTurn), 2, s => s.flipCap += 1),
+
+            new RunMod(LeakyPen, "Leaky Pen", "Turned enemies' final ink burst: +1 damage, +25% radius.",
+                T("ally"), T(GraffitiTurn), 2, s => { s.allyBurstDamageBonus += 1; s.allyBurstRadiusMult *= 1.25f; }),
 
             // ---- 第二批：误伤 / 生存 ----
             new RunMod(HeavyInk, "Heavy Ink", "Bullets deal +1 damage to enemies.",
