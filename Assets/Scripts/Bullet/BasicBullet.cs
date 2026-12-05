@@ -51,8 +51,9 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         rigidbody2D = GetComponent<Rigidbody2D>();
         // 新建实例在 Start 之前就被 Redirect 过（图钉怪爆开、分裂复制体）：已经视为反弹，保持那个方向和激活状态，不再瞄玩家
         if (reflected) return;
-        activate = false;
         lifeTimer = 0;
+        if (ApplyLaunch()) return; // T13：编队弹幕，固定方向
+        activate = false;
         if (ally)
         {
             // 策反子弹：出膛时直接朝最近的原阵营敌人（没有时沿发射者朝向）全速飞出
@@ -89,7 +90,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     {
         if (ally)
             AllySteer(); // 策反子弹：不追玩家/诱饵
-        else if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
+        else if (!reflected && !LaunchedStraight && lifeTimer <= life) // 墨线：反弹后不再追踪；T13 固定方向发射的不追踪
         {
             // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
             Transform target = TargetService.GetAimTarget(transform.position, AimSeed);
@@ -396,8 +397,49 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         }
     }
 
+    // ===== T13：固定方向发射（计算器的数字弹幕、修正液怪的慢弹）=====
+    bool hasLaunchDir;
+    Vector2 launchDir;
+    float speedScale = 1f;
+
+    /// <summary>
+    /// 沿 dir 直线发射，速度乘 speedMult（一直保持，回池恢复），并立即激活（可伤玩家；敌方子弹也会像平时一样误伤敌人，
+    /// 所以发射点要放在发射者碰撞体外面）。不算"被反弹"。倒戈子弹同样适用（不伤玩家）。
+    /// 在 ObjectPool.Spawn 之后、SetAlly 之后调用。
+    /// </summary>
+    public void LaunchStraight(Vector2 dir, float speedMult)
+    {
+        if (dir.sqrMagnitude < 1e-10f) return;
+        hasLaunchDir = true;
+        launchDir = dir.normalized;
+        speedScale = Mathf.Clamp(speedMult, 0.05f, 5f);
+        activate = true;
+        gameObject.tag = "Bullet";
+        if (!needsInit) ApplyLaunch(); // 已经初始化过（不会再走 InitBullet）：现在就设方向
+    }
+
+    /// <summary>InitBullet 里调用：有固定方向时按它飞，返回 true。</summary>
+    protected bool ApplyLaunch()
+    {
+        if (!hasLaunchDir) return false;
+        if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
+        direction = launchDir;
+        currentSpeedVector = launchDir;
+        targetSpeedVector = launchDir;
+        activate = true;
+        gameObject.tag = "Bullet";
+        if (rigidbody2D != null) rigidbody2D.linearVelocity = launchDir * speed * speedScale;
+        Turning();
+        return true;
+    }
+
+    /// <summary>T13：固定方向发射的子弹不再追踪（BasicBullet.Move 用）。</summary>
+    protected bool LaunchedStraight { get { return hasLaunchDir; } }
+
     void ResetBatch3State()
     {
+        hasLaunchDir = false;
+        speedScale = 1f;
         slowFactor = 1f;
         slowUntil = -1f;
         slowApplied = false;
@@ -412,13 +454,15 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     // 减速放在 LateUpdate：各子类在 Update 里写入速度之后再统一按比例缩放
     void LateUpdate()
     {
-        bool want = Time.time < slowUntil;
+        bool slowing = Time.time < slowUntil;
+        float factor = speedScale * (slowing ? slowFactor : 1f); // T13：固定倍速（LaunchStraight）× 临时减速（胶水、Act Natural）
+        bool want = Mathf.Abs(factor - 1f) > 1e-4f;
         if (!want && !slowApplied) return;
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null) return;
         Vector2 v = rigidbody2D.linearVelocity;
         if (v.sqrMagnitude > 1e-8f)
-            rigidbody2D.linearVelocity = v.normalized * (speed * (want ? slowFactor : 1f));
+            rigidbody2D.linearVelocity = v.normalized * (speed * factor);
         slowApplied = want;
     }
 

@@ -41,6 +41,10 @@ public class SpawnSettings
     //  InkBlot        慢慢追玩家、无子弹，中弹分裂，吸墨线变大            → 60 秒
     //  BookKnight     正面 120° 挡子弹，只能打背面/侧面，擦墨线             → 100 秒
     //  ThumbtackMiner 随机游走、放图钉（碰到伤人，被子弹/墨线碰到弹 4 发）→ 130 秒
+    //  第三批（代码生成，见 Enemy/Batch3/Batch3Enemies，T13；只从第 2 页开始出现，见 MinPage）：
+    //  Calculator     数字点阵弹幕，慢、好认，适合引诱                        → 30 秒（第 2 页 ×0.6 = 18 秒）
+    //  WhiteOut       喷修正液：擦墨线、不能画线；少量慢弹                     → 50 秒
+    //  GlueStick      一路涂胶：飞船减速、子弹变慢                             → 70 秒
     // 不在表里的敌人（例如以后追加到 enemyList 末尾的新预制体）使用 defaultUnlockTime / defaultWeight。
     public static readonly EnemySpawnRule[] DefaultRules =
     {
@@ -52,6 +56,20 @@ public class SpawnSettings
         new EnemySpawnRule("InkBlot",        60f, 2f),
         new EnemySpawnRule("BookKnight",     100f, 2f),
         new EnemySpawnRule("ThumbtackMiner", 130f, 2f),
+        new EnemySpawnRule("Calculator",     30f, 2f),
+        new EnemySpawnRule("WhiteOut",       50f, 1.8f),
+        new EnemySpawnRule("GlueStick",      70f, 1.8f),
+    };
+
+    /// <summary>
+    /// 从第几页（从 1 开始）才出现的敌人（T13）。纸页系统按页生成刷怪设置时，之前的页把它们的权重设为 0。
+    /// 没有纸页系统（PageDirector）时不生效，按解锁时间出现。
+    /// </summary>
+    public static readonly Dictionary<string, int> MinPage = new Dictionary<string, int>
+    {
+        { "Calculator", 2 },
+        { "WhiteOut", 2 },
+        { "GlueStick", 2 },
     };
 
     [Header("解锁与权重")]

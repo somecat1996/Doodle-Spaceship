@@ -181,7 +181,7 @@ public static class Batch2Enemies
     }
 
     /// <summary>从现有敌人预制体里借：直线子弹（PrismBullet，优先 Prism）、任意子弹、烟雾、精灵排序层。</summary>
-    static void FindBorrowedAssets(GameObject[] source, out GameObject straightBullet, out GameObject anyBullet,
+    internal static void FindBorrowedAssets(GameObject[] source, out GameObject straightBullet, out GameObject anyBullet,
                                    out GameObject smoke, out int sortingLayer, out int sortingOrder)
     {
         straightBullet = null;

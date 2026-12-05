@@ -54,7 +54,8 @@ public class PageConfig
     }
 
     /// <summary>在基础刷怪设置上套用本页参数，返回新对象（不修改 baseSettings）。</summary>
-    public SpawnSettings BuildSpawnSettings(SpawnSettings baseSettings)
+    /// <param name="pageIndex">本页序号（从 0 开始）；SpawnSettings.MinPage 里的敌人在之前的页权重为 0。-1 = 不按页过滤。</param>
+    public SpawnSettings BuildSpawnSettings(SpawnSettings baseSettings, int pageIndex = -1)
     {
         SpawnSettings b = baseSettings ?? new SpawnSettings();
         SpawnSettings s = JsonUtility.FromJson<SpawnSettings>(JsonUtility.ToJson(b));
@@ -72,6 +73,16 @@ public class PageConfig
         foreach (EnemySpawnRule r in SpawnSettings.DefaultRules)
             if (seen.Add(r.name))
                 rules.Add(new EnemySpawnRule(r.name, r.unlockTime * u, r.weight));
+        // T13：第三批敌人只从指定页开始出现
+        if (pageIndex >= 0)
+        {
+            for (int i = 0; i < rules.Count; i++)
+            {
+                int minPage;
+                if (rules[i].name != null && SpawnSettings.MinPage.TryGetValue(rules[i].name, out minPage) && pageIndex + 1 < minPage)
+                    rules[i] = new EnemySpawnRule(rules[i].name, rules[i].unlockTime, 0f);
+            }
+        }
         s.ruleOverrides = rules.ToArray();
         s.defaultUnlockTime = b.defaultUnlockTime * u;
 

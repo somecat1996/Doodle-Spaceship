@@ -15,8 +15,9 @@ public class PrismBullet : BasicBullet
         rigidbody2D = GetComponent<Rigidbody2D>();
         // 新建实例在 Start 之前就被 Redirect 过（图钉怪爆开、分裂复制体）：保持那个方向和激活状态，不再瞄玩家
         if (reflected) return;
-        activate = false;
         lifeTimer = 0;
+        if (ApplyLaunch()) return; // T13：编队弹幕，固定方向
+        activate = false;
         if (ally)
         {
             // 策反子弹：瞄准最近的原阵营敌人
@@ -39,7 +40,7 @@ public class PrismBullet : BasicBullet
     protected override void Update()
     {
         EnsureInit();
-        if (ally && allyHoming && !reflected)
+        if (ally && allyHoming && !reflected && !LaunchedStraight)
         {
             // Red Ink：策反的三棱弹也追踪敌人
             AllySteer();
