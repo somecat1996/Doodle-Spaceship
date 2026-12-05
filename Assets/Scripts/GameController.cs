@@ -54,6 +54,7 @@ public class GameController : MonoBehaviour
 
     bool pause;
     bool end;
+    bool walletLoaded;  // 已从存档读到开局金币（没读到之前不能结算，否则会把存档金币写成 0）
     bool walletSettled; // 本局金币是否已经写进存档（结算 / 从暂停菜单退出 / 重开，只结算一次）
 
     // ===== 纸页结构钩子（PageDirector 使用）=====
@@ -313,6 +314,7 @@ public class GameController : MonoBehaviour
     {
         SaveData data = SaveSystem.Data;
         wallet = data.coins;
+        walletLoaded = true;
         text.text = wallet.ToString();
 
         InitShip(data.GetShip(data.activeShip));
@@ -333,6 +335,12 @@ public class GameController : MonoBehaviour
         if (walletSettled) return;
         walletSettled = true;
         SaveSystem.SetCoins(wallet);
+    }
+
+    /// <summary>一局中途直接关窗（Alt+F4 / 编辑器停止 Play）：本局金币也结算一次（Lin 12-05 决定）。</summary>
+    void OnApplicationQuit()
+    {
+        if (walletLoaded) SettleWallet();
     }
 
     // 实时跟随鼠标后 speed 只用于估算朝向（PlayerController.FollowMouse 中归一化移动速度），
