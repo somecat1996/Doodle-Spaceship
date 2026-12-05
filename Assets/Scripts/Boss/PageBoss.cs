@@ -29,8 +29,30 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     public float weakPointDamageFraction = 0.25f;
     [Tooltip("某个部位累计受伤达到这个值时露出一次弱点（之后重新累计）；0 = 不按累计伤害露出，只在部位被打掉时露出")]
     public int partDamageExposeThreshold = 0;
-    [Tooltip("露出弱点事件是否打印到 Console（T2 接上之前用来验收）")]
+    [Tooltip("露出弱点事件和弱点流程是否打印到 Console")]
     public bool logWeakPointEvents = true;
+    [Tooltip("弱点流程（T2）：离场 / 弱点 / 回场的节奏、兜底强制露出、弱点大小等")]
+    public WeakPointTuning weakPoint = new WeakPointTuning();
+
+    // ---------------- 弱点流程（T2，BossWeakPointCycle 驱动） ----------------
+
+    /// <summary>离场中（飞出 → 弱点 → 飞回）：本体和部位都不能被打。</summary>
+    public bool IsAway { get; internal set; }
+
+    /// <summary>弱点流程进行中（含离场 / 回场预警）：子类的 Update 应直接返回，攻击、召唤、移动计时都暂停。</summary>
+    public bool WeakPointBusy { get; internal set; }
+
+    /// <summary>当前能否离场（入场中、转身等过场时返回 false，露出请求会排队）。</summary>
+    public virtual bool CanLeavePage { get { return !IsDead; } }
+
+    /// <summary>这次露出用哪种弱点外观。</summary>
+    public virtual WeakPointLook WeakPointLookFor(BossExposeReason reason) { return WeakPointLook.EraserCore; }
+
+    /// <summary>开始离场预警时调用：子类取消进行中的攻击（激光、冲刺等）。</summary>
+    public virtual void OnLeavingPage() { }
+
+    /// <summary>回到原位、恢复战斗时调用。</summary>
+    public virtual void OnReturnedToPage() { }
 
     /// <summary>血条上显示的名字（英文）。</summary>
     public abstract string DisplayName { get; }
@@ -76,7 +98,7 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     /// <summary>本体真正扣血之后（已扣，BodyHealth 可能 ≤ 0，之后会调 Die）：子类做闪烁、给钱等表现。</summary>
     protected virtual void OnBodyDamaged(int applied, BossHitInfo hit) { }
 
-    /// <summary>本体能否被打（例如 T2 离场时返回 false）。默认：没死就能打。</summary>
+    /// <summary>本体能否被打（离场时由 IsAway 统一挡掉，这里给子类额外限制）。默认：没死就能打。</summary>
     protected virtual bool BodyHittable { get { return true; } }
 
     /// <summary>
@@ -94,7 +116,7 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
 
     public PageBoss Boss { get { return this; } }
     public BossHitZone Zone { get { return BossHitZone.Body; } }
-    public bool CanBeHit { get { return !IsDead && BodyHittable; } }
+    public bool CanBeHit { get { return !IsDead && !IsAway && BodyHittable; } }
     public virtual Transform AimTransform { get { return transform; } }
 
     public virtual bool OverlapsLoop(List<Vector2> polygon, float margin)
@@ -197,7 +219,14 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
 
     // ---------------- 登记到 TargetService ----------------
 
-    protected virtual void OnEnable() { TargetService.RegisterBossTarget(this); }
+    protected virtual void OnEnable()
+    {
+        TargetService.RegisterBossTarget(this);
+        // 弱点流程组件（同一物体上，只挂一次）
+        BossWeakPointCycle cycle = GetComponent<BossWeakPointCycle>();
+        if (cycle == null) cycle = gameObject.AddComponent<BossWeakPointCycle>();
+        cycle.Init(this);
+    }
     protected virtual void OnDisable() { TargetService.UnregisterBossTarget(this); }
 
     protected void RaiseDefeated()

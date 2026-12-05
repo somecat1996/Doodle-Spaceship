@@ -57,6 +57,12 @@ public static class LocTable
         A("boss.EraserKing", "橡皮大王", "ERASER KING");
         A("boss.Inkling", "墨水瓶章鱼", "INKLING");
         A("boss.PencilCarrier", "铅笔母舰", "PENCIL CARRIER");
+        A("boss.wp.leaving", "它要溜了！", "IT'S SNEAKING OFF!");
+        A("boss.wp.circle_it", "快圈住弱点！", "CIRCLE THE WEAK SPOT!");
+        A("boss.wp.hit", "正中弱点！", "WEAK SPOT HIT!");
+        A("boss.wp.miss", "圈空了…", "MISSED...");
+        A("boss.wp.timeout", "弱点溜走了…", "TOO SLOW...");
+        A("boss.wp.returning", "它回来了！", "IT'S BACK!");
 
         // ================= 墨水 HUD =================
         A("ink.off", "墨线 关     F1 打开", "INK  OFF     F1  turn on");

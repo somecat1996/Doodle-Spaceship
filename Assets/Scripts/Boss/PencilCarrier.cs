@@ -138,7 +138,7 @@ public class PencilCarrier : PageBoss
     public bool PhaseTwo { get; private set; }
     public int MaxTurretHealth { get { return maxTurret; } }
     /// <summary>入场结束、炮台开始射击（第一阶段，未在转身）。</summary>
-    public bool TurretsActive { get { return !entering && !IsDead && !PhaseTwo; } }
+    public bool TurretsActive { get { return !entering && !IsDead && !PhaseTwo && !WeakPointBusy; } }
     public IList<PencilTurret> Turrets { get { return turrets; } }
     /// <summary>笔尖（世界坐标）。</summary>
     public Vector2 TipPosition { get { return transform.TransformPoint(new Vector3(-bodyLength * 0.5f, 0f, 0f)); } }
@@ -326,6 +326,7 @@ public class PencilCarrier : PageBoss
         if (IsDead) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return; // 暂停/选卡时不动
+        if (WeakPointBusy) return; // 弱点流程（离场 / 弱点 / 回场）期间：移动、攻击、召唤计时全部暂停，位置由 BossWeakPointCycle 控制
 
         if (entering)
         {
@@ -357,6 +358,26 @@ public class PencilCarrier : PageBoss
         }
         if (bodySr != null) bodySr.transform.localPosition = shake;
         if (flashTimer > 0f) flashTimer -= dt;
+    }
+
+    // ===================== 弱点流程（T2） =====================
+
+    /// <summary>入场和第二阶段转身期间不离场（露出请求排队，转身结束后再露出）。</summary>
+    public override bool CanLeavePage { get { return !IsDead && !entering && !turning; } }
+
+    public override WeakPointLook WeakPointLookFor(BossExposeReason reason) { return WeakPointLook.PencilLead; }
+
+    /// <summary>离场前取消正在预警 / 发射的直尺激光。</summary>
+    public override void OnLeavingPage()
+    {
+        if (laser != null) laser.Cancel();
+        fanRemaining = 0;
+    }
+
+    /// <summary>回场后激光重新计时，不会一落地就开火。</summary>
+    public override void OnReturnedToPage()
+    {
+        laserTimer = 0f;
     }
 
     void SetPosition(Vector2 p)

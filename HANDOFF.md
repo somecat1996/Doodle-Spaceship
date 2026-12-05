@@ -110,7 +110,8 @@
 - **敌人按页加血 + 精英词缀**（`EnemyPageScaling` + `EliteAffix`）：`BasicEnemy.SpawnInitialized`（第一次 OnEnable，Instantiate 内同步）时生命 += `pageHealthBonus[页]`（默认 0/1/1/2），再按概率挂 `EliteAffix`（第 2 页起 10%，每页 +5%；Bold / Sketchy / Layered / Crayon）。F9 的敌人生命倍率在这之后乘上。从场上敌人 Instantiate 出来的分身（墨渍分裂、Layered 分裂）带序列化标记，不再加血、不再掷词缀；复制来的 `EliteAffix` 在 Awake 里自行还原并移除。精英击杀经验 ×2 走 `RunManager.KillXpMultiplier`。**F7** 循环强制词缀。
 - **Boss 伤害模型**（`Boss/BossDamage.cs` + `PageBoss`，T1 `task/boss-damage-model`）：Boss 本体（`PageBoss`）、部位（`InklingTentacle`、`PencilTurret`）实现 `IBossTarget`（`Zone` Body / Part / WeakPoint、`CanBeHit`、`AimTransform`、`OverlapsLoop`、`TakeBossHit(BossHitInfo)`），启用时登记到 `TargetService`（`RegisterBossTarget`、`CopyBossTargets`）。伤害来源：子弹（`BossDamage.HitByBullet`）、画圈（`InkSystem.ResolveLoop`）、LaserShooter 激光、被墨线反弹（`EnemyDog.InkBounced`）或倒戈的 Dog 冲撞、倒戈墨渍冲撞、直尺激光反射。
   - 本体：`BodyHealth` / `MaxBodyHealth`，伤害 × `bodyDamageMultiplier`（0.1）最少 `minBodyDamage`（1）；血条（`HealthRatio`）只显示本体。子类实现 `Die`，可重写 `OnBodyDamaged`（表现）、`AcceptBodyHit`（橡皮王的背面判定）、`BodyHittable`（T2 离场时关掉）。
-  - 弱点钩子（T2 用）：`DamageWeakPoint(hit)`（不乘倍率，默认伤害 `WeakPointDamage` = 本体最大血量 × `weakPointDamageFraction` 0.25）、`BossHitZone.WeakPoint`。
+  - 弱点钩子：`DamageWeakPoint(hit)`（不乘倍率，默认伤害 `WeakPointDamage` = 本体最大血量 × `weakPointDamageFraction` 0.25）、`BossHitZone.WeakPoint`。
+  - **弱点流程（T2）**：`BossWeakPointCycle`（PageBoss.OnEnable 自动挂上）订阅露出请求：离场预警（Boss 停下发抖、横幅"它要溜了！"，0.9 秒）→ 飞出画面上方（0.6 秒）→ 场上只留弱点 `BossWeakPoint`（原地不动、不攻击、无碰撞体，倒计时圈，4 秒）→ 结果（0.5 秒）→ 回场预警（原位出现红圈，0.8 秒）→ 飞回（0.6 秒）。弱点只认画圈且只能圈一次：圈中扣本体最大血量 × 0.25；圈空（`CombatEvents.OnLoopClosed` 时没圈到）或超时都算用掉。离场到回场期间 `PageBoss.IsAway` = true（本体 `CanBeHit` 和部位的 `CanBeHit` 都为 false，Boss 碰撞体关闭）；整个流程 `WeakPointBusy` = true（三个 Boss 的 Update 直接返回，触手 / 炮台停火，召唤、激光、冲刺计时暂停）。流程中再来的请求忽略；Boss 暂时不能离场（`CanLeavePage`：入场、铅笔转身）或刚回场 1 秒内的请求排队一次。兜底：每阶段（Enraged 变化时重新计）20 秒没露出过就强制露出（`BossExposeReason.Forced`）。参数在 `PageBoss.weakPoint`（`WeakPointTuning`）。子类钩子：`CanLeavePage`、`WeakPointLookFor(reason)`、`OnLeavingPage`（橡皮王结束冲刺、铅笔取消激光）、`OnReturnedToPage`。弱点外观 `WeakPointSprites` 代码生成：橡皮屑芯 / 眼睛（打断触手）/ 瓶塞（Dog 撞瓶身）/ 断笔芯。**F10** 让当前 Boss 立即露出弱点。
   - 露出弱点事件：`PageBoss.WeakPointExposeRequested(boss, reason)` + `CombatEvents.OnBossWeakPointExposeRequested`；原因 `BossExposeReason`：PartBroken / PartDamage（`partDamageExposeThreshold`，默认 0 = 关）/ DogRams / LaserReflected / BackHits / WallStun。`logWeakPointEvents` 打印到 Console。另有 `PageBoss.Damaged` 事件。
 - Boss 按页配置：`PageConfig.bossId`（默认第 2 页 `Inkling`，第 3 页 `PencilCarrier`，其余 `EraserKing`）→ `BossRegistry.Spawn(id, BossSpawnContext)`。Boss 都继承 `PageBoss`（`DisplayName`、`HealthRatio`、`Enraged`、`Defeated` 事件）；加新 Boss = 继承 `PageBoss` + 在 `BossRegistry` 静态构造里 `Register`。**Shift+F4** 在 `debugJumpPageNumbers`（默认 2、3）里轮流跳到那一页的 Boss；**Shift+数字** 直接跳到第 n 页的 Boss。
 - `Inkling`（第 2 页）：倒扣的墨水瓶停在中上部，4 条触手（`InklingTentacle`，各 10 血）是独立受击部位，每 3 秒从末端吐染黑的 BallShooter 子弹（独立对象池）；本体 30 血，任何阶段都能受伤（很少）；触手全断进入第二阶段，每 8 秒喷墨团（`InklingSplat`，只挡视线）、每 10 秒召唤 2 只 Dog；被反弹 / 倒戈的 Dog 撞瓶身累计 `dogRamsToExpose`（3）次请求露出弱点。贴图由 `BossDoodle` 程序生成。
@@ -145,7 +146,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F8` 模拟被老师抓（扔粉笔擦）；`F9` 调参面板。课间：`1/2/3` 选、`Backspace` 返回。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F8` 模拟被老师抓（扔粉笔擦）；`F9` 调参面板；`F10` 当前 Boss 立即露出弱点。课间：`1/2/3` 选、`Backspace` 返回。
 
 ## 4. 待办与已知问题
 
@@ -166,7 +167,7 @@
 
 已知问题：
 - 菜单里购买飞船和技能没反应（任务 1）。
-- Boss 弱点本身（离场、圈弱点）还没做（T2 `task/boss-weakpoint`）；在那之前打 Boss 本体只能靠次数（每次 -1）。
+- Boss 弱点已接上（T2）。默认数值下墨水瓶 4 条触手、铅笔母舰 4 个炮台各露出一次弱点，全部圈中就是 100% 本体血量，可能在第一阶段就打死 Boss，需要试玩后调 `weakPointDamageFraction`。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
 
 ## 5. 给 agent 的工作约定

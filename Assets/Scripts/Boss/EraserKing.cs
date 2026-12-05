@@ -290,6 +290,7 @@ public class EraserKing : PageBoss
         if (IsDead) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return; // 暂停/选卡时不动
+        if (WeakPointBusy) return; // 弱点流程（离场 / 弱点 / 回场）期间：移动、攻击、召唤计时全部暂停，位置由 BossWeakPointCycle 控制
 
         if (!UpdateDash(dt)) Move(dt);
         if (dashState != DashState.Stunned)
@@ -422,6 +423,19 @@ public class EraserKing : PageBoss
     }
 
     /// <summary>冲刺结束：回到最近的路点继续横扫。</summary>
+    // ===================== 弱点流程（T2） =====================
+
+    public override bool CanLeavePage { get { return !IsDead && !entering; } }
+
+    public override WeakPointLook WeakPointLookFor(BossExposeReason reason) { return WeakPointLook.EraserCore; }
+
+    /// <summary>离场前结束冲刺 / 发晕（回场后从横扫继续，冲刺重新计时）。</summary>
+    public override void OnLeavingPage()
+    {
+        if (dashState != DashState.None) EndDash();
+        dashTimer = 0f;
+    }
+
     void EndDash()
     {
         dashState = DashState.None;
