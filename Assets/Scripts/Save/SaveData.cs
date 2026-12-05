@@ -19,6 +19,7 @@ public class SaveData
     public string language = "zh-CN"; // 界面语言：zh-CN / en（旧存档没有这个字段 → 默认中文，见 Loc）
     public SettingsSave settings = new SettingsSave(); // 设置（T11，旧存档没有 → 默认值，见 GameSettings）
     public TutorialSave tutorial = new TutorialSave(); // 新手引导进度（T12，旧存档没有 → 从头开始）
+    public CodexSave codex = new CodexSave();          // 涂鸦图鉴（T14，旧存档没有 → 全部未解锁，只有铅笔）
     public List<ShipSave> ships = new List<ShipSave>();
     public List<SkillSave> skills = new List<SkillSave>();
 
@@ -48,6 +49,22 @@ public class SettingsSave
     public float sfxVolume = 1f;       // 目前没有音效，先存着
     public float shake = 1f;           // 震屏强度 0~1
     public int fullscreen = -1;        // -1 = 没设置过（不改窗口模式），0 = 窗口，1 = 全屏
+}
+
+/// <summary>涂鸦图鉴（T14，CodexData 读写）。</summary>
+[Serializable]
+public class CodexSave
+{
+    public List<CodexEnemySave> enemies = new List<CodexEnemySave>(); // 遇到过的敌人（含 Boss）和累计统计
+    public List<string> mods = new List<string>();                    // 拿到过的模组 / 笔 / 文具 / 机身（RunMod.id）
+}
+
+[Serializable]
+public class CodexEnemySave
+{
+    public string key = "";            // 预制体名（BallShooter、InkBlot…）或 "Boss:类型名"
+    public int kills;
+    public int turned;
 }
 
 /// <summary>新手引导进度（T12，TutorialHints 读写）。</summary>

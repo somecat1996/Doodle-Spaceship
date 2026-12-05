@@ -53,6 +53,48 @@ public static class LocTable
         A("settings.on", "开", "ON");
         A("settings.off", "关", "OFF");
         A("settings.close", "好了", "DONE");
+        // ================= 涂鸦图鉴（T14） =================
+        A("codex.button", "涂鸦图鉴", "DOODLE BOOK");
+        A("codex.title", "涂鸦图鉴", "Doodle Book");
+        A("codex.tab.enemies", "敌人", "Enemies");
+        A("codex.tab.mods", "模组", "Mods");
+        A("codex.tab.gear", "笔 / 文具 / 机身", "Pens / Tools / Hulls");
+        A("codex.close", "合上", "CLOSE");
+        A("codex.count", "已发现 {0} / {1}", "Found {0} / {1}");
+        A("codex.stats", "累计击杀：{0}\n累计倒戈：{1}", "Total kills: {0}\nTimes turned: {1}");
+        A("codex.stats_boss", "累计击败：{0}", "Times defeated: {0}");
+        A("codex.locked_enemy", "还没在纸上见过它。", "Haven't met this one on paper yet.");
+        A("codex.locked_mod", "还没拿到过。", "Not picked up yet.");
+        A("codex.BallShooter.name", "纸团射手", "Ball Shooter");
+        A("codex.BallShooter.desc", "射出会拐弯追你的纸团，最容易骗去打别的敌人。", "Fires curving paper balls that chase you. Easiest to trick into hitting others.");
+        A("codex.Prism.name", "三棱镜", "Prism");
+        A("codex.Prism.desc", "蓄力后射出很快的直线弹。在它和你之间画一道线，就能原路弹回去。", "Charges, then fires a fast straight shot. A line between you bounces it right back.");
+        A("codex.SpreadShooter.name", "散射怪", "Spread Shooter");
+        A("codex.SpreadShooter.desc", "一次射出三发扇形子弹，覆盖面很大。", "Fires three bullets in a wide fan.");
+        A("codex.LaserShooter.name", "激光怪", "Laser Shooter");
+        A("codex.LaserShooter.desc", "射出贯穿的激光，墨线可以把它反射出去。", "Fires a piercing laser that your ink can reflect.");
+        A("codex.Dog.name", "冲冲狗", "Dog");
+        A("codex.Dog.desc", "靠近后蓄力直线冲刺，会顺路撞翻别的敌人。", "Winds up and dashes in a straight line, bowling over other enemies.");
+        A("codex.Eraser.name", "橡皮怪", "Eraser");
+        A("codex.Eraser.desc", "专门飞去擦掉你画的墨线，擦完会发一会儿呆。", "Flies over and erases your ink, then zones out for a moment.");
+        A("codex.InkShield.name", "墨盾怪", "Ink Shield");
+        A("codex.InkShield.desc", "护盾挡住普通子弹，只有反弹回去的子弹和画圈才伤得到它。", "Its shield blocks normal bullets. Only bounced bullets and loops hurt it.");
+        A("codex.InkBlot.name", "墨渍", "Ink Blot");
+        A("codex.InkBlot.desc", "慢慢追着你，中弹会分裂，还会吸掉墨线变大。", "Creeps after you, splits when hit, and soaks up ink to grow.");
+        A("codex.BookKnight.name", "课本骑士", "Book Knight");
+        A("codex.BookKnight.desc", "举着课本挡住正面的子弹，要从背后或侧面打它。", "Its textbook blocks bullets from the front. Hit it from behind or the side.");
+        A("codex.ThumbtackMiner.name", "图钉怪", "Thumbtack Miner");
+        A("codex.ThumbtackMiner.desc", "到处按图钉，碰到图钉会弹出一圈子弹。", "Plants thumbtacks everywhere. Touch one and it bursts into bullets.");
+        A("codex.Calculator.name", "计算器怪", "Calculator");
+        A("codex.Calculator.desc", "把子弹排成一个数字射出来，整排都能弹回去。", "Fires bullets shaped like a number. Bounce the whole row back.");
+        A("codex.WhiteOut.name", "修正液怪", "White-Out");
+        A("codex.WhiteOut.desc", "喷出一摊修正液：盖住的墨线被擦掉，里面也画不了线。", "Sprays correction fluid that erases ink and blocks drawing.");
+        A("codex.GlueStick.name", "胶水怪", "Glue Stick");
+        A("codex.GlueStick.desc", "一路涂胶水，粘住飞船，子弹经过也会变慢。", "Leaves a glue trail that slows your ship and any bullet passing through.");
+        A("codex.Boss:EraserKing.desc", "冲刺撞墙后会发晕，背面是它的软肋。", "Gets dizzy after slamming into walls. Its back is the soft spot.");
+        A("codex.Boss:Inkling.desc", "甩着墨水触手，触手露出弱点时记得圈住。", "Swings inky tentacles. Circle the weak points they expose.");
+        A("codex.Boss:PencilCarrier.desc", "炮台齐射，还会用直尺激光扫过整张纸。", "Turrets fire volleys while a ruler laser sweeps the page.");
+
         A("settings.reset_tutorial", "重置新手引导", "Reset Tutorial");
         A("settings.tutorial_reset_done", "好了，下次开局重新教一遍", "Done. The tutorial will play again next run.");
 
