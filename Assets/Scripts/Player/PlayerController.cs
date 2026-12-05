@@ -43,6 +43,15 @@ public class PlayerController : MonoBehaviour, Player
 
     public bool IsGlued { get { return Time.time < glueUntil; } }
 
+    [Tooltip("离开胶水后追上鼠标的速度（世界单位/秒）；不再一下跳过去（会穿过子弹、被老师算作移动）")]
+    public float glueCatchUpSpeed = 18f;
+    bool catchingUp;
+
+    /// <summary>飞船落后于鼠标（被胶水粘住，或离开胶水后正在追上）。</summary>
+    public bool IsLagging { get { return followMouseDirectly && (IsGlued || catchingUp); } } // 惯性移动模式下没有"落后鼠标"的概念
+    /// <summary>不受胶水影响时飞船应该在的位置（鼠标位置，限制在镜头内）。老师判定移动时用它，追赶的位移不算玩家在动。</summary>
+    public Vector2 IntendedPosition { get; private set; }
+
     // 目标服务：子弹和敌人通过 TargetService 找玩家
     void OnEnable()
     {
@@ -136,12 +145,25 @@ public class PlayerController : MonoBehaviour, Player
             target.y = Mathf.Clamp(target.y, c.y - h, c.y + h);
         }
 
+        IntendedPosition = target;
         Vector2 delta = target - rigidbody2D.position;
         if (IsGlued)
         {
             // T13：粘在胶水里，每帧最多移动 glueMaxSpeed × dt
             delta = Vector2.ClampMagnitude(delta, Mathf.Max(0.1f, glueMaxSpeed) * Time.deltaTime);
             target = rigidbody2D.position + delta;
+            catchingUp = true;
+        }
+        else if (catchingUp)
+        {
+            // 离开胶水：按 glueCatchUpSpeed 追上鼠标，追上后恢复实时跟随
+            float maxStep = Mathf.Max(1f, glueCatchUpSpeed) * Time.deltaTime;
+            if (delta.magnitude <= maxStep) catchingUp = false;
+            else
+            {
+                delta = Vector2.ClampMagnitude(delta, maxStep);
+                target = rigidbody2D.position + delta;
+            }
         }
         rigidbody2D.position = target;
         transform.position = new Vector3(target.x, target.y, transform.position.z);
