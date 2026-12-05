@@ -70,6 +70,7 @@
 - `BasicBullet`：追踪 Bait 或玩家，`lifeTimer` 到期后直线飞。离开发射者的碰撞体后才激活（tag 变成 `Bullet`），之后碰到 Enemy、Player 或 Bait 就销毁，敌人在自己的碰撞回调里扣血（友伤）。
   - 墨线钩子：`Reflect(normal, lockTime)`、`IsReflected`、`IsReflectLocked()`；`Die()` 是 public。反弹时发 `CombatEvents.OnBulletReflected`。
   - 敌方子弹走对象池；实现 `IPooledObject` 的出池/回池回调里必须把速度、伤害、阵营等状态重置。
+  - 按子弹记"已处理过"的状态要放在子弹自身上并在 `ResetPooledState` 里清掉（如 `Grazed`、`ReflectBonusApplied`、`StraightDoubled`），不要用外部 HashSet 记：池化子弹回池不会变成 null（T7 修过这个 bug）。
 - `BallBullet`、`PrismBullet`。
 
 ### 刷怪 `Assets/Scripts/Spawn/`
@@ -81,6 +82,7 @@
 ### 核心服务 `Assets/Scripts/Core/`
 - `TargetService`（静态）：玩家、诱饵、GameController、HealthManager、敌人列表的注册表，取代每帧 `FindGameObjectWithTag`。常用：`Player`、`PlayerTransform`、`GetAimTarget(from)`（有诱饵时返回最近的诱饵）、`NearestBait`、`NearestHostileEnemy(from, exclude)`、`EnemyCount`。属性可能为 null，要判空。
 - `ObjectPool`（静态）：`Spawn(prefab, pos, rot)` 代替 Instantiate，`Release(go)` / `Release(go, deferred: true)` 代替 Destroy。池子挂在场景里自动创建的 `[ObjectPool]` 下，换场景随之销毁。组件实现 `IPooledObject` 接收出池/回池回调；`PooledParticle` 让烟雾播完自动回池。
+- `GameplayInputBlock`（静态，T7）：选卡（RunManager）和课间（Intermission）暂时禁用画线和技能时共用，按引用计数 `Acquire` / `Release`，最后一个释放才恢复原状态。以后新的"暂停式"界面也请走它，不要自己保存 / 恢复 `InkSystem.enabled`。
 
 ### 局内成长 `Assets/Scripts/Run/`
 - `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
@@ -142,7 +144,7 @@
 ### 菜单 `Assets/Scripts/Menu/`
 - `MenuController`、`Ships` / `AttributeController` / `AttributeUI`（属性星级，`AttributeUI.Upgrade`）、`Props` / `PropController`（技能商店）。全部读写 `SaveSystem`。
 - `ShipUpgradeShop`：MenuController 在 Start 时挂上，在 Ink / Ink Regen 两行星级右侧生成 "+价格" 按钮（满级 "MAX"、金币不够置灰、未解锁飞船隐藏），购买走 `SaveSystem.TryUpgradeShipStat`。
-- 已知问题：菜单里购买飞船和技能的按钮目前没反应（墨水升级、选择、开始游戏正常），排查中（`task/fix-menu-buy`）。
+- 菜单购买飞船和技能的问题已在 `task/fix-menu-buy` 修复（待试玩确认）。
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
@@ -150,24 +152,34 @@
 
 ## 4. 待办与已知问题
 
-第一批任务（存档、Dog、局内成长、老师巡视、性能地基、纸页 + Eraser King、菜单墨水升级、第二批模组）已在 12 月 3 日全部合并到 `main`，验收清单见 `ACCEPTANCE.md`（都只做过编译检查，还没在 Unity 里跑过）。
+第一批任务（存档、Dog、局内成长、老师巡视、性能地基、纸页 + Eraser King、菜单墨水升级、第二批模组）已在 12 月 3 日全部合并到 `main`。
 
-第二批任务（分支名）：
-1. 修复菜单购买飞船和技能 `task/fix-menu-buy`
-2. 三个装备槽 + 三支新笔 `task/loadout-pens`
-3. 新敌人：墨渍、课本骑士、图钉怪 `task/enemies-batch2`
-4. 第 2 页 Boss 墨水瓶章鱼 Inkling `task/boss-inkling`
-5. 第三批模组：主题模组 + 超级模组 `task/mods-batch3`（任务 2 合并后）
-6. 课间选路 + 敌人血量随页增长 + 精英词缀 `task/intermission`（任务 3、4 合并后）
-7. 每局记录 + 调参面板 `task/run-log`
-8. 每页不同的纸面与翻页表现 `task/paper-visuals`
-9. 第 3 页 Boss 铅笔母舰 `task/boss-pencil`（任务 4、6 合并后）
+第二批 9 个任务（修菜单购买、三个装备槽 + 三支新笔、新敌人墨渍 / 课本骑士 / 图钉怪、墨水瓶 Boss、第三批模组、课间选路 + 按页加血 + 精英词缀、每局记录 + 调参面板、纸面与翻页、铅笔母舰）也已合并到 `main`。第 1 次试玩（`main @ b401b64`）的反馈和设计方案见 `PLAYTEST.md`。
 
-试玩反馈见 `PLAYTEST.md`（第 1 次：墨水瓶 Boss 无法击败，阻塞后续 Boss 测试）。
+**12 月 5 日任务 T1–T7 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
 
-已知问题：
-- 菜单里购买飞船和技能没反应（任务 1）。
-- Boss 弱点已接上（T2）。默认数值下墨水瓶 4 条触手、铅笔母舰 4 个炮台各露出一次弱点，全部圈中就是 100% 本体血量，可能在第一阶段就打死 Boss，需要试玩后调 `weakPointDamageFraction`。
+| 任务 | 分支 | 内容 | 验收 |
+|---|---|---|---|
+| T1 | `task/boss-damage-model` | Boss 伤害模型：本体 / 部位分开计血，各伤害来源统一结算 | ACCEPTANCE 第 20 节 |
+| T6 | `task/small-fixes` | 暂停退出存金币；模组拿满后的兜底卡 | 第 21 节 |
+| T3 | `task/standard-font-l10n` | 标准字体（LegacyRuntime）+ 中英文本地化，默认中文 | 第 22 节 |
+| T5 | `task/teacher-strike` | 被老师抓到：扔粉笔擦（范围攻击） | 第 23 节 |
+| T4 | `task/enemy-dropin` | 敌人从上方降落（阴影预警） | 第 24 节 |
+| T2 | `task/boss-weakpoint` | Boss 弱点：离场、圈弱点、回场 | 第 25 节 |
+| T7 | `task/code-review-sweep` | 代码审查修 bug（15 个） | 第 26 节 |
+
+以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
+
+已知问题和风险：
+- **弱点伤害可能过高**：默认 `weakPointDamageFraction` 0.25，墨水瓶 4 条触手、铅笔母舰 4 个炮台各露出一次弱点，全部圈中就是 100% 本体血量，可能在第一阶段就打死 Boss（第二阶段打不到）。建议试玩后把部位露出的弱点伤害降到约 0.15，或每个 Boss 单独设。
+- **本体伤害倍率**：`bodyDamageMultiplier` 0.1 暂时保留；如果橡皮大王很少露出弱点（反弹打背面、撞墙不好触发），可以单独调到 0.15–0.2。
+- **离场期间任何画圈都算用掉弱点机会**（包括在别处画圈清子弹），符合"只圈一次"，但可能让人觉得被坑（`BossWeakPointCycle.cs` OnLoopClosed）。
+- **中文字体**：`LegacyRuntime.ttf` 本身没有中文字形，中文靠操作系统的字体回退。Windows / macOS 一般正常；如果某台机器上中文显示成方块，需要导入一个带中文的开源字体并设为 `UIFont.Default`。
+- **Boss 战期间老师不巡视**（PageDirector 挂起 TeacherPatrol）；所以"被抓扔粉笔擦"在 Boss 战里不会出现，板擦打 Boss 的伤害（`bossDamage`）只在清场阶段被抓、Boss 入场时板擦还在落的情况下生效。
+- **Boss 出场时已排队的粉笔擦会继续落下**（`TeacherPatrol.Suspend` 不取消 TeacherStrike），可能砸到玩家和刚入场的 Boss。是否在挂起时 `strike.CancelAll()` 待定。
+- **一局中途直接关窗（Alt+F4）本局金币不存档**：只有正常结束、暂停后返回 / 重开会结算（`GameController.SettleWallet`）。是否加 `OnApplicationQuit` 结算待定。
+- **图钉怪爆开的新建子弹**第一个物理步朝玩家飞且打不中东西，下一帧才转向（`Thumbtack.cs` + `PrismBullet.InitBullet`），影响很小。
+- 菜单购买飞船和技能没反应的问题已在 `task/fix-menu-buy`（12 月 3 日合并）修复，第 1 次试玩没有再报告；第 2 次试玩顺带确认。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
 
 ## 5. 给 agent 的工作约定
