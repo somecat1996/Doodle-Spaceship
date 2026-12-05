@@ -74,6 +74,7 @@ public static class LocTable
         A("teacher.status.looking", "老师在看 - 别动！", "TEACHER  LOOKING - hold still!");
         A("teacher.status.coming", "老师要来了", "TEACHER  COMING");
         A("teacher.status.on", "老师巡视 开     F2 关闭", "TEACHER  ON     F2  off");
+        A("teacher.caught_count", "被抓 {0} 次 · 下次扔 {1} 个板擦", "CAUGHT x{0}   next: {1} eraser(s)");
 
         // ================= 升级选卡 =================
         A("run.lv", "等级 {0}", "LV {0}");

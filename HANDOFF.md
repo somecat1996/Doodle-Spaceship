@@ -97,8 +97,9 @@
   - RunMod 前置条件"需要某支笔"：在 prerequisites 里写 `RunModLibrary.PenReq(PenType.Highlighter)`（即 `"pen:highlighter"`，`RunStats.Has` 按当前笔判断）。
 
 ### 老师巡视 `Assets/Scripts/Classroom/`
-- `TeacherPatrol`（单例，Main 场景自动创建）：开局 30 秒后每 25–45 秒一次。预警（屏幕一侧阴影、"TEACHER IS COMING"，约 2 秒）→ 注视（"LOOKING..."）期间移动超过 `moveThresholdPerSecond` 或正在画线（`InkSystem.IsDrawing`）就被抓：走 `PlayerCollider.TakeHit` 扣 1 血，每次巡视最多抓一次。
-- 静态事件：`OnPatrolWarning`、`OnPatrolLookStart`、`OnPatrolLookEnd(bool caught)`、`OnCaught`。Boss 战期间挂起。**F2** 开关。
+- `TeacherPatrol`（单例，Main 场景自动创建）：开局 30 秒后每 25–45 秒一次。预警（屏幕一侧阴影、"TEACHER IS COMING"，约 2 秒）→ 注视（"LOOKING..."）期间移动超过 `moveThresholdPerSecond` 或正在画线（`InkSystem.IsDrawing`）就被抓，每次巡视最多抓一次。被抓后不再直接扣血，而是扔粉笔擦（T5）。
+- 静态事件：`OnPatrolWarning`、`OnPatrolLookStart`、`OnPatrolLookEnd(bool caught)`、`OnCaught`。Boss 战期间挂起。**F2** 开关。`CaughtCount`：本局被抓次数（整局累计，翻页不清零），HUD 在状态行上方显示"被抓 n 次 · 下次扔 m 个板擦"。
+- `TeacherStrike`（T5，TeacherPatrol 自动添加在同一物体上）：本局第 n 次被抓连续扔 n 个粉笔擦（`maxStrikes` 5，间隔 `strikeInterval` 0.4 秒）。每个先在锁定位置显示预警圈（`warningDuration` 1 秒，面积 = 屏幕的 `screenAreaFraction` 0.25），落地时伤害圈内的玩家（`TakeHit(1, "Teacher")`，受击无敌照常生效，Desk Cover 照常生效）、普通敌人（`Hurt(2)`，含倒戈中的）、Boss 本体和部位（`TakeBossHit`，来源 `BossDamageSource.Teacher`，原始 3）。第 1 个瞄准玩家当时的位置，之后瞄准"位置 + 速度 × 0.5 秒 + 随机偏移 1.2"。`useStrike` 关掉恢复旧的直接扣 `caughtDamage`。表现在 `ChalkStrikeFx`（走 ObjectPool，贴图 `ChalkSprites` 代码生成）：粉笔擦从老师阴影那一侧飞来，落地震屏 + 粉笔灰。**F8** 模拟一次被抓（Boss 战中也能用，方便测 Boss 伤害）。
 
 ### 纸页与 Boss `Assets/Scripts/Pages/`、`Assets/Scripts/Boss/`
 - `PageDirector`（单例）：一局 4 页。每页：普通阶段（默认 150 秒，按 `PageConfig` 重建刷怪）→ 清场阶段（停刷，等场上清空，最多 10 秒后强制清场）→ Boss 阶段 → "PAGE CLEAR!" → 翻页（清墨线、子弹、残余敌人，墨水回满，铅笔屑保留）→ 下一页。第 4 页打完显示 "CLASS DISMISSED!" 并结算。**F4** 跳到本页 Boss（Boss 战、翻页、暂停、选卡时无效）。
@@ -143,7 +144,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F9` 调参面板。课间：`1/2/3` 选、`Backspace` 返回。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F8` 模拟被老师抓（扔粉笔擦）；`F9` 调参面板。课间：`1/2/3` 选、`Backspace` 返回。
 
 ## 4. 待办与已知问题
 
