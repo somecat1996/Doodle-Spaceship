@@ -121,7 +121,20 @@ public class Intermission : MonoBehaviour
     class DeskOption
     {
         public string title, body;
+        public string logTitle; // 英文标题（日志用）
         public Action apply;
+    }
+
+    /// <summary>同桌事件的一个选项：文字取本地化表 key.title / key.body（body 带格式参数）。</summary>
+    static DeskOption Opt(string key, Action apply, params object[] args)
+    {
+        return new DeskOption
+        {
+            title = Loc.Get(key + ".title"),
+            logTitle = Loc.En(key + ".title"),
+            body = Loc.Format(key + ".body", args),
+            apply = apply,
+        };
     }
     class DeskEvent
     {
@@ -321,7 +334,7 @@ public class Intermission : MonoBehaviour
     {
         List<IntermissionUI.CardSpec> cards = new List<IntermissionUI.CardSpec>();
         foreach (BreakNode node in offered) cards.Add(NodeCard(node));
-        ui.Show("BREAK TIME", "Pick one   (shavings: " + ShavingsBalance + ")", cards, i => EnterNode(offered[i]), null);
+        ui.Show(Loc.Get("break.title"), Loc.Format("break.sub", ShavingsBalance), cards, i => EnterNode(offered[i]), null);
     }
 
     IntermissionUI.CardSpec NodeCard(BreakNode node)
@@ -330,33 +343,33 @@ public class Intermission : MonoBehaviour
         switch (node)
         {
             case BreakNode.SnackShop:
-                c.title = "Snack Shop";
-                c.body = "Trade pencil shavings for 1 mod (pick from " + shopMods.Count + ").";
+                c.title = Loc.Get("node.shop.title");
+                c.body = Loc.Format("node.shop.body", shopMods.Count);
                 c.color = SnackColor;
-                c.footer = "COST " + ShopPrice + "   HAVE " + ShavingsBalance;
-                if (shopMods.Count == 0) { c.enabled = false; c.footer = "SOLD OUT"; }
+                c.footer = Loc.Format("node.shop.cost_have", ShopPrice, ShavingsBalance);
+                if (shopMods.Count == 0) { c.enabled = false; c.footer = Loc.Get("node.shop.sold_out"); }
                 else c.enabled = ShavingsBalance >= ShopPrice;
-                if (!c.enabled && shopMods.Count > 0) c.footer = "NEED " + ShopPrice + "   HAVE " + ShavingsBalance;
+                if (!c.enabled && shopMods.Count > 0) c.footer = Loc.Format("node.shop.need_have", ShopPrice, ShavingsBalance);
                 break;
             case BreakNode.DeskMate:
-                c.title = "Desk Mate";
-                c.body = "Something happens. Choose 1 of 2.";
+                c.title = Loc.Get("node.desk.title");
+                c.body = Loc.Get("node.desk.body");
                 c.color = DeskColor;
-                c.footer = "EVENT";
+                c.footer = Loc.Get("node.desk.footer");
                 c.enabled = true;
                 break;
             case BreakNode.SwapPaper:
-                c.title = "Swap Paper";
-                c.body = "Peek at 2 sheets for the next page and pick one. It decides the enemy mix.";
+                c.title = Loc.Get("node.paper.title");
+                c.body = Loc.Get("node.paper.body");
                 c.color = PaperColor;
-                c.footer = "NEXT PAGE";
+                c.footer = Loc.Get("node.paper.footer");
                 c.enabled = true;
                 break;
             default:
-                c.title = "Nap";
-                c.body = "Heal " + napHeal + " HP.";
+                c.title = Loc.Get("node.nap.title");
+                c.body = Loc.Format("node.nap.body", napHeal);
                 c.color = NapColor;
-                c.footer = "REST";
+                c.footer = Loc.Get("node.nap.footer");
                 c.enabled = true;
                 break;
         }
@@ -391,19 +404,19 @@ public class Intermission : MonoBehaviour
             {
                 title = m.displayName,
                 body = m.description,
-                footer = "COST " + price,
+                footer = Loc.Format("shop.cost", price),
                 color = OptionColor,
                 enabled = have >= price,
             });
         }
-        ui.Show("SNACK SHOP", "Shavings: " + have + "   each costs " + price, cards, i =>
+        ui.Show(Loc.Get("shop.title"), Loc.Format("shop.sub", have, price), cards, i =>
         {
             if (i < 0 || i >= shopMods.Count || ShavingsBalance < price) return;
             RunManager run = RunManager.Instance;
             if (run == null) return;
             ShavingsSpent += price;
             run.ApplyModExternally(shopMods[i]);
-            Finish("Snack Shop: " + shopMods[i].displayName + " (-" + price + ")");
+            Finish("Snack Shop: " + shopMods[i].EnglishName + " (-" + price + ")");
         }, ShowNodes);
     }
 
@@ -419,23 +432,23 @@ public class Intermission : MonoBehaviour
             case 0:
                 return new DeskEvent
                 {
-                    prompt = "Your desk mate offers you a snack.",
-                    a = new DeskOption { title = "Take a bite", body = "+" + deskMateMaxHealth + " max HP.", apply = () => AddMaxHp(deskMateMaxHealth) },
-                    b = new DeskOption { title = "Swap homework", body = "Next page enemies +" + pct + "%, gain " + deskMateBonusMods + " mods.", apply = () => { NextPage().enemyBoost += deskMateEnemyBoost; GrantMods(deskMateBonusMods); } },
+                    prompt = Loc.Get("desk.e0.prompt"),
+                    a = Opt("desk.e0.a", () => AddMaxHp(deskMateMaxHealth), deskMateMaxHealth),
+                    b = Opt("desk.e0.b", () => { NextPage().enemyBoost += deskMateEnemyBoost; GrantMods(deskMateBonusMods); }, pct, deskMateBonusMods),
                 };
             case 1:
                 return new DeskEvent
                 {
-                    prompt = "Your desk mate wants to trade pens.",
-                    a = new DeskOption { title = "Fresh refill", body = "Ink capacity +" + inkPct + "% for this run.", apply = () => { RunManager r = RunManager.Instance; if (r != null) r.Stats.inkCapacityMult *= 1f + deskMateInkCapacity; } },
-                    b = new DeskOption { title = "Fancy gel pen", body = "Gain 1 mod. Next page elites +" + elitePct + "%.", apply = () => { NextPage().eliteBonus += deskMateEliteBonus; GrantMods(1); } },
+                    prompt = Loc.Get("desk.e1.prompt"),
+                    a = Opt("desk.e1.a", () => { RunManager r = RunManager.Instance; if (r != null) r.Stats.inkCapacityMult *= 1f + deskMateInkCapacity; }, inkPct),
+                    b = Opt("desk.e1.b", () => { NextPage().eliteBonus += deskMateEliteBonus; GrantMods(1); }, elitePct),
                 };
             default:
                 return new DeskEvent
                 {
-                    prompt = "Your desk mate wants to copy your notes.",
-                    a = new DeskOption { title = "Let them", body = "They pay you " + deskMateShavings + " shavings.", apply = () => ShavingsSpent -= deskMateShavings },
-                    b = new DeskOption { title = "Cover your page", body = "Next page enemies +" + pct + "% and elites +" + elitePct + "%, gain " + deskMateBonusMods + " mods.", apply = () => { PageModifier m = NextPage(); m.enemyBoost += deskMateEnemyBoost; m.eliteBonus += deskMateEliteBonus; GrantMods(deskMateBonusMods); } },
+                    prompt = Loc.Get("desk.e2.prompt"),
+                    a = Opt("desk.e2.a", () => ShavingsSpent -= deskMateShavings, deskMateShavings),
+                    b = Opt("desk.e2.b", () => { PageModifier m = NextPage(); m.enemyBoost += deskMateEnemyBoost; m.eliteBonus += deskMateEliteBonus; GrantMods(deskMateBonusMods); }, pct, elitePct, deskMateBonusMods),
                 };
         }
     }
@@ -445,12 +458,12 @@ public class Intermission : MonoBehaviour
         DeskOption[] opts = { deskEvent.a, deskEvent.b };
         List<IntermissionUI.CardSpec> cards = new List<IntermissionUI.CardSpec>();
         foreach (DeskOption o in opts)
-            cards.Add(new IntermissionUI.CardSpec { title = o.title, body = o.body, footer = "DESK MATE", color = OptionColor, enabled = true });
-        ui.Show("DESK MATE", deskEvent.prompt, cards, i =>
+            cards.Add(new IntermissionUI.CardSpec { title = o.title, body = o.body, footer = Loc.Get("desk.footer"), color = OptionColor, enabled = true });
+        ui.Show(Loc.Get("desk.title"), deskEvent.prompt, cards, i =>
         {
             if (i < 0 || i >= opts.Length) return;
             if (opts[i].apply != null) opts[i].apply();
-            Finish("Desk Mate: " + opts[i].title);
+            Finish("Desk Mate: " + opts[i].logTitle);
         }, ShowNodes);
     }
 
@@ -468,6 +481,13 @@ public class Intermission : MonoBehaviour
 
     // ---------------- Swap Paper ----------------
 
+    /// <summary>纸的名字（当前语言，界面用）。</summary>
+    static string PaperLabel(int style)
+    {
+        return Loc.Get("paper.style" + Mathf.Clamp(style, 0, 3), PaperName(style));
+    }
+
+    /// <summary>纸的英文名（日志 / F9 面板用）。</summary>
     static string PaperName(int style)
     {
         switch (style)
@@ -483,9 +503,9 @@ public class Intermission : MonoBehaviour
     {
         switch (b)
         {
-            case EnemyBias.Shooters: return "More shooters, fewer chargers.";
-            case EnemyBias.Chargers: return "More chargers (dogs, blots, erasers, tacks), fewer shooters.";
-            default: return "Normal mix.";
+            case EnemyBias.Shooters: return Loc.Get("paper.bias.shooters");
+            case EnemyBias.Chargers: return Loc.Get("paper.bias.chargers");
+            default: return Loc.Get("paper.bias.normal");
         }
     }
 
@@ -499,15 +519,15 @@ public class Intermission : MonoBehaviour
         {
             cards.Add(new IntermissionUI.CardSpec
             {
-                title = PaperName(paperStyles[i]),
+                title = PaperLabel(paperStyles[i]),
                 body = BiasText(paperBiases[i]),
-                footer = paperBiases[i] == EnemyBias.Shooters ? "SHOOTERS" : "CHARGERS",
+                footer = Loc.Get(paperBiases[i] == EnemyBias.Shooters ? "paper.footer.shooters" : "paper.footer.chargers"),
                 color = OptionColor,
                 enabled = true,
                 preview = previews[i],
             });
         }
-        ui.Show("SWAP PAPER", "Pick the sheet for page " + (page + 2), cards, i =>
+        ui.Show(Loc.Get("paper.title"), Loc.Format("paper.sub", page + 2), cards, i =>
         {
             if (i < 0 || i > 1) return;
             PageModifier m = NextPage();

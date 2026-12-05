@@ -256,7 +256,7 @@ public class GameController : MonoBehaviour
     public void End()
     {
         SettleWallet();
-        scoreText.text = "SCORE: " + score.ToString();
+        scoreText.text = Loc.Format("ui.score", score);
         endPanel.SetActive(true);
         activePanel.SetActive(false);
         end = true;

@@ -155,9 +155,9 @@ public class InkSystem : MonoBehaviour
     public Vector2 hudReferenceResolution = new Vector2(1920f, 1080f);
     public int hudSortingOrder = 50;
     public int hudFontSize = 30;
-    [Tooltip("HUD 字体；为空时按 hudFontName 找已加载的项目字体，再找不到用 Unity 内置字体")]
+    [Tooltip("已停用：运行时 UI 统一用 Unity 自带 LegacyRuntime 字体（UIFont）")]
     public Font hudFont;
-    [Tooltip("项目手写字体的资源名（只含英文字符，所以 HUD 用英文）")]
+    [Tooltip("已停用（保留字段兼容场景数据）")]
     public string hudFontName = "MEllybO0_fONt";
     public Color hudTextColor = new Color(0.08f, 0.12f, 0.38f, 1f);
     public Color hudBarBackColor = new Color(1f, 1f, 1f, 0.55f);

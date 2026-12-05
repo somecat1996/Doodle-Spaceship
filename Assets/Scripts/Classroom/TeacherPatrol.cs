@@ -94,7 +94,7 @@ public class TeacherPatrol : MonoBehaviour
     [Tooltip("注视结束后阴影淡出时长（秒）")]
     public float shadowFadeOutDuration = 0.5f;
 
-    [Header("文字")]
+    [Header("文字（实际显示本地化表 teacher.*；这里的英文只在表里缺 key 时使用，safeText 留空仍表示不显示）")]
     public string warningText = "TEACHER IS COMING";
     public string lookText = "LOOKING...";
     public string caughtText = "CAUGHT!";
@@ -117,7 +117,7 @@ public class TeacherPatrol : MonoBehaviour
     public Vector2 statusOffset = new Vector2(28f, 24f);
     public int statusFontSize = 30;
     public Color statusTextColor = new Color(0.08f, 0.12f, 0.38f, 1f);
-    [Tooltip("字体；为空时按 fontName 找已加载的项目字体，再找不到用 Unity 内置字体")]
+    [Tooltip("已停用：运行时 UI 统一用 Unity 自带 LegacyRuntime 字体（UIFont）")]
     public Font hudFont;
     public string fontName = "MEllybO0_fONt";
 
@@ -275,7 +275,7 @@ public class TeacherPatrol : MonoBehaviour
         resultTimer = 0f;
         shadowEdge = UnityEngine.Random.Range(0, 4);
         ApplyShadowEdge();
-        SetCenterText(warningText, warningTextColor);
+        SetCenterText(Loc.Get("teacher.warning", warningText), warningTextColor);
         Raise(OnPatrolWarning);
     }
 
@@ -285,7 +285,7 @@ public class TeacherPatrol : MonoBehaviour
         phaseTimer = 0f;
         movedDistance = 0f;
         hasLastPlayerPos = false;
-        SetCenterText(lookText, lookTextColor);
+        SetCenterText(Loc.Get("teacher.looking", lookText), lookTextColor);
         Raise(OnPatrolLookStart);
     }
 
@@ -299,7 +299,7 @@ public class TeacherPatrol : MonoBehaviour
         {
             if (!string.IsNullOrEmpty(safeText))
             {
-                SetCenterText(safeText, safeTextColor);
+                SetCenterText(Loc.Get("teacher.safe", safeText), safeTextColor);
                 resultTimer = resultTextDuration;
             }
             else SetCenterText("", lookTextColor);
@@ -351,7 +351,7 @@ public class TeacherPatrol : MonoBehaviour
         caughtThisPatrol = true;
         PlayerCollider pc = FindPlayerCollider();
         if (pc != null && caughtDamage > 0) pc.TakeHit(caughtDamage, "Teacher"); // 遵守受击无敌
-        SetCenterText(caughtText, caughtTextColor);
+        SetCenterText(Loc.Get("teacher.caught", caughtText), caughtTextColor);
         resultTimer = resultTextDuration;
         Raise(OnCaught);
     }
@@ -476,15 +476,10 @@ public class TeacherPatrol : MonoBehaviour
         so.effectDistance = new Vector2(1.5f, -1.5f);
     }
 
+    // 运行时 UI 统一用 Unity 自带字体（见 UIFont）；hudFont / fontName 已不再使用，保留字段只为兼容场景里的序列化数据
     Font FindFont()
     {
-        if (hudFont != null) return hudFont;
-        if (!string.IsNullOrEmpty(fontName))
-        {
-            foreach (Font f in Resources.FindObjectsOfTypeAll<Font>())
-                if (f != null && f.name == fontName) return f;
-        }
-        return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return UIFont.Default;
     }
 
     static RectTransform NewRect(string name, Transform parent)
@@ -599,11 +594,11 @@ public class TeacherPatrol : MonoBehaviour
     {
         if (statusText == null) return;
         string s;
-        if (!patrolEnabled) s = "TEACHER  OFF     F2  turn on";
-        else if (suspendCount > 0) s = "TEACHER  AWAY";
-        else if (phase == Phase.Looking) s = "TEACHER  LOOKING - hold still!";
-        else if (phase == Phase.Warning) s = "TEACHER  COMING";
-        else s = "TEACHER  ON     F2  off";
+        if (!patrolEnabled) s = Loc.Get("teacher.status.off");
+        else if (suspendCount > 0) s = Loc.Get("teacher.status.away");
+        else if (phase == Phase.Looking) s = Loc.Get("teacher.status.looking");
+        else if (phase == Phase.Warning) s = Loc.Get("teacher.status.coming");
+        else s = Loc.Get("teacher.status.on");
         if (s != lastStatus)
         {
             statusText.text = s;

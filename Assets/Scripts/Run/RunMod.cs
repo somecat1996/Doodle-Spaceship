@@ -3,20 +3,45 @@ using System.Collections.Generic;
 
 /// <summary>
 /// 局内模组定义（纯 C#，不用 ScriptableObject）。
-/// 名称和描述是游戏内文字，只用英文（字体只有 ASCII）。
+/// 名称和描述走本地化表：key 为 mod.<id>.name / mod.<id>.desc（LocTable），表里没有时用构造时给的英文。
+/// 描述里的数字（机身、兜底卡）放在 descArgs，表里用 {0} {1} 占位。
 /// </summary>
 public class RunMod
 {
     public readonly string id;
-    public readonly string displayName;
-    public readonly string description;
+    readonly string nameEn;
+    readonly string descEn;
+    /// <summary>描述的格式参数（本地化表里的 {0} {1}）；null = 无参数。</summary>
+    public object[] descArgs;
     public readonly string[] tags;
     public readonly string[] prerequisites; // 前置模组 id，需全部已获得；也可以是 RunStats.PenRequirement(pen)（需要某支笔）
     public readonly int maxStacks;
     readonly Action<RunStats> apply;
 
-    /// <summary>装备槽卡片的槽位标签（"PEN" / "TOOL" / "HULL"）；普通模组为 null。卡片上显示在右上角。</summary>
+    /// <summary>装备槽卡片的槽位标签（"PEN" / "TOOL" / "HULL"）；普通模组为 null。卡片上显示在右上角（显示用 SlotLabelText）。</summary>
     public string slotLabel;
+
+    /// <summary>当前语言的名字。</summary>
+    public string displayName { get { return Loc.Get("mod." + id + ".name", nameEn); } }
+
+    /// <summary>当前语言的描述。</summary>
+    public string description { get { return Loc.FormatOr("mod." + id + ".desc", descEn, descArgs); } }
+
+    /// <summary>英文名（日志用，不随语言变化）。</summary>
+    public string EnglishName { get { return nameEn; } }
+
+    /// <summary>当前语言的槽位标签；普通模组为 null。</summary>
+    public string SlotLabelText
+    {
+        get { return string.IsNullOrEmpty(slotLabel) ? slotLabel : Loc.Get("slot." + slotLabel.ToLowerInvariant(), slotLabel); }
+    }
+
+    /// <summary>标签的显示文字（tag.&lt;tag&gt;，表里没有就原样大写）。</summary>
+    public static string TagText(string tag)
+    {
+        if (string.IsNullOrEmpty(tag)) return tag;
+        return Loc.Get("tag." + tag.ToLowerInvariant(), tag.ToUpperInvariant());
+    }
 
     /// <summary>便利贴底色；null = 默认黄色。超级模组用粉色。</summary>
     public UnityEngine.Color? noteColor;
@@ -24,8 +49,8 @@ public class RunMod
     public RunMod(string id, string displayName, string description, string[] tags, string[] prerequisites, int maxStacks, Action<RunStats> apply)
     {
         this.id = id;
-        this.displayName = displayName;
-        this.description = description;
+        nameEn = displayName;
+        descEn = description;
         this.tags = tags ?? new string[0];
         this.prerequisites = prerequisites ?? new string[0];
         this.maxStacks = Math.Max(1, maxStacks);

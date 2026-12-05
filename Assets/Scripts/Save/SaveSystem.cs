@@ -338,6 +338,7 @@ public static class SaveSystem
         d.skills.RemoveAll(s => s == null || string.IsNullOrEmpty(s.name));
         if (d.activeShip == null) d.activeShip = "";
         if (d.activeSkill == null) d.activeSkill = "";
+        d.language = Loc.Normalize(d.language); // 旧存档没有 language → 中文
         d.activeShip = d.activeShip.Trim();
         d.activeSkill = d.activeSkill.Trim();
         if (d.coins < 0) d.coins = 0;

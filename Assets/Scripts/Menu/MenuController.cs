@@ -52,6 +52,9 @@ public class MenuController : MonoBehaviour
         upgradeShop = GetComponent<ShipUpgradeShop>();
         if (upgradeShop == null) upgradeShop = gameObject.AddComponent<ShipUpgradeShop>();
         upgradeShop.Build(shipsPanel, this);
+
+        // 语言切换按钮（代码生成在菜单右上角，点了立即切换并重新加载菜单）
+        LanguageToggle.Create(wallet != null ? wallet.canvas : null);
     }
 
     // 调试：左键按下时打印 UI 射线命中的前几个对象（只在 debugLog 打开时）

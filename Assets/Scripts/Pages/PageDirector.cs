@@ -244,7 +244,7 @@ public class PageDirector : MonoBehaviour
 
             case PagePhase.Boss:
                 if (boss != null)
-                    hud.UpdateBoss(boss.DisplayName, boss.HealthRatio, boss.Enraged);
+                    hud.UpdateBoss(Loc.BossName(boss), boss.HealthRatio, boss.Enraged);
                 else
                     OnBossDefeated(null); // 意外被销毁时也翻页，避免卡关
                 break;
@@ -255,16 +255,16 @@ public class PageDirector : MonoBehaviour
 
     string BuildLabel()
     {
-        string page = "PAGE " + PageNumber;
+        string page = Loc.Format("page.n", PageNumber);
         switch (Phase)
         {
             case PagePhase.Normal:
                 int t = Mathf.CeilToInt(Mathf.Max(0f, PhaseTimeLeft));
                 return page + " | " + (t / 60) + ":" + (t % 60).ToString("00");
-            case PagePhase.Clearing: return page + " | BOSS INCOMING";
-            case PagePhase.Boss: return page + " | BOSS";
-            case PagePhase.Turning: return page + (InBreak ? " | BREAK" : " | CLEAR");
-            case PagePhase.Finished: return "CLASS DISMISSED";
+            case PagePhase.Clearing: return page + " | " + Loc.Get("page.boss_incoming");
+            case PagePhase.Boss: return page + " | " + Loc.Get("page.boss");
+            case PagePhase.Turning: return page + " | " + Loc.Get(InBreak ? "page.break" : "page.clear");
+            case PagePhase.Finished: return Loc.Get("page.dismissed");
             default: return page;
         }
     }
@@ -281,7 +281,7 @@ public class PageDirector : MonoBehaviour
         float interval = cfg.intervalScale;
         if (intermission != null) intermission.ApplyToPage(PageIndex, spawn, ref interval); // 课间的"下一页"修正
         gc.RestartSpawner(spawn, interval);
-        hud.ShowBanner("PAGE " + PageNumber, 1.6f, bannerColor);
+        hud.ShowBanner(Loc.Format("page.n", PageNumber), 1.6f, bannerColor);
         if (PageStarted != null) PageStarted(PageIndex);
     }
 
@@ -292,7 +292,7 @@ public class PageDirector : MonoBehaviour
         clearCheckTimer = 0f;
         gc.SpawningEnabled = false;
         gc.ShowSpawnerIdle();
-        hud.ShowBanner("BOSS INCOMING", 2f, bossBannerColor);
+        hud.ShowBanner(Loc.Get("banner.boss_incoming"), 2f, bossBannerColor);
     }
 
     /// <summary>调试（F4）：跳过本页剩余普通阶段和清场等待，立刻出 Boss。</summary>
@@ -361,8 +361,9 @@ public class PageDirector : MonoBehaviour
         boss = BossRegistry.Spawn(cfg.bossId, ctx);
         boss.Defeated += OnBossDefeated;
 
-        hud.ShowBoss(boss.DisplayName);
-        hud.ShowBanner(boss.DisplayName, 2f, bossBannerColor);
+        string bossName = Loc.BossName(boss);
+        hud.ShowBoss(bossName);
+        hud.ShowBanner(bossName, 2f, bossBannerColor);
     }
 
     void OnBossDefeated(PageBoss k)
@@ -378,7 +379,7 @@ public class PageDirector : MonoBehaviour
     IEnumerator PageTurn()
     {
         bool last = PageIndex >= PageCount - 1;
-        hud.ShowBanner(last ? "CLASS DISMISSED!" : "PAGE CLEAR!", last ? 0f : pageClearPause, bannerColor);
+        hud.ShowBanner(Loc.Get(last ? "banner.class_dismissed" : "banner.page_clear"), last ? 0f : pageClearPause, bannerColor);
         yield return Wait(last ? finalBannerDuration : pageClearPause);
 
         if (last)
@@ -415,7 +416,7 @@ public class PageDirector : MonoBehaviour
         // 盖满时换纸：清墨线、子弹、残余敌人
         ClearPage();
         int next = PageIndex + 1;
-        hud.ShowBanner("PAGE " + (next + 1), 0f, bannerColor);
+        hud.ShowBanner(Loc.Format("page.n", next + 1), 0f, bannerColor);
         if (PageCleared != null) PageCleared(next);
         yield return Wait(pageHoldDuration);
         hud.HideBanner();

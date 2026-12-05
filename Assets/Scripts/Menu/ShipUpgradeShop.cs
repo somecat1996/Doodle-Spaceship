@@ -90,8 +90,7 @@ public class ShipUpgradeShop : MonoBehaviour
         if (ui.transform.Find(ButtonName) != null) return; // 已经生成过
 
         Text rowLabel = ui.GetComponentInChildren<Text>(true);
-        Font font = rowLabel != null && rowLabel.font != null ? rowLabel.font : fallbackFont;
-        if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font font = UIFont.Default; // 运行时 UI 统一用 Unity 自带字体（见 UIFont）
         Color textColor = rowLabel != null ? rowLabel.color : Color.black;
 
         // 按钮本体：外观照抄同面板的 Select 按钮
@@ -199,7 +198,7 @@ public class ShipUpgradeShop : MonoBehaviour
             bool interactable;
             if (key == -2)
             {
-                e.label.text = maxLabel;
+                e.label.text = Loc.Get("ui.max", maxLabel);
                 interactable = false;
             }
             else
