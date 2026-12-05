@@ -171,7 +171,8 @@ public class HitFeedback : MonoBehaviour
         if (stopping && Time.unscaledTime >= stopUntil) EndHitStop();
 
         FeedbackSettings s = settings;
-        float dt = Time.deltaTime;
+        // 界面上的暗角、连击字按实时淡出：受伤 / 连击后马上暂停或弹出选卡时，不会一直盖在暂停菜单、卡片上
+        float dt = Time.unscaledDeltaTime;
 
         // 暗角
         if (vignette != null)
