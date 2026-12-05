@@ -427,6 +427,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     /// </summary>
     public void Reflect(Vector2 normal, float lockTime = 0.1f)
     {
+        if (dying) return; // 本帧已经撞到东西（等帧末回池 / 销毁）：不再反弹，否则会分裂出复制体
         EnsureInit(); // 否则随后补做的初始化会覆盖反弹结果
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null || normal.sqrMagnitude < 1e-10f) return;
@@ -453,6 +454,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     /// </summary>
     public void Redirect(Vector2 dir, float lockTime)
     {
+        if (dying) return; // 本帧已经死亡的子弹不再改方向
         EnsureInit();
         if (rigidbody2D == null) rigidbody2D = GetComponent<Rigidbody2D>();
         if (rigidbody2D == null || dir.sqrMagnitude < 1e-10f) return;
