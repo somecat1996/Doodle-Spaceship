@@ -84,6 +84,8 @@ public class TeacherStrike : MonoBehaviour
     [Tooltip("预警圈的排序（纸面 -1000 之上、敌人之下）；粉笔擦和粉笔灰的排序（墨线 10 之上）")]
     public int circleSortingOrder = -5;
     public int eraserSortingOrder = 20;
+    [Tooltip("粉笔擦和粉笔灰所在的排序层（敌人、墨线都在 Gameobject 层；预警圈留在 Default 层，压在纸面上）")]
+    public string eraserSortingLayer = "Gameobject";
 
     [Header("调试")]
     [Tooltip("按这个键模拟一次被抓（计数 +1 并扔对应数量的粉笔擦，Boss 战中也能用）；None = 关闭")]
@@ -278,7 +280,7 @@ public class TeacherStrike : MonoBehaviour
             for (int i = 0; i < enemyBuffer.Count; i++)
             {
                 BasicEnemy e = enemyBuffer[i];
-                if (e == null || e.health <= 0) continue;
+                if (e == null || e.health <= 0 || e.IsDropping) continue;
                 if (e.IsAlly && !hitAllies) continue;
                 if (Vector2.Distance(e.transform.position, center) > r) continue;
                 e.Hurt(enemyDamage);

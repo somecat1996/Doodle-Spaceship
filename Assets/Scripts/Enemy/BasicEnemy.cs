@@ -42,6 +42,12 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     public Faction Faction { get; set; }
     public bool IsAlly { get { return Faction == Faction.Ally; } }
 
+    /// <summary>
+    /// 正在降落（EnemyDropIn）：脚本被禁用、碰撞体关闭、不在 TargetService 里。
+    /// 遍历全部敌人（FindObjectsByType 也会找到被禁用的脚本）的系统要跳过它。
+    /// </summary>
+    public bool IsDropping { get; internal set; }
+
     protected GameObject player;
     protected Animator animator;
     protected Vector3 direction;
@@ -102,6 +108,8 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
 
     protected virtual void Move()
     {
+        // 入场：飞到 endPosition。普通刷怪和 Boss 召唤改用 EnemyDropIn 降落后，这一段只剩
+        // 分裂出的小墨渍 / Layered 分身"弹开"、以及降落关闭时的旧入场在用（落地时 FinishDropIn 让它原地就位）
         if (!inPosition)
         {
             transform.position += direction * speed * Time.deltaTime;
@@ -133,6 +141,19 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     public int Damage()
     {
         return damage;
+    }
+
+    /// <summary>
+    /// 降落结束（EnemyDropIn 调用）：从当前位置开始正常行动。endPosition 设为当前位置、方向清零，
+    /// 各子类 Move 的入场分支在下一帧就会判定"已就位"（并做各自的就位处理，例如图钉怪选游走点）。
+    /// </summary>
+    public void FinishDropIn()
+    {
+        IsDropping = false;
+        activated = true;
+        inPosition = false;
+        endPosition = transform.position;
+        direction = Vector3.zero;
     }
 
     public void SetPosition(Vector3 p)
