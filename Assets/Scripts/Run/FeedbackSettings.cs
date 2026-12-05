@@ -42,6 +42,8 @@ public class FeedbackSettings
     public float hitStopDuration = 0.03f;
     [Tooltip("顿帧期间的 timeScale（不用 0：0 会被各系统当成暂停）")]
     [Range(0.001f, 0.5f)] public float hitStopTimeScale = 0.02f;
+    [Tooltip("两次顿帧之间至少隔多久（秒，实时）：连续击杀时不会一直顿、整体变慢")]
+    public float hitStopCooldown = 0.15f;
 
     [Header("子弹被反弹：接触点的小 V 形墨点")]
     public bool reflectMark = true;

@@ -155,7 +155,11 @@ public class FeedbackFx : MonoBehaviour, IPoolable
         sr.sortingLayerID = source.sortingLayerID;
         sr.sortingOrder = source.sortingOrder + orderOffset;
         Transform s = source.transform;
-        transform.SetPositionAndRotation(s.position, s.rotation);
+        // 绕精灵中心放大（不是绕轴心）：轴心不在中心的精灵（例如底部轴心），描边才是四周均匀变粗
+        Vector3 center = source.bounds.center;
+        Vector3 pos = center + (s.position - center) * followScale;
+        pos.z = s.position.z;
+        transform.SetPositionAndRotation(pos, s.rotation);
         transform.localScale = s.lossyScale * followScale;
     }
 

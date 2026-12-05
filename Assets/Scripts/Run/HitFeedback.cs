@@ -50,12 +50,14 @@ public class HitFeedback : MonoBehaviour
     static float stopUntil;
     static float stopScale;
     static int lastStopFrame = -1;
+    static float lastStopEnd = -999f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
         stopping = false;
         lastStopFrame = -1;
+        lastStopEnd = -999f;
         Instance = null;
     }
 
@@ -75,6 +77,9 @@ public class HitFeedback : MonoBehaviour
     // ---------------- 状态 ----------------
 
     GameObject spriteTemplate, lineTemplate;
+    // 贴图在 Awake 取一次（DoodleArt 的缓存 key 是字符串拼接，每次命中都取会产生垃圾）
+    Sprite starSprite, checkSprite;
+    readonly Sprite[] shardSprites = new Sprite[3];
     Material lineMaterial;
     int defaultLayer;
     int fxOrder = 20;
@@ -120,6 +125,9 @@ public class HitFeedback : MonoBehaviour
         lineTemplate.AddComponent<FeedbackFx>();
 
         lineMaterial = new Material(Shader.Find("Sprites/Default"));
+        starSprite = DoodleArt.HitStar(1f);
+        checkSprite = DoodleArt.InkCheck(1f);
+        for (int i = 0; i < shardSprites.Length; i++) shardSprites[i] = DoodleArt.PaperShard(1f, i);
         defaultLayer = SortingLayer.NameToID("Gameobject");
         BuildUI();
     }
@@ -149,6 +157,13 @@ public class HitFeedback : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         if (lineMaterial != null) Destroy(lineMaterial);
+        // 暗角贴图每次进 Main 场景都新建：跟着销毁，否则每次重开漏一张 256×256 贴图
+        if (vignette != null && vignette.sprite != null)
+        {
+            Sprite sp = vignette.sprite;
+            if (sp.texture != null) Destroy(sp.texture);
+            Destroy(sp);
+        }
     }
 
     void Update()
@@ -156,7 +171,8 @@ public class HitFeedback : MonoBehaviour
         if (stopping && Time.unscaledTime >= stopUntil) EndHitStop();
 
         FeedbackSettings s = settings;
-        float dt = Time.deltaTime;
+        // 界面上的暗角、连击字按实时淡出：受伤 / 连击后马上暂停或弹出选卡时，不会一直盖在暂停菜单、卡片上
+        float dt = Time.unscaledDeltaTime;
 
         // 暗角
         if (vignette != null)
@@ -197,7 +213,7 @@ public class HitFeedback : MonoBehaviour
         Flash(e, r);
         Vector3 at = r != null ? r.bounds.center : e.transform.position;
         at += (Vector3)(Random.insideUnitCircle * 0.12f);
-        SpawnPop(DoodleArt.HitStar(1f), s.hitStarColor, s.hitStarSize, s.hitStarTime, at, Random.Range(0f, 360f), r);
+        SpawnPop(starSprite, s.hitStarColor, s.hitStarSize, s.hitStarTime, at, Random.Range(0f, 360f), r);
     }
 
     void HandleBossHit(IBossTarget target, int applied, BossHitInfo hit)
@@ -208,7 +224,7 @@ public class HitFeedback : MonoBehaviour
         if (((Vector2)at).sqrMagnitude < 1e-6f && target.AimTransform != null) at = target.AimTransform.position;
         float scale = target.Zone == BossHitZone.Body ? s.bossBodyScale : 1f;
         if (scale <= 0f) return;
-        SpawnPop(DoodleArt.HitStar(1f), s.hitStarColor, s.hitStarSize * scale, s.hitStarTime, at, Random.Range(0f, 360f), null);
+        SpawnPop(starSprite, s.hitStarColor, s.hitStarSize * scale, s.hitStarTime, at, Random.Range(0f, 360f), null);
     }
 
     void HandleKilled(Vector3 pos, GameObject enemy)
@@ -228,7 +244,7 @@ public class HitFeedback : MonoBehaviour
                 Vector3 dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 FeedbackFx fx = SpawnFx(spriteTemplate, pos + dir * 0.08f, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
                 if (fx == null) continue;
-                fx.PlayShard(DoodleArt.PaperShard(1f, Random.Range(0, 3)), s.debrisColor, s.debrisSize * Random.Range(0.7f, 1.2f),
+                fx.PlayShard(shardSprites[Random.Range(0, shardSprites.Length)], s.debrisColor, s.debrisSize * Random.Range(0.7f, 1.2f),
                     s.debrisTime * Random.Range(0.8f, 1.15f), dir * s.debrisSpeed * Random.Range(0.6f, 1.2f),
                     Random.Range(-540f, 540f), layer, order);
             }
@@ -263,7 +279,7 @@ public class HitFeedback : MonoBehaviour
         Vector2 v = rb != null ? rb.linearVelocity : Vector2.up;
         float ang = v.sqrMagnitude > 1e-6f ? Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg - 90f : 0f; // V 的开口朝向新的飞行方向
         SpriteRenderer br = b.GetComponentInChildren<SpriteRenderer>();
-        SpawnPop(DoodleArt.InkCheck(1f), s.reflectMarkColor, s.reflectMarkSize, s.reflectMarkTime, b.transform.position, ang, br, 0.8f);
+        SpawnPop(checkSprite, s.reflectMarkColor, s.reflectMarkSize, s.reflectMarkTime, b.transform.position, ang, br, 0.8f);
     }
 
     void HandleLoop(List<Vector2> polygon, List<BasicEnemy> inside)
@@ -304,7 +320,7 @@ public class HitFeedback : MonoBehaviour
     /// <summary>敌人身后的墨色剪影（描边加粗）；同一帧同一个敌人只闪一次。</summary>
     void Flash(BasicEnemy e, SpriteRenderer r)
     {
-        if (e == null || r == null) return;
+        if (e == null || r == null || !r.enabled || !r.gameObject.activeInHierarchy) return;
         FeedbackSettings s = settings;
         int id = e.GetInstanceID();
         int f;
@@ -339,7 +355,7 @@ public class HitFeedback : MonoBehaviour
         float bestArea = 0f;
         foreach (SpriteRenderer r in e.GetComponentsInChildren<SpriteRenderer>())
         {
-            if (r == null || r.sprite == null || r.GetComponent<AllyVisualPiece>() != null) continue;
+            if (r == null || r.sprite == null || !r.enabled || r.GetComponent<AllyVisualPiece>() != null) continue;
             Vector3 size = r.bounds.size;
             float area = size.x * size.y;
             if (area > bestArea) { bestArea = area; best = r; }
@@ -351,6 +367,7 @@ public class HitFeedback : MonoBehaviour
     void RequestHitStop(FeedbackSettings s)
     {
         if (s.hitStopDuration <= 0f || Time.frameCount == lastStopFrame || stopping) return;
+        if (Time.unscaledTime - lastStopEnd < Mathf.Max(0f, s.hitStopCooldown)) return; // 连续击杀：顿完要隔一会儿才再顿
         if (!Mathf.Approximately(Time.timeScale, 1f)) return; // 暂停、选卡、课间、卷页时不顿
         GameController gc = TargetService.GameController;
         if (gc != null && (gc.IsPaused || gc.IsEnded)) return;
@@ -368,6 +385,7 @@ public class HitFeedback : MonoBehaviour
     {
         if (!stopping) return;
         stopping = false;
+        lastStopEnd = Time.unscaledTime;
         if (Mathf.Approximately(Time.timeScale, stopScale)) Time.timeScale = 1f; // 期间被别人改过就不动
     }
 
