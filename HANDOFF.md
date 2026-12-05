@@ -47,6 +47,11 @@
 - 接入方式：订阅事件（CombatEvents、`TeacherPatrol.OnPatrolWarning` / `OnCaught`、`PageDirector.PageTurnStarted`、`BossWeakPointCycle.PhaseChanged`）。T16 新增 `CombatEvents.OnEnemyLanded`（`EnemyDropIn.Land`）、`OnTeacherStrikeImpact`（`TeacherStrike.Impact`）、`BossWeakPointCycle.PhaseChanged`。画线声看 `InkSystem.IsDrawing`；按钮声由 `Sfx` 检测鼠标点到可交互 UI。
 - `Esc` 暂停 → `AudioListener.pause`（底噪和按钮声的源 `ignoreListenerPause`，不停）。
 
+### 打击反馈 `Run/HitFeedback.cs`、`Run/FeedbackSettings.cs`、`Run/FeedbackFx.cs`（T17）
+- Main 场景自动创建 `[HitFeedback]`，参数在 `settings`（`FeedbackSettings.Current`），`enabled` 总开关。订阅 `CombatEvents.OnEnemyHit`（T17 新增，`BasicEnemy.Hurt` 发）、`OnBossHit`（T17 新增，`PageBoss.RaiseDamaged` 发）、`OnEnemyKilled`、`OnBulletReflected`、`OnLoopClosed`、`OnPlayerDamaged`。
+- 特效是 `FeedbackFx`（SpriteRenderer / LineRenderer 两个模板，走 ObjectPool，按游戏时间播放）。贴图在 `DoodleArt.HitStar / InkCheck / PaperShard`。
+- **顿帧**：击杀时把 `Time.timeScale` 临时设成 0.02，实时 0.03 秒后只在它还是 0.02 时恢复 1。**新写"保存 timeScale、稍后恢复"的代码请用 `HitFeedback.UnstoppedTimeScale()`**（RunManager 选卡、Intermission 课间已经改了），否则可能把 0.02 存下来、恢复后一直慢动作。
+
 ### 新手引导 `Pages/TutorialHints.cs`（T12）
 - Main 场景自动创建 `[Tutorial]`。进度在存档 `SaveData.tutorial`（`basicStep`、`weakPointSeen`、`allySeen`）。监听 CombatEvents、`SkillManager.SkillUsed`、`TeacherPatrol.OnPatrolWarning`、`BossWeakPointCycle.LeaveStarted`（T12 新加的两个静态事件）。在设置面板注册"重置新手引导"。
 
@@ -186,7 +191,7 @@
 
 第二批 9 个任务（修菜单购买、三个装备槽 + 三支新笔、新敌人墨渍 / 课本骑士 / 图钉怪、墨水瓶 Boss、第三批模组、课间选路 + 按页加血 + 精英词缀、每局记录 + 调参面板、纸面与翻页、铅笔母舰）也已合并到 `main`。第 1 次试玩（`main @ b401b64`）的反馈和设计方案见 `PLAYTEST.md`。
 
-**12 月 5 日任务 T1–T16 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
+**12 月 5 日任务 T1–T17 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
 
 | 任务 | 分支 | 内容 | 验收 |
 |---|---|---|---|
@@ -205,6 +210,7 @@
 | T14 | `task/codex` | 涂鸦图鉴：敌人 / 模组 / 装备，遇到才解锁，敌人有累计击杀和倒戈次数 | 第 32 节 |
 | T15 | `task/code-review-sweep-2` | 第二轮代码审查（T9–T14）修 bug（6 个）：胶水离开瞬移、同帧倒戈互炸给金币、分叉复制体慢弹变快、墨渍碎片重复计倒戈、复制体带倒戈色、情境提示没显示就记看过 | 第 33 节 |
 | T16 | `task/audio` | 音效系统 + 程序合成占位音效（18 个）+ 课堂环境底噪；设置里加音乐 / 音效音量 | 第 34 节 |
+| T17 | `task/hit-feedback` | 涂鸦风打击反馈：击中描边 + 星形、击杀碎屑 + 顿帧、反弹 V 墨点、画圈加粗、受伤红色暗角 + 飞船闪、连击计数 | 第 35 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T16，末尾有合并验收时待 Lin 决定的设计点）。
 

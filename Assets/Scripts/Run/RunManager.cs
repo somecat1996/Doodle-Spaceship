@@ -471,7 +471,7 @@ public class RunManager : MonoBehaviour
         if (!IsChoosing)
         {
             IsChoosing = true;
-            savedTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+            savedTimeScale = HitFeedback.UnstoppedTimeScale(); // 顿帧中（T17）也按 1 保存
             Time.timeScale = 0f;
             unblockAtFrame = -1;
             Block();

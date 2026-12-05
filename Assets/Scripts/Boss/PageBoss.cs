@@ -215,6 +215,7 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     {
         Action<IBossTarget, int, BossHitInfo> h = Damaged;
         if (h != null) h(target, applied, hit);
+        CombatEvents.RaiseBossHit(target, applied, hit); // 打击反馈（T17）
     }
 
     // ---------------- 登记到 TargetService ----------------
