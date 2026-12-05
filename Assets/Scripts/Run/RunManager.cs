@@ -145,9 +145,6 @@ public class RunManager : MonoBehaviour
     int unblockAtFrame = -1;
     float savedTimeScale = 1f;
 
-    // 已处理过的反弹子弹（每颗只加成一次；分裂出的子弹也记在这里，不会再分裂）
-    readonly HashSet<BasicBullet> modifiedBullets = new HashSet<BasicBullet>();
-    float pruneTimer;
 
     // 写入墨线系统的属性：记住"基础值"（GameController 按飞船设置的值），再乘本局加成
     class Tracked
@@ -281,13 +278,6 @@ public class RunManager : MonoBehaviour
         {
             endLineShown = true;
             if (ui != null) ui.ShowEndLine(EndSummary(), gameController != null ? gameController.scoreText : null);
-        }
-
-        pruneTimer += Time.unscaledDeltaTime;
-        if (pruneTimer > 5f)
-        {
-            pruneTimer = 0f;
-            modifiedBullets.RemoveWhere(b => b == null);
         }
     }
 
@@ -625,8 +615,9 @@ public class RunManager : MonoBehaviour
     /// <summary>子弹第一次被墨线反弹：加速、加伤害、分裂。</summary>
     void HandleBulletReflected(BasicBullet bullet, bool first)
     {
-        if (!first || bullet == null || modifiedBullets.Contains(bullet)) return;
-        modifiedBullets.Add(bullet);
+        // 每颗子弹每次出池只加成一次（标记在子弹上，回池时清掉；以前记在 HashSet 里，池化子弹复用后再也拿不到加成）
+        if (!first || bullet == null || bullet.ReflectBonusApplied) return;
+        bullet.ReflectBonusApplied = true;
 
         RunStats s = Stats;
         if (Mathf.Abs(s.reflectSpeedMult - 1f) > 1e-4f)
@@ -656,7 +647,7 @@ public class RunManager : MonoBehaviour
             GameObject clone = Instantiate(bullet.gameObject, bullet.transform.position, bullet.transform.rotation);
             BasicBullet cb = clone.GetComponent<BasicBullet>();
             if (cb == null) continue;
-            modifiedBullets.Add(cb); // 复制体不再加成、不再分裂
+            cb.ReflectBonusApplied = true; // 复制体不再加成、不再分裂（属性不序列化，Instantiate 不会复制，要手动设）
             cb.SetAlly(bullet.IsAllyBullet, bullet.AllyHoming); // 阵营是非序列化字段，Instantiate 不会复制
             StartCoroutine(RedirectAfterStart(cb, d));
         }

@@ -213,6 +213,8 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         allyHoming = false;
         piercedCount = 0;
         Grazed = false;
+        ReflectBonusApplied = false;
+        StraightDoubled = false;
         ResetBatch3State();
         direction = Vector2.zero;
         targetSpeedVector = Vector2.zero;
@@ -242,6 +244,12 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     /// <summary>擦弹回墨（Graze Refill）是否已对这颗子弹触发过；回池时重置。</summary>
     public bool Grazed { get; set; }
+
+    /// <summary>反弹加成（Speed Strip / Split Nib / 反弹加伤）是否已对这颗子弹生效过（分裂出的复制体也标记）；回池时重置。</summary>
+    public bool ReflectBonusApplied { get; set; }
+
+    /// <summary>Ruler & Compass 的直线反弹翻倍是否已对这颗子弹生效过；回池时重置。</summary>
+    public bool StraightDoubled { get; set; }
 
     /// <summary>
     /// 设为策反子弹。必须在生成后、第一次初始化（新实例的 Start / 复用实例的第一次 Update）之前调用，
