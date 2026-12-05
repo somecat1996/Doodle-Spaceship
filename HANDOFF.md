@@ -41,6 +41,9 @@
 - `GameSettings`：存档 `SaveData.settings`（`SettingsSave`：masterVolume、musicVolume、sfxVolume、shake、fullscreen（-1 = 没设置过））。主音量 = `AudioListener.volume`；**新加的震屏一律乘 `GameSettings.Shake(amp)`**（`InkCameraShake.Shake` 已经乘了，借用它的不用再乘）；以后加声音用 `GameSettings.ApplyTo(source, music)`。
 - `SettingsPanel`：代码生成的设置面板（独立 Canvas，sortingOrder 500）。主菜单按钮由 `MenuController` 生成，暂停菜单按钮由 `GameController.Start` 复制 Restart 生成。其他系统要加按钮：往 `SettingsPanel.ExtraButtons` 里加（标签 key + 回调，回调返回提示文字）。`SettingsPanel.IsOpen` 时 GameController 的 Esc 不切换暂停。
 
+### 新手引导 `Pages/TutorialHints.cs`（T12）
+- Main 场景自动创建 `[Tutorial]`。进度在存档 `SaveData.tutorial`（`basicStep`、`weakPointSeen`、`allySeen`）。监听 CombatEvents、`SkillManager.SkillUsed`、`TeacherPatrol.OnPatrolWarning`、`BossWeakPointCycle.LeaveStarted`（T12 新加的两个静态事件）。在设置面板注册"重置新手引导"。
+
 ### 字体和本地化 `Assets/Scripts/Core/`（T3）
 - `UIFont`：`UIFont.Default` = 内置 `LegacyRuntime.ttf`。进场景时自动创建 `[UIFont]`（DontDestroyOnLoad），每次加载场景扫一遍全部 Text（含未激活），之后每 `UIFont.sweepInterval`（0.5 秒，实时）扫新出现的 Text：换字体，第一次碰到时按 `LocTable.StaticTexts` 把场景里写死的英文（Buy / Select / Game Over / 技能说明等，区分大小写）换成当前语言。
 - `Loc`：`Get(key[, fallback])`、`Format(key, args)`、`FormatOr`、`En(key)`（英文，日志用）、`BossName(boss)`（`boss.<类型名>`）、`Language` / `IsChinese` / `SetLanguage` / `ToggleLanguage`、事件 `LanguageChanged`。查找顺序：当前语言 → 英文 → fallback → key（并警告一次）。
@@ -180,6 +183,7 @@
 | T9 | `task/review-followups` | 待定点处理（Lin 12-05 决定）：Boss 出场前老师不巡视、关窗结算金币、图钉怪子弹修复 | 第 27 节 |
 | T10 | `task/ally-expansion` | 敌人倒戈扩充：每种敌人的倒戈行为、统一标记、上限 4、结束时墨水爆开、3 张倒戈模组、倒戈统计 | 第 28 节 |
 | T11 | `task/settings-menu` | 设置菜单（主菜单 + 暂停菜单）：主音量、震屏强度、全屏、语言，存进存档 | 第 29 节 |
+| T12 | `task/tutorial-hints` | 新手引导：第 1 页逐步便利贴提示 + 弱点 / 倒戈情境提示，设置里可重置 | 第 30 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
 

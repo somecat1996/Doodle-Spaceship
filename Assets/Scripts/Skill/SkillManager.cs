@@ -26,6 +26,12 @@ public class SkillManager : MonoBehaviour
 
     SkillController activeController;
     string activeName;
+
+    /// <summary>放出技能（右键且技能可用）时触发，参数是技能名（新手引导用，T12）。</summary>
+    public static event System.Action<string> SkillUsed;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { SkillUsed = null; }
     Dictionary<string, GameObject> skillPrefabDict;
     // Start is called before the first frame update
     void Awake()
@@ -47,7 +53,10 @@ public class SkillManager : MonoBehaviour
         if (activeController != null && Time.timeScale > 0f && Input.GetMouseButtonDown(skillMouseButton))
         {
             if (activeController.Available())
+            {
                 activeController.Enable();
+                if (SkillUsed != null) SkillUsed(activeName);
+            }
         }
     }
 

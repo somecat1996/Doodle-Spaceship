@@ -53,6 +53,18 @@ public static class LocTable
         A("settings.on", "开", "ON");
         A("settings.off", "关", "OFF");
         A("settings.close", "好了", "DONE");
+        A("settings.reset_tutorial", "重置新手引导", "Reset Tutorial");
+        A("settings.tutorial_reset_done", "好了，下次开局重新教一遍", "Done. The tutorial will play again next run.");
+
+        // ================= 新手引导（T12） =================
+        A("tut.move", "动动鼠标：飞船会跟着你的笔尖走。", "Move the mouse: your ship follows the pen tip.");
+        A("tut.reflect", "按住左键画一道墨线，子弹碰到墨线会弹回去！", "Hold LEFT mouse to draw ink. Bullets bounce off your lines!");
+        A("tut.lure", "把子弹弹回去打敌人：线画在子弹和敌人中间。", "Bounce bullets back into enemies: draw between them.");
+        A("tut.loop", "画一个闭合的圈：圈里的子弹清掉，敌人受伤。", "Draw a closed loop: it clears bullets inside and hurts enemies.");
+        A("tut.skill", "右键放技能（菜单里买的文具）。", "RIGHT click to use your skill (bought in the menu).");
+        A("tut.teacher", "小心老师张望！看到预警时别动、别画线，不然会被抓。", "Watch out for the teacher! When warned, don't move or draw.");
+        A("tut.weak_point", "Boss 溜了！圈住它的弱点（只有一次机会）。", "The boss slipped away! Circle its weak point (one chance only).");
+        A("tut.ally", "被圈住没死的敌人倒戈了！它会帮你打一会儿，最后墨水爆开。", "That enemy survived your loop and switched sides! It fights for you, then bursts into ink.");
         A("settings.lang_in_game", "部分文字回到菜单后才会换语言", "Some text switches after returning to the menu");
 
         // ================= 纸页 HUD =================
