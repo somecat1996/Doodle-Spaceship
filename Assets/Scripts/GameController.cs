@@ -50,6 +50,7 @@ public class GameController : MonoBehaviour
 
     bool pause;
     bool end;
+    bool walletSettled; // 本局金币是否已经写进存档（结算 / 从暂停菜单退出 / 重开，只结算一次）
 
     // ===== 纸页结构钩子（PageDirector 使用）=====
     /// <summary>是否推进普通刷怪。纸页的 Boss 阶段/翻页时关闭。</summary>
@@ -254,21 +255,24 @@ public class GameController : MonoBehaviour
 
     public void End()
     {
-        SaveWallet();
+        SettleWallet();
         scoreText.text = "SCORE: " + score.ToString();
         endPanel.SetActive(true);
         activePanel.SetActive(false);
         end = true;
     }
 
+    // 暂停菜单和结算面板的 Back / Restart 按钮都走这里：没结算过（从暂停菜单直接退出 / 重开）时先把本局金币存下
     public void Back()
     {
+        SettleWallet();
         Time.timeScale = 1;
         SceneManager.LoadScene(0);
     }
 
     public void Restart()
     {
+        SettleWallet();
         Time.timeScale = 1;
         SceneManager.LoadScene(1);
     }
@@ -307,8 +311,14 @@ public class GameController : MonoBehaviour
         }
     }
 
-    void SaveWallet()
+    /// <summary>
+    /// 把本局金币写进存档，每局只执行一次（正常结算、从暂停菜单退出或重开共用）。
+    /// wallet = 开局读到的金币 + 本局赚到的，SetCoins 写的是总数而不是增量，所以即使重复调用也不会多加。
+    /// </summary>
+    void SettleWallet()
     {
+        if (walletSettled) return;
+        walletSettled = true;
         SaveSystem.SetCoins(wallet);
     }
 

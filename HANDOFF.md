@@ -66,6 +66,7 @@
 - `SpawnDirector`（纯 C#）+ `SpawnSettings`（在 GameController Inspector 里调）。按**预制体名称**匹配规则。
 - 默认解锁表：BallShooter 0s/权重 3 → Prism 40s/3 → Dog 约 70s → SpreadShooter 90s/2 → LaserShooter 150s/1.5。表外的敌人（Eraser、InkShield 等）用默认值 120s / 1.5。每页由 `PageConfig` 在这份设置上派生（间隔、解锁时间缩放等）。
 - `GameController` 持有 `enemyList`。**新敌人不要改场景**：把预制体加进 `Resources/ExtraEnemies.asset`（`ExtraEnemyRoster`），初始化刷怪时会按名称去重后追加到 `enemyList` 末尾；解锁时间和权重在 `SpawnSettings` 规则表里按名称配。
+- 金币：开局从存档读到 `wallet`，本局 `AddMoney` 累加；`GameController.SettleWallet` 把总数写回存档，每局只执行一次。正常结算 `End()`、暂停菜单 / 结算面板的 `Back()` 和 `Restart()` 都会调用它（T6）。
 
 ### 核心服务 `Assets/Scripts/Core/`
 - `TargetService`（静态）：玩家、诱饵、GameController、HealthManager、敌人列表的注册表，取代每帧 `FindGameObjectWithTag`。常用：`Player`、`PlayerTransform`、`GetAimTarget(from)`（有诱饵时返回最近的诱饵）、`NearestBait`、`NearestHostileEnemy(from, exclude)`、`EnemyCount`。属性可能为 null，要判空。
@@ -74,6 +75,7 @@
 ### 局内成长 `Assets/Scripts/Run/`
 - `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
 - `RunManager`（单例 `RunManager.Instance`，在 Main 场景自动创建）：铅笔屑经验（`PencilShaving`，靠近约 2 单位被吸）、升级、便利贴三选一（`RunUI`）。`IsChoosing` 为 true 时 `timeScale = 0`，并禁用 InkSystem 和 SkillManager，选完后下一帧才恢复。**F3** 立即升级。`RunStats` 存本局的各项倍率，`ApplyInkStats` 每帧把它写进 InkSystem。
+- **兜底奖励卡**（`RunFallbackCards`，T6）：普通模组抽不满一组（包括全部拿满）时，`RunManager.NextChoices` 用兜底卡补齐：Snack Break 回血、Lunch Money 金币、Spare Cartridge 墨水上限倍率，浅蓝色便利贴，可无限次选，不进 `RunModLibrary`、不出现在结算 MODS 列表。数值在 `RunManager.fallbackCards`（`FallbackCardTuning`：enabled、healAmount 1、coins 20、inkCapacityBonus 0.1）。
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、英文名和描述、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
@@ -154,9 +156,7 @@
 已知问题：
 - 菜单里购买飞船和技能没反应（任务 1）。
 - Boss 弱点本身（离场、圈弱点）还没做（T2 `task/boss-weakpoint`）；在那之前打 Boss 本体只能靠次数（每次 -1）。
-- 从暂停菜单直接退出时，本局金币不会保存。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
-- 所有模组拿满后，再升级不会弹出卡片。
 
 ## 5. 给 agent 的工作约定
 

@@ -97,6 +97,9 @@ public class RunManager : MonoBehaviour
     [Tooltip("只算已激活（离开发射者后）的敌方子弹；被墨线反弹过的、策反子弹都不算")]
     public bool grazeOnlyHostile = true;
 
+    [Header("兜底奖励卡（模组池耗尽时补满三选一）")]
+    public FallbackCardTuning fallbackCards = new FallbackCardTuning();
+
     [Header("装备槽（第 1/2/3 次升级依次选 Pen / Tool / Hull）")]
     public LoadoutTuning loadout = new LoadoutTuning();
 
@@ -425,7 +428,10 @@ public class RunManager : MonoBehaviour
             }
             Stats.loadoutStep++; // 这个槽没有可选项：跳过
         }
-        return RunModLibrary.Draw(Stats, Mathf.Max(1, choicesPerLevel), rng);
+        // 普通模组：不够一组（包括全部拿满）时用兜底奖励卡补齐，保证升级总有卡可选
+        List<RunMod> mods = RunModLibrary.Draw(Stats, Mathf.Max(1, choicesPerLevel), rng);
+        RunFallbackCards.FillUp(mods, Mathf.Max(1, choicesPerLevel), fallbackCards);
+        return mods;
     }
 
     /// <summary>Tool 槽的候选：存档里已解锁、且场景的 SkillManager 里配置了的技能。</summary>
@@ -458,7 +464,7 @@ public class RunManager : MonoBehaviour
         CurrentSlot = slot;
         if (choices.Count == 0)
         {
-            // 模组全部拿满：不再弹窗
+            // 模组全部拿满且关闭了兜底奖励卡（fallbackCards.enabled = false）：不再弹窗
             PendingLevelUps = 0;
             return;
         }
@@ -495,6 +501,7 @@ public class RunManager : MonoBehaviour
             LoadoutSlot? slot;
             if (NextChoices(out slot).Count > 0) return true;
         }
+        if (fallbackCards != null && fallbackCards.enabled && RunFallbackCards.Build(fallbackCards).Count > 0) return true;
         return RunModLibrary.Draw(Stats, 1, rng).Count > 0;
     }
 
