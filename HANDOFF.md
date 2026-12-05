@@ -167,18 +167,18 @@
 | T4 | `task/enemy-dropin` | 敌人从上方降落（阴影预警） | 第 24 节 |
 | T2 | `task/boss-weakpoint` | Boss 弱点：离场、圈弱点、回场 | 第 25 节 |
 | T7 | `task/code-review-sweep` | 代码审查修 bug（15 个） | 第 26 节 |
+| T9 | `task/review-followups` | 待定点处理（Lin 12-05 决定）：Boss 出场前老师不巡视、关窗结算金币、图钉怪子弹修复 | 第 27 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"。
 
 已知问题和风险：
 - **弱点伤害可能过高**：默认 `weakPointDamageFraction` 0.25，墨水瓶 4 条触手、铅笔母舰 4 个炮台各露出一次弱点，全部圈中就是 100% 本体血量，可能在第一阶段就打死 Boss（第二阶段打不到）。建议试玩后把部位露出的弱点伤害降到约 0.15，或每个 Boss 单独设。
 - **本体伤害倍率**：`bodyDamageMultiplier` 0.1 暂时保留；如果橡皮大王很少露出弱点（反弹打背面、撞墙不好触发），可以单独调到 0.15–0.2。
-- **离场期间任何画圈都算用掉弱点机会**（包括在别处画圈清子弹），符合"只圈一次"，但可能让人觉得被坑（`BossWeakPointCycle.cs` OnLoopClosed）。
+- **弱点每次露出只能攻击一次**（Lin 已确认）：圈中或机会用掉（圈空 / 超时）后弱点立即无敌，马上进入收回 + Boss 回场的表演，不等剩余倒计时。现有流程已经是这样（T9 核对，未改代码）。
+- **离场期间任何画圈都算用掉弱点机会**（包括在别处画圈清子弹）：Lin 已确认保持现状。
 - **中文字体**：`LegacyRuntime.ttf` 本身没有中文字形，中文靠操作系统的字体回退。Windows / macOS 一般正常；如果某台机器上中文显示成方块，需要导入一个带中文的开源字体并设为 `UIFont.Default`。
-- **Boss 战期间老师不巡视**（PageDirector 挂起 TeacherPatrol）；所以"被抓扔粉笔擦"在 Boss 战里不会出现，板擦打 Boss 的伤害（`bossDamage`）只在清场阶段被抓、Boss 入场时板擦还在落的情况下生效。
-- **Boss 出场时已排队的粉笔擦会继续落下**（`TeacherPatrol.Suspend` 不取消 TeacherStrike），可能砸到玩家和刚入场的 Boss。是否在挂起时 `strike.CancelAll()` 待定。
-- **一局中途直接关窗（Alt+F4）本局金币不存档**：只有正常结束、暂停后返回 / 重开会结算（`GameController.SettleWallet`）。是否加 `OnApplicationQuit` 结算待定。
-- **图钉怪爆开的新建子弹**第一个物理步朝玩家飞且打不中东西，下一帧才转向（`Thumbtack.cs` + `PrismBullet.InitBullet`），影响很小。
+- **Boss 出场前和 Boss 战期间老师不巡视**（T9）：普通阶段剩余不到 `PageDirector.teacherQuietBeforeBoss`（默认 8 秒）时、以及清场阶段开始时挂起 TeacherPatrol，挂起时取消已排队、未落地的粉笔擦；翻页后恢复。所以正常流程里板擦打 Boss 的伤害（`bossDamage`）只有 F8 调试时才会出现。
+- 一局中途直接关窗（Alt+F4）现在也会结算本局金币（T9，`GameController.OnApplicationQuit`）。
 - 菜单购买飞船和技能没反应的问题已在 `task/fix-menu-buy`（12 月 3 日合并）修复，第 1 次试玩没有再报告；第 2 次试玩顺带确认。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。
 
