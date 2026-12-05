@@ -43,6 +43,18 @@ public static class LocTable
         A("ui.score", "得分：{0}", "SCORE: {0}");
         A("ui.language", "语言：中文", "LANGUAGE: EN");
 
+        // ================= 设置（T11） =================
+        A("settings.button", "设置", "SETTINGS");
+        A("settings.title", "设置", "SETTINGS");
+        A("settings.master", "主音量", "Volume");
+        A("settings.shake", "震屏强度", "Screen Shake");
+        A("settings.fullscreen", "全屏", "Fullscreen");
+        A("settings.language", "语言", "Language");
+        A("settings.on", "开", "ON");
+        A("settings.off", "关", "OFF");
+        A("settings.close", "好了", "DONE");
+        A("settings.lang_in_game", "部分文字回到菜单后才会换语言", "Some text switches after returning to the menu");
+
         // ================= 纸页 HUD =================
         A("page.n", "第 {0} 页", "PAGE {0}");
         A("page.boss_incoming", "Boss 要来了", "BOSS INCOMING");

@@ -18,10 +18,15 @@ public class PlayerCollider : MonoBehaviour, Damage
     {
         healthManager = GameObject.FindGameObjectWithTag("HealthManager").GetComponent<HealthManager>();
         MyInpulse = GetComponent<Cinemachine.CinemachineCollisionImpulseSource>();
+        if (MyInpulse != null) impulseBaseGain = MyInpulse.m_ImpulseDefinition.m_AmplitudeGain;
     }
+
+    float impulseBaseGain = 1f;
 
     void Update()
     {
+        // 设置里的震屏强度（T11）：受伤震动（包括 Cinemachine 自动触发的碰撞震动）统一乘系数
+        if (MyInpulse != null) MyInpulse.m_ImpulseDefinition.m_AmplitudeGain = impulseBaseGain * GameSettings.ShakeScale;
         if (invensible)
         {
             invensibleTimer -= Time.deltaTime;

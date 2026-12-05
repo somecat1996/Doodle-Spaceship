@@ -354,7 +354,7 @@ public class PencilCarrier : PageBoss
         if (shakeTimer > 0f)
         {
             shakeTimer -= dt;
-            shake = Random.insideUnitCircle * phaseShakeAmount * Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, phaseShakeTime));
+            shake = Random.insideUnitCircle * GameSettings.Shake(phaseShakeAmount) * Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, phaseShakeTime));
         }
         if (bodySr != null) bodySr.transform.localPosition = shake;
         if (flashTimer > 0f) flashTimer -= dt;

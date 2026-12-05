@@ -121,6 +121,7 @@ public class GameController : MonoBehaviour
         skillManager = GameObject.FindGameObjectWithTag("SkillManager").GetComponent<SkillManager>();
         InitSpawner();
         LoadSave();
+        SettingsPanel.CreatePauseButton(pausePanel); // 暂停菜单里的"设置"（T11）
         pause = false;
         end = false;
 
@@ -136,7 +137,8 @@ public class GameController : MonoBehaviour
             if (!pause && Time.timeScale > 0f && SpawningEnabled)
                 UpdateSpawning(Time.deltaTime);
 
-            if (Input.GetKeyUp(KeyCode.Escape))
+            // 设置面板打开时 Esc 只关设置面板，不切换暂停
+            if (Input.GetKeyUp(KeyCode.Escape) && !SettingsPanel.IsOpen && SettingsPanel.ClosedByEscapeFrame != Time.frameCount)
             {
                 Pause();
             }
@@ -293,6 +295,7 @@ public class GameController : MonoBehaviour
 
     public void Pause()
     {
+        if (pause && SettingsPanel.Current != null) SettingsPanel.Current.Close(); // 继续游戏时顺手关掉设置
         if (pause)
         {
             pausePanel.SetActive(false);

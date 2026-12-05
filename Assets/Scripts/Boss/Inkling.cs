@@ -354,7 +354,7 @@ public class Inkling : PageBoss
             if (shakeTimer > 0f)
             {
                 shakeTimer -= dt;
-                shake = Random.insideUnitCircle * phaseShakeAmount * Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, phaseShakeTime));
+                shake = Random.insideUnitCircle * GameSettings.Shake(phaseShakeAmount) * Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, phaseShakeTime));
             }
             // 轻微上下浮动，看起来是"活的"
             Vector2 bob = new Vector2(0f, Mathf.Sin(Time.time * 1.4f) * 0.05f);

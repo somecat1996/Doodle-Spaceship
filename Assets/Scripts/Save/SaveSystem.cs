@@ -339,6 +339,12 @@ public static class SaveSystem
         if (d.activeShip == null) d.activeShip = "";
         if (d.activeSkill == null) d.activeSkill = "";
         d.language = Loc.Normalize(d.language); // 旧存档没有 language → 中文
+        if (d.settings == null) d.settings = new SettingsSave(); // 旧存档没有设置 → 默认值
+        d.settings.masterVolume = Mathf.Clamp01(d.settings.masterVolume);
+        d.settings.musicVolume = Mathf.Clamp01(d.settings.musicVolume);
+        d.settings.sfxVolume = Mathf.Clamp01(d.settings.sfxVolume);
+        d.settings.shake = Mathf.Clamp01(d.settings.shake);
+        if (d.settings.fullscreen > 1 || d.settings.fullscreen < -1) d.settings.fullscreen = -1;
         d.activeShip = d.activeShip.Trim();
         d.activeSkill = d.activeSkill.Trim();
         if (d.coins < 0) d.coins = 0;
