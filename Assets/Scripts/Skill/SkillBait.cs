@@ -17,7 +17,7 @@ public class SkillBait : MonoBehaviour, SkillController
     // Start is called before the first frame update
     void Start()
     {
-        player = GameObject.FindGameObjectWithTag("Player");
+        player = TargetService.Player; // 飞船预制体的根和子物体 Sprite 都是 Player 标签：按标签找可能拿到子物体
 
         coolingTimer = 0;
         available = true;
@@ -42,10 +42,12 @@ public class SkillBait : MonoBehaviour, SkillController
 
     public void Enable()
     {
-        if (available)
+        if (player == null) player = TargetService.Player; // Start 时飞船可能还没生成
+        if (available && player != null)
         {
             GameObject newBait = Instantiate(bait, player.transform.position, player.transform.rotation);
-            Vector3 currentSpeed = player.GetComponent<PlayerController>().CurrentSpeed();
+            PlayerController pc = player.GetComponent<PlayerController>();
+            Vector3 currentSpeed = pc != null ? pc.CurrentSpeed() : Vector3.zero;
             Vector3 targetSpeed;
             if (Random.Range(0, 2) == 0)
                 targetSpeed = new Vector3(currentSpeed.y, -currentSpeed.x, 0);
