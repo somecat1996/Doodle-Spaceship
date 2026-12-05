@@ -85,6 +85,9 @@ public class ChalkStrikeFx : MonoBehaviour, IPoolable
         fill.color = strike.fillColor;
         fill.enabled = true;
 
+        int layer = SortingLayer.NameToID(strike.eraserSortingLayer);
+        if (!SortingLayer.IsValid(layer)) layer = 0;
+        eraser.sortingLayerID = layer;
         eraser.sortingOrder = strike.eraserSortingOrder;
         eraser.transform.localScale = new Vector3(strike.eraserSize.x, strike.eraserSize.y, 1f);
         eraser.color = Color.white;
@@ -94,6 +97,7 @@ public class ChalkStrikeFx : MonoBehaviour, IPoolable
         for (int i = 0; i < dust.Count; i++)
         {
             dust[i].enabled = false;
+            dust[i].sortingLayerID = layer;
             dust[i].sortingOrder = strike.eraserSortingOrder - 1;
         }
 

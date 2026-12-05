@@ -184,7 +184,7 @@ public static class TargetService
         {
             BasicEnemy e = enemies[i];
             if (e == null) { enemies.RemoveAt(i); continue; }
-            if (e == exclude || e.IsAlly || e.health <= 0) continue;
+            if (e == exclude || e.IsAlly || e.health <= 0 || e.IsDropping) continue; // 降落中的不当目标
             float d = (e.transform.position - from).sqrMagnitude;
             if (d < bestSqr)
             {
@@ -245,7 +245,7 @@ public static class TargetService
     /// <summary>当前已注册（激活中）的敌人数（含策反中的）。</summary>
     public static int EnemyCount { get { return enemies.Count; } }
 
-    /// <summary>把当前已注册的敌人（跳过已销毁的）复制到 buffer（先清空），供需要遍历全部敌人的系统使用（如笔的效果）。</summary>
+    /// <summary>把当前已注册的敌人（跳过已销毁的、降落中的）复制到 buffer（先清空），供需要遍历全部敌人的系统使用（如笔的效果）。</summary>
     public static void CopyEnemies(List<BasicEnemy> buffer)
     {
         buffer.Clear();
@@ -253,6 +253,7 @@ public static class TargetService
         {
             BasicEnemy e = enemies[i];
             if (e == null) { enemies.RemoveAt(i); continue; }
+            if (e.IsDropping) continue; // 降落中的敌人不参与（正常情况下降落期间也不会注册）
             buffer.Add(e);
         }
     }

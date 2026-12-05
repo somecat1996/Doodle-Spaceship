@@ -668,7 +668,7 @@ public class InkSystem : MonoBehaviour
         BasicEnemy[] enemies = FindObjectsByType<BasicEnemy>(FindObjectsSortMode.None);
         foreach (BasicEnemy e in enemies)
         {
-            if (e == null || e.health <= 0) continue; // 本帧已死的跳过
+            if (e == null || e.health <= 0 || e.IsDropping) continue; // 本帧已死的、降落中的跳过
             Vector2 ep = e.transform.position;
             bool inside = InkGeometry.PointInPolygon(ep, poly)
                           || (enemyLoopMargin > 0f && InkGeometry.DistanceToPolygonEdge(ep, poly) <= enemyLoopMargin);

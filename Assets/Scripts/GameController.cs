@@ -19,6 +19,10 @@ public class GameController : MonoBehaviour
     public Vector2[] endRange;
     public float generateTime;
 
+    [Header("敌人降落（T4）")]
+    [Tooltip("普通敌人和 Boss 召唤的小怪从上方降落：阴影、下落、落地冲击、落点离玩家的最短距离等")]
+    public DropInSettings dropIn = new DropInSettings();
+
     [Header("刷怪加速")]
     [Tooltip("每经过这么多秒，生成速率增加一个基础速率（线性增长）。0 = 不加速")]
     public float spawnRampSeconds = 90f;
@@ -246,11 +250,20 @@ public class GameController : MonoBehaviour
         if (birthPoint == null || birthPoint.Length == 0 || endRange == null || endRange.Length < 2) return;
 
         Transform birth = birthPoint[Random.Range(0, birthPoint.Length)];
-        GameObject tmp = Instantiate(enemyList[index], birth.position, birth.rotation);
-        Enemy enemy = tmp.GetComponent<Enemy>();
-        if (enemy != null)
-            enemy.SetPosition(new Vector3(endRange[0].x + (endRange[1].x-endRange[0].x) * Random.value, endRange[0].y + (endRange[1].y - endRange[0].y) * Random.value, 0));
-        aliveEnemies.Add(tmp);
+        GameObject tmp;
+        if (dropIn != null && dropIn.enabled)
+        {
+            // 降落：在可玩区域内挑一个离玩家足够远的落点（EnemyDropIn）
+            tmp = EnemyDropIn.Spawn(enemyList[index], birth.position, EnemyDropIn.PickLanding(null));
+        }
+        else
+        {
+            tmp = Instantiate(enemyList[index], birth.position, birth.rotation);
+            Enemy enemy = tmp.GetComponent<Enemy>();
+            if (enemy != null)
+                enemy.SetPosition(new Vector3(endRange[0].x + (endRange[1].x-endRange[0].x) * Random.value, endRange[0].y + (endRange[1].y - endRange[0].y) * Random.value, 0));
+        }
+        if (tmp != null) aliveEnemies.Add(tmp);
     }
 
     public void End()

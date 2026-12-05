@@ -513,10 +513,8 @@ public class Inkling : PageBoss
             end.x = Mathf.Clamp(end.x, area.xMin, area.xMax);
             end.y = Mathf.Clamp(end.y, area.yMin, area.yMax);
 
-            GameObject go = Instantiate(summonPrefab, spawn, Quaternion.identity);
-            Enemy e = go.GetComponent<Enemy>();
-            if (e != null) e.SetPosition(end);
-            summons.Add(go);
+            GameObject go = EnemyDropIn.Spawn(summonPrefab, spawn, end); // 降落入场（关掉降落时按原来的方式从 spawn 飞到 end）
+            if (go != null) summons.Add(go);
         }
     }
 
