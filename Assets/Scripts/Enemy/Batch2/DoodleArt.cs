@@ -408,4 +408,60 @@ public static class DoodleArt
             return cv.ToSprite("GlueBlob", worldWidth);
         });
     }
+
+    // ---------------- 打击反馈（T17）：白色绘制，颜色由 SpriteRenderer 再染 ----------------
+
+    /// <summary>被击中的"啪"：笔划星形（几道放射短线 + 中间小点）。</summary>
+    public static Sprite HitStar(float worldWidth)
+    {
+        return Cached("HitStar" + worldWidth, () =>
+        {
+            const int S = 64;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.5f);
+            const int rays = 7;
+            for (int i = 0; i < rays; i++)
+            {
+                float a = (i + 0.15f * Mathf.Sin(i * 2.3f)) * Mathf.PI * 2f / rays;
+                Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                float inner = S * (0.14f + 0.03f * Mathf.Sin(i * 1.7f));
+                float outer = S * (i % 2 == 0 ? 0.46f : 0.34f);
+                Line(cv, c + d * inner, c + d * outer, i % 2 == 0 ? 4f : 3f, Color.white);
+            }
+            cv.Fill(WobblyCircle(c, S * 0.08f, 0.15f, 3, 0.4f), Color.white);
+            return cv.ToSprite("HitStar", worldWidth);
+        });
+    }
+
+    /// <summary>反弹点的小"V"形墨点（开口朝 +y）。</summary>
+    public static Sprite InkCheck(float worldWidth)
+    {
+        return Cached("InkCheck" + worldWidth, () =>
+        {
+            const int S = 32;
+            Canvas cv = new Canvas(S, S);
+            Vector2 bottom = new Vector2(S * 0.5f, S * 0.22f);
+            Line(cv, bottom, new Vector2(S * 0.2f, S * 0.8f), 3.5f, Color.white);
+            Line(cv, bottom, new Vector2(S * 0.82f, S * 0.74f), 3.5f, Color.white);
+            cv.Fill(Circle(bottom, 2.6f), Color.white);
+            return cv.ToSprite("InkCheck", worldWidth);
+        });
+    }
+
+    /// <summary>纸团碎屑：一小段弯折的线条（variant 0~2 三种形状）。</summary>
+    public static Sprite PaperShard(float worldWidth, int variant)
+    {
+        variant = Mathf.Abs(variant) % 3;
+        return Cached("PaperShard" + worldWidth + "_" + variant, () =>
+        {
+            const int S = 32;
+            Canvas cv = new Canvas(S, S);
+            Vector2[] pts;
+            if (variant == 0) pts = new[] { new Vector2(4, 10), new Vector2(14, 22), new Vector2(20, 12), new Vector2(28, 20) };
+            else if (variant == 1) pts = new[] { new Vector2(5, 16), new Vector2(16, 26), new Vector2(26, 8) };
+            else pts = new[] { new Vector2(6, 24), new Vector2(12, 8), new Vector2(20, 22), new Vector2(26, 6) };
+            for (int i = 0; i + 1 < pts.Length; i++) Line(cv, pts[i], pts[i + 1], 2.6f, Color.white);
+            return cv.ToSprite("PaperShard" + variant, worldWidth);
+        });
+    }
 }

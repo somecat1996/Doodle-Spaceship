@@ -69,6 +69,22 @@ public static class CombatEvents
     /// <summary>老师的粉笔擦落地（伤害结算前）。参数：落点。</summary>
     public static event Action<Vector2> OnTeacherStrikeImpact;
 
+    /// <summary>（T17）敌人受到伤害（BasicEnemy.Hurt，已扣血、死亡结算之前）。参数：敌人、伤害值。</summary>
+    public static event Action<BasicEnemy, int> OnEnemyHit;
+
+    /// <summary>（T17）Boss 本体 / 部位 / 弱点受到伤害（已扣血）。参数：目标、实际扣血、伤害信息。</summary>
+    public static event Action<IBossTarget, int, BossHitInfo> OnBossHit;
+
+    public static void RaiseEnemyHit(BasicEnemy e, int damage)
+    {
+        if (OnEnemyHit != null) OnEnemyHit(e, damage);
+    }
+
+    public static void RaiseBossHit(IBossTarget target, int applied, BossHitInfo hit)
+    {
+        if (OnBossHit != null) OnBossHit(target, applied, hit);
+    }
+
     public static void RaiseEnemyLanded(Vector3 position)
     {
         if (OnEnemyLanded != null) OnEnemyLanded(position);

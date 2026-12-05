@@ -47,6 +47,7 @@ public static class LocTable
         A("settings.button", "设置", "SETTINGS");
         A("settings.title", "设置", "SETTINGS");
         A("settings.master", "主音量", "Volume");
+        A("feedback.combo", "连击 ×{0}", "COMBO ×{0}");
         A("settings.music", "音乐", "Music");
         A("settings.sfx", "音效", "Sound FX");
         A("settings.shake", "震屏强度", "Screen Shake");

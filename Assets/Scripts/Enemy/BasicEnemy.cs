@@ -132,6 +132,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     public void Hurt(int d)
     {
         health -= d;
+        if (d > 0 && !dead) CombatEvents.RaiseEnemyHit(this, d); // 打击反馈（T17）
         if (health <= 0)
         {
             Die();

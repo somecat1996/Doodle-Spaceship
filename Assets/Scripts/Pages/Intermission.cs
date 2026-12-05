@@ -238,7 +238,7 @@ public class Intermission : MonoBehaviour
         if (ui == null) ui = IntermissionUI.Create(gameObject.scene);
         IsOpen = true;
         finished = false;
-        savedTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+        savedTimeScale = HitFeedback.UnstoppedTimeScale(); // 顿帧中（T17）也按 1 保存
         Time.timeScale = 0f;
         unblockAtFrame = -1;
         Block();
