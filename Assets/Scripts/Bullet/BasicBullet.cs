@@ -436,6 +436,12 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     /// <summary>T13：固定方向发射的子弹不再追踪（BasicBullet.Move 用）。</summary>
     protected bool LaunchedStraight { get { return hasLaunchDir; } }
 
+    /// <summary>复制另一颗子弹的固定倍速（speedScale 不序列化，Instantiate 不会复制；分叉笔尖的复制体用）。</summary>
+    public void CopySpeedScaleFrom(BasicBullet other)
+    {
+        if (other != null) speedScale = other.speedScale;
+    }
+
     void ResetBatch3State()
     {
         hasLaunchDir = false;

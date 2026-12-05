@@ -356,6 +356,11 @@ public class TeacherPatrol : MonoBehaviour
 
         // 累计位移（不是瞬时速度）
         Vector3 pos = p.position;
+        // 飞船被胶水拖慢 / 正在追上鼠标时，按"鼠标想去的位置"算移动：追赶产生的位移不算玩家在动；切换时重新取起点
+        if (p != lagSource) { lagSource = p; lagCtrl = p.GetComponent<PlayerController>(); }
+        bool lag = lagCtrl != null && lagCtrl.IsLagging;
+        if (lag != wasLagging) { wasLagging = lag; hasLastPlayerPos = false; }
+        if (lag) pos = lagCtrl.IntendedPosition;
         if (resyncFrames > 0)
         {
             resyncFrames--;
@@ -373,6 +378,10 @@ public class TeacherPatrol : MonoBehaviour
         bool drawing = catchWhileDrawing && InkSystem.Instance != null && InkSystem.Instance.inkEnabled && InkSystem.Instance.IsDrawing;
         if (moved || drawing) Caught();
     }
+
+    Transform lagSource;
+    PlayerController lagCtrl;
+    bool wasLagging;
 
     void Caught()
     {

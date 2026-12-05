@@ -49,7 +49,7 @@ public static class AllyInkBurst
         for (int i = 0; i < enemyBuffer.Count; i++)
         {
             BasicEnemy e = enemyBuffer[i];
-            if (e == null || e == source || e.IsAlly || e.health <= 0) continue;
+            if (e == null || e == source || e.IsAlly || e.health <= 0 || e.IsDead) continue;
             if (((Vector2)e.transform.position - center).sqrMagnitude > radius * radius) continue;
             int money = e.money;
             e.HurtByAlly(dmg, src);

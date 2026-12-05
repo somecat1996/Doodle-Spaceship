@@ -221,6 +221,8 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     }
 
     bool dead; // 防止同一帧内多次死亡（重复掉落/重复事件）
+    /// <summary>已经死亡或被移除（Destroy 要到帧末才生效，这一帧里还会出现在 TargetService 的列表里）。</summary>
+    public bool IsDead { get { return dead; } }
 
     /// <summary>死亡统一入口。killed = false 表示飞出范围等非击杀的移除；玩家已死时的清场也不算击杀。</summary>
     protected void Die(bool killed = true)

@@ -93,10 +93,13 @@ public class TutorialHints : MonoBehaviour
         public string text;
         public float timeout;        // 游戏时间
         public bool context;
+        public ContextKind kind;     // 情境提示的种类（真正显示出来时才记"看过"）
         public Step step;            // 基础引导的步骤（context = false 时）
         public bool done;
         public float elapsed;
     }
+
+    enum ContextKind { None, WeakPoint, Ally }
 
     Hint current;
     Hint pausedBasic;               // 情境提示插队时暂存的基础提示
@@ -197,6 +200,8 @@ public class TutorialHints : MonoBehaviour
             return;
         }
 
+        if (dt <= 0f) return; // 暂停 / 选卡时不开始新提示（提示也看不见）
+
         // 情境提示优先
         if (contextQueue.Count > 0)
         {
@@ -211,7 +216,6 @@ public class TutorialHints : MonoBehaviour
             return;
         }
 
-        if (dt <= 0f) return;
         if (waitTimer > 0f) { waitTimer -= dt; return; }
         Hint next = NextBasic();
         if (next != null) Show(next);
@@ -247,6 +251,7 @@ public class TutorialHints : MonoBehaviour
     {
         current = h;
         doneTimer = 0f;
+        if (h.context) MarkContextSeen(h.kind);
         if (label != null) label.text = h.text;
         if (check != null) check.enabled = false;
     }
@@ -276,9 +281,27 @@ public class TutorialHints : MonoBehaviour
         if (check != null) check.enabled = true;
     }
 
-    void PushContext(string text)
+    /// <summary>情境提示真正显示出来时才记进存档（排队时一局结束了就不算看过）。</summary>
+    void MarkContextSeen(ContextKind kind)
     {
-        Hint h = new Hint { text = text, timeout = contextTimeout, context = true };
+        TutorialSave s = Save;
+        if (kind == ContextKind.WeakPoint && !s.weakPointSeen) s.weakPointSeen = true;
+        else if (kind == ContextKind.Ally && !s.allySeen) s.allySeen = true;
+        else return;
+        SaveSystem.Save();
+    }
+
+    bool IsQueued(ContextKind kind)
+    {
+        if (current != null && current.context && current.kind == kind) return true;
+        foreach (Hint q in contextQueue) if (q.kind == kind) return true;
+        return false;
+    }
+
+    void PushContext(string text, ContextKind kind)
+    {
+        if (IsQueued(kind)) return;
+        Hint h = new Hint { text = text, timeout = contextTimeout, context = true, kind = kind };
         if (current != null && !current.context && !current.done)
         {
             // 基础提示让位：保留它已经过的时间，情境提示结束后接着显示
@@ -318,9 +341,7 @@ public class TutorialHints : MonoBehaviour
         if (!enabledHints) return;
         TutorialSave s = Save;
         if (s.weakPointSeen) return;
-        s.weakPointSeen = true;
-        SaveSystem.Save();
-        PushContext(Loc.Get("tut.weak_point"));
+        PushContext(Loc.Get("tut.weak_point"), ContextKind.WeakPoint);
     }
 
     void HandleTurned(BasicEnemy e)
@@ -328,9 +349,7 @@ public class TutorialHints : MonoBehaviour
         if (!enabledHints) return;
         TutorialSave s = Save;
         if (s.allySeen) return;
-        s.allySeen = true;
-        SaveSystem.Save();
-        PushContext(Loc.Get("tut.ally"));
+        PushContext(Loc.Get("tut.ally"), ContextKind.Ally);
     }
 
     // ---------------- 界面 ----------------

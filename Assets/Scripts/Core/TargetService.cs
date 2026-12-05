@@ -184,7 +184,7 @@ public static class TargetService
         {
             BasicEnemy e = enemies[i];
             if (e == null) { enemies.RemoveAt(i); continue; }
-            if (e == exclude || e.IsAlly || e.health <= 0 || e.IsDropping) continue; // 降落中的不当目标
+            if (e == exclude || e.IsAlly || e.health <= 0 || e.IsDead || e.IsDropping) continue; // 降落中的不当目标
             float d = (e.transform.position - from).sqrMagnitude;
             if (d < bestSqr)
             {

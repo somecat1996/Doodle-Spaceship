@@ -193,7 +193,7 @@ public abstract class Batch3Enemy : BasicEnemy
         for (int i = 0; i < enemyBuffer.Count; i++)
         {
             BasicEnemy e = enemyBuffer[i];
-            if (e == null || e == this || e.IsAlly || e.health <= 0) continue;
+            if (e == null || e == this || e.IsAlly || e.health <= 0 || e.IsDead) continue;
             float d = ((Vector2)e.transform.position - pos).sqrMagnitude;
             if (d < bestD) { bestD = d; best = e; }
         }
