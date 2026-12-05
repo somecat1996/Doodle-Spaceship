@@ -137,11 +137,8 @@ public class RunManager : MonoBehaviour
     int shavingsAlive;
     bool endLineShown;
 
-    // 选卡期间临时禁用的组件及其原状态
-    InkSystem blockedInk;
-    bool inkWasEnabled;
-    SkillManager blockedSkill;
-    bool skillWasEnabled;
+    // 选卡期间是否持有 GameplayInputBlock（禁用画线和技能）
+    bool holdingInput;
     int unblockAtFrame = -1;
     float savedTimeScale = 1f;
 
@@ -222,10 +219,10 @@ public class RunManager : MonoBehaviour
         CombatEvents.OnBulletReflected -= HandleBulletReflected;
         CombatEvents.OnLoopClosed -= HandleLoopClosed;
         CombatEvents.OnLevelUp -= HandleLevelUpHeal;
+        Unblock(); // 正在选卡或还在等下一帧恢复：都要归还引用计数
         if (IsChoosing)
         {
-            // 场景切换时正在选卡：恢复被禁用的组件（多数情况下它们也随场景销毁了）
-            Unblock();
+            // 场景切换时正在选卡：恢复时间
             Time.timeScale = savedTimeScale;
         }
         if (Instance == this) Instance = null;
@@ -536,28 +533,19 @@ public class RunManager : MonoBehaviour
         if (n > 0) PendingLevelUps += n;
     }
 
+    // 画线和技能的禁用走 GameplayInputBlock（引用计数，和课间 / 选卡共用）
     void Block()
     {
-        blockedInk = InkSystem.Instance;
-        if (blockedInk != null)
-        {
-            inkWasEnabled = blockedInk.enabled;
-            blockedInk.enabled = false;
-        }
-        blockedSkill = FindAnyObjectByType<SkillManager>();
-        if (blockedSkill != null)
-        {
-            skillWasEnabled = blockedSkill.enabled;
-            blockedSkill.enabled = false;
-        }
+        if (holdingInput) return;
+        holdingInput = true;
+        GameplayInputBlock.Acquire();
     }
 
     void Unblock()
     {
-        if (blockedInk != null) blockedInk.enabled = inkWasEnabled;
-        if (blockedSkill != null) blockedSkill.enabled = skillWasEnabled;
-        blockedInk = null;
-        blockedSkill = null;
+        if (!holdingInput) return;
+        holdingInput = false;
+        GameplayInputBlock.Release();
     }
 
     // ---------------- 属性写入各系统 ----------------
