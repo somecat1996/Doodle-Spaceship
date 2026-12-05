@@ -270,6 +270,7 @@ public class EnemyDropIn : MonoBehaviour
             shadow.Land();
             shadow = null;
         }
+        CombatEvents.RaiseEnemyLanded(transform.position); // T16 音效
 
         // 落地震屏：多个敌人同时落地只震一次
         if (cfg.shakeAmplitude > 0f && Time.time - lastShakeTime >= Mathf.Max(0f, cfg.shakeCooldown))

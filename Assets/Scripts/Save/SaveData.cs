@@ -45,8 +45,8 @@ public class SaveData
 public class SettingsSave
 {
     public float masterVolume = 1f;
-    public float musicVolume = 1f;     // 目前没有音乐，先存着
-    public float sfxVolume = 1f;       // 目前没有音效，先存着
+    public float musicVolume = 1f;     // 课堂环境底噪（T16）
+    public float sfxVolume = 1f;       // 音效（T16）
     public float shake = 1f;           // 震屏强度 0~1
     public int fullscreen = -1;        // -1 = 没设置过（不改窗口模式），0 = 窗口，1 = 全屏
 }

@@ -3,8 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 玩家设置（T11）：音量、震屏强度、全屏，存在存档 SaveData.settings 里（旧存档没有 → 默认值）。
-/// - 主音量：AudioListener.volume（项目目前没有 AudioSource / AudioMixer；以后加了音乐 / 音效，
-///   用 MusicVolume / SfxVolume 乘到 AudioSource.volume 上，或调用 ApplyTo）。
+/// - 主音量：AudioListener.volume。音乐 / 音效音量由 Sfx（T16）乘到各自的 AudioSource 上（Changed 事件里刷新）。
 /// - 震屏强度：ShakeScale（0~1）。InkCameraShake.Shake（画圈、敌人降落、板擦、直尺激光）、
 ///   飞船受伤的 Cinemachine Impulse、Boss 阶段转换抖动、弱点预警抖动都乘这个系数。
 /// - 全屏：Screen.fullScreenMode；存档里 fullscreen = -1 表示从没设置过，不去动它（编辑器里无效）。
@@ -61,7 +60,7 @@ public static class GameSettings
         Finish(true);
     }
 
-    /// <summary>以后加音乐 / 音效时用：按类别乘音量（主音量已经由 AudioListener 统一处理）。</summary>
+    /// <summary>按类别乘音量（主音量已经由 AudioListener 统一处理）。Sfx 自己管音量；其他地方新加 AudioSource 时可以用。</summary>
     public static void ApplyTo(AudioSource src, bool music, float baseVolume = 1f)
     {
         if (src == null) return;
