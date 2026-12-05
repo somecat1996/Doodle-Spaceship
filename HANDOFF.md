@@ -38,8 +38,14 @@
 ## 3. 当前系统一览
 
 ### 设置 `Core/GameSettings.cs`、`Menu/SettingsPanel.cs`（T11）
-- `GameSettings`：存档 `SaveData.settings`（`SettingsSave`：masterVolume、musicVolume、sfxVolume、shake、fullscreen（-1 = 没设置过））。主音量 = `AudioListener.volume`；**新加的震屏一律乘 `GameSettings.Shake(amp)`**（`InkCameraShake.Shake` 已经乘了，借用它的不用再乘）；以后加声音用 `GameSettings.ApplyTo(source, music)`。
+- `GameSettings`：存档 `SaveData.settings`（`SettingsSave`：masterVolume、musicVolume、sfxVolume、shake、fullscreen（-1 = 没设置过））。主音量 = `AudioListener.volume`，音乐 / 音效音量由 `Sfx` 应用；**新加的震屏一律乘 `GameSettings.Shake(amp)`**（`InkCameraShake.Shake` 已经乘了，借用它的不用再乘）。
 - `SettingsPanel`：代码生成的设置面板（独立 Canvas，sortingOrder 500）。主菜单按钮由 `MenuController` 生成，暂停菜单按钮由 `GameController.Start` 复制 Restart 生成。其他系统要加按钮：往 `SettingsPanel.ExtraButtons` 里加（标签 key + 回调，回调返回提示文字）。`SettingsPanel.IsOpen` 时 GameController 的 Esc 不切换暂停。
+
+### 音效 `Audio/Sfx.cs`、`Audio/SfxSynth.cs`（T16）
+- 第一次加载场景时自动创建 `[Audio]`（DontDestroyOnLoad）。**播放音效：`Sfx.Play(Sfx.Reflect, 位置)`**（名字常量在 `Sfx` 里）。每个音效的参数是 `SfxDef`（`Sfx.DefaultDefs()`）：合成参数 + 播放限流（`minInterval`、`maxVoices`、`pitchJitter`）。Play 模式下改 `[Audio]` 的参数会自动重新合成。
+- 音乐只有一路程序生成的课堂环境底噪（`Sfx.ambience`）。音乐 / 音效音量在 `Sfx` 里乘 `GameSettings.MusicVolume` / `SfxVolume`，主音量是 `AudioListener.volume`。
+- 接入方式：订阅事件（CombatEvents、`TeacherPatrol.OnPatrolWarning` / `OnCaught`、`PageDirector.PageTurnStarted`、`BossWeakPointCycle.PhaseChanged`）。T16 新增 `CombatEvents.OnEnemyLanded`（`EnemyDropIn.Land`）、`OnTeacherStrikeImpact`（`TeacherStrike.Impact`）、`BossWeakPointCycle.PhaseChanged`。画线声看 `InkSystem.IsDrawing`；按钮声由 `Sfx` 检测鼠标点到可交互 UI。
+- `Esc` 暂停 → `AudioListener.pause`（底噪和按钮声的源 `ignoreListenerPause`，不停）。
 
 ### 新手引导 `Pages/TutorialHints.cs`（T12）
 - Main 场景自动创建 `[Tutorial]`。进度在存档 `SaveData.tutorial`（`basicStep`、`weakPointSeen`、`allySeen`）。监听 CombatEvents、`SkillManager.SkillUsed`、`TeacherPatrol.OnPatrolWarning`、`BossWeakPointCycle.LeaveStarted`（T12 新加的两个静态事件）。在设置面板注册"重置新手引导"。
@@ -180,7 +186,7 @@
 
 第二批 9 个任务（修菜单购买、三个装备槽 + 三支新笔、新敌人墨渍 / 课本骑士 / 图钉怪、墨水瓶 Boss、第三批模组、课间选路 + 按页加血 + 精英词缀、每局记录 + 调参面板、纸面与翻页、铅笔母舰）也已合并到 `main`。第 1 次试玩（`main @ b401b64`）的反馈和设计方案见 `PLAYTEST.md`。
 
-**12 月 5 日任务 T1–T15 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
+**12 月 5 日任务 T1–T16 已合入本地分支 `integration/1205`，待 Lin 审阅后合入 `main`：**
 
 | 任务 | 分支 | 内容 | 验收 |
 |---|---|---|---|
@@ -198,8 +204,9 @@
 | T13 | `task/enemies-batch3` | 第三批敌人：修正液怪、计算器怪、胶水怪（第 2 页起），含倒戈行为 | 第 31 节 |
 | T14 | `task/codex` | 涂鸦图鉴：敌人 / 模组 / 装备，遇到才解锁，敌人有累计击杀和倒戈次数 | 第 32 节 |
 | T15 | `task/code-review-sweep-2` | 第二轮代码审查（T9–T14）修 bug（6 个）：胶水离开瞬移、同帧倒戈互炸给金币、分叉复制体慢弹变快、墨渍碎片重复计倒戈、复制体带倒戈色、情境提示没显示就记看过 | 第 33 节 |
+| T16 | `task/audio` | 音效系统 + 程序合成占位音效（18 个）+ 课堂环境底噪；设置里加音乐 / 音效音量 | 第 34 节 |
 
-以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T15，末尾有合并验收时待 Lin 决定的设计点）。
+以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T16，末尾有合并验收时待 Lin 决定的设计点）。
 
 已知问题和风险：
 - **弱点伤害可能过高**：默认 `weakPointDamageFraction` 0.25，墨水瓶 4 条触手、铅笔母舰 4 个炮台各露出一次弱点，全部圈中就是 100% 本体血量，可能在第一阶段就打死 Boss（第二阶段打不到）。建议试玩后把部位露出的弱点伤害降到约 0.15，或每个 Boss 单独设。
