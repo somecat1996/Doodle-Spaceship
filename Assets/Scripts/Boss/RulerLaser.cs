@@ -197,6 +197,7 @@ public class RulerLaser : MonoBehaviour
                 if (LaserPath.DistanceToSegment(t.Center, a, b) <= t.Radius + half)
                     owner.OnLaserHitTurret(t);
             }
+            if (state != State.Beam) return; // 刚才打掉炮台引发离场 / 第二阶段，激光已被取消
 
             Vector2 seg = b - a;
             float len = seg.magnitude;
@@ -204,6 +205,7 @@ public class RulerLaser : MonoBehaviour
             RaycastHit2D[] hits = Physics2D.CircleCastAll(a, half, seg / len, len);
             foreach (RaycastHit2D h in hits)
             {
+                if (state != State.Beam) return; // 打中本体引发离场时激光已被取消
                 Collider2D col = h.collider;
                 if (col == null) continue;
 
