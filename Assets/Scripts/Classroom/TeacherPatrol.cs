@@ -6,7 +6,8 @@ using UnityEngine.UI;
 /// <summary>
 /// 老师巡视：每隔一段时间老师会走过来看你的本子。
 /// 预警阶段（屏幕一侧出现大阴影、渐渐变暗，中间提示 "TEACHER IS COMING"）之后进入注视阶段（"LOOKING..."），
-/// 注视期间玩家移动超过阈值或正在画墨线就会被抓（扣血、显示 "CAUGHT!"，每次巡视最多抓一次）。
+/// 注视期间玩家移动超过阈值或正在画墨线就会被抓（显示 "CAUGHT!"，每次巡视最多抓一次）。
+/// 被抓后老师扔粉笔擦（TeacherStrike，同一物体上自动添加）：本局第 n 次被抓扔 n 个（有上限），次数整局累计，HUD 显示。
 /// 敌人照常行动。F2 开关整个系统。在名为 Main 的场景加载时自动创建，无需修改场景文件。
 /// </summary>
 public class TeacherPatrol : MonoBehaviour
@@ -79,7 +80,7 @@ public class TeacherPatrol : MonoBehaviour
     public float lookGraceTime = 0.1f;
     [Tooltip("正在画墨线时是否算被抓")]
     public bool catchWhileDrawing = true;
-    [Tooltip("被抓时扣的血（走 PlayerCollider.TakeHit，遵守受击无敌）")]
+    [Tooltip("旧行为：被抓时直接扣的血（走 PlayerCollider.TakeHit）。只在 TeacherStrike.useStrike 关掉时使用")]
     public int caughtDamage = 1;
 
     [Header("阴影")]
@@ -117,6 +118,10 @@ public class TeacherPatrol : MonoBehaviour
     public Vector2 statusOffset = new Vector2(28f, 24f);
     public int statusFontSize = 30;
     public Color statusTextColor = new Color(0.08f, 0.12f, 0.38f, 1f);
+    [Tooltip("在状态文字上方显示本局被抓次数和下次会扔几个粉笔擦")]
+    public bool showCaughtCount = true;
+    public int caughtCountFontSize = 26;
+    public Color caughtCountColor = new Color(0.75f, 0.15f, 0.12f, 1f);
     [Tooltip("已停用：运行时 UI 统一用 Unity 自带 LegacyRuntime 字体（UIFont）")]
     public Font hudFont;
     public string fontName = "MEllybO0_fONt";
@@ -133,6 +138,10 @@ public class TeacherPatrol : MonoBehaviour
     public bool IsEnabled { get { return patrolEnabled; } }
     /// <summary>是否被其他系统（如 Boss 战）挂起。</summary>
     public bool IsSuspended { get { return suspendCount > 0; } }
+    /// <summary>本局被抓的次数（整局累计，翻页不清零；重开一局时随场景重新创建而归零）。</summary>
+    public int CaughtCount { get { return caughtCount; } }
+    /// <summary>下次被抓会扔几个粉笔擦。</summary>
+    public int NextStrikeCount { get { return strike != null ? Mathf.Clamp(caughtCount + 1, 1, Mathf.Max(1, strike.maxStrikes)) : 1; } }
     /// <summary>距离下次巡视的剩余秒数（Idle 时有效）。</summary>
     public float TimeUntilNextPatrol { get { return Mathf.Max(0f, cooldown); } }
 
@@ -144,6 +153,8 @@ public class TeacherPatrol : MonoBehaviour
     Vector3 lastPlayerPos;
     bool hasLastPlayerPos;
     int suspendCount;
+    int caughtCount;
+    TeacherStrike strike;
     bool runEnded;
     bool lastActive;         // 上一帧是否处于"开启且未挂起"
 
@@ -159,6 +170,8 @@ public class TeacherPatrol : MonoBehaviour
     Outline centerOutline;
     Text statusText;
     string lastStatus;
+    Text countText;
+    string lastCount;
     int shadowEdge;          // 0 左 1 右 2 上 3 下
     float shadowAlpha;       // 当前显示的阴影不透明度
     float resultTimer;       // 结果文字剩余显示时间
@@ -194,6 +207,8 @@ public class TeacherPatrol : MonoBehaviour
             return;
         }
         Instance = this;
+        strike = GetComponent<TeacherStrike>();
+        if (strike == null) strike = gameObject.AddComponent<TeacherStrike>();
         cooldown = NextFirstCooldown();
         lastActive = patrolEnabled;
         BuildUI();
@@ -228,6 +243,7 @@ public class TeacherPatrol : MonoBehaviour
         {
             runEnded = true;
             AbortPatrol();
+            if (strike != null) strike.CancelAll();
         }
 
         bool active = patrolEnabled && suspendCount == 0 && !runEnded;
@@ -349,11 +365,28 @@ public class TeacherPatrol : MonoBehaviour
     void Caught()
     {
         caughtThisPatrol = true;
-        PlayerCollider pc = FindPlayerCollider();
-        if (pc != null && caughtDamage > 0) pc.TakeHit(caughtDamage, "Teacher"); // 遵守受击无敌
+        caughtCount++;
+        if (strike != null && strike.useStrike)
+        {
+            strike.Launch(caughtCount, shadowEdge); // 第 n 次被抓扔 n 个（TeacherStrike 里限制上限）
+        }
+        else
+        {
+            PlayerCollider pc = FindPlayerCollider();
+            if (pc != null && caughtDamage > 0) pc.TakeHit(caughtDamage, "Teacher"); // 旧行为，遵守受击无敌
+        }
         SetCenterText(Loc.Get("teacher.caught", caughtText), caughtTextColor);
         resultTimer = resultTextDuration;
         Raise(OnCaught);
+    }
+
+    /// <summary>调试（TeacherStrike.debugKey）：模拟一次被抓，只加次数并扔粉笔擦，不发事件、不显示文字。</summary>
+    public void DebugCatch()
+    {
+        if (runEnded) return;
+        caughtCount++;
+        if (strike != null) strike.Launch(caughtCount, UnityEngine.Random.Range(0, 4));
+        Debug.Log("[TeacherPatrol] Debug catch #" + caughtCount);
     }
 
     void Raise(Action e)
@@ -474,6 +507,25 @@ public class TeacherPatrol : MonoBehaviour
         Outline so = st.gameObject.AddComponent<Outline>();
         so.effectColor = new Color(1f, 1f, 1f, 0.55f);
         so.effectDistance = new Vector2(1.5f, -1.5f);
+
+        // 被抓次数（状态文字上方 / 下方，远离屏幕边的一侧）
+        RectTransform cr = NewRect("CaughtCount", go.transform);
+        cr.anchorMin = cr.anchorMax = a;
+        cr.pivot = a;
+        float gap = statusFontSize + 10f;
+        cr.anchoredPosition = st.anchoredPosition + new Vector2(0f, top ? -gap : gap);
+        cr.sizeDelta = new Vector2(700f, caughtCountFontSize + 8f);
+        countText = cr.gameObject.AddComponent<Text>();
+        countText.font = font;
+        countText.fontSize = caughtCountFontSize;
+        countText.alignment = statusText.alignment;
+        countText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        countText.verticalOverflow = VerticalWrapMode.Overflow;
+        countText.color = caughtCountColor;
+        countText.raycastTarget = false;
+        Outline co = cr.gameObject.AddComponent<Outline>();
+        co.effectColor = new Color(1f, 1f, 1f, 0.55f);
+        co.effectDistance = new Vector2(1.5f, -1.5f);
     }
 
     // 运行时 UI 统一用 Unity 自带字体（见 UIFont）；hudFont / fontName 已不再使用，保留字段只为兼容场景里的序列化数据
@@ -603,6 +655,17 @@ public class TeacherPatrol : MonoBehaviour
         {
             statusText.text = s;
             lastStatus = s;
+        }
+
+        if (countText != null)
+        {
+            bool show = showCaughtCount && patrolEnabled && strike != null && strike.useStrike;
+            string c = show ? Loc.Format("teacher.caught_count", caughtCount, NextStrikeCount) : "";
+            if (c != lastCount)
+            {
+                countText.text = c;
+                lastCount = c;
+            }
         }
     }
 }
