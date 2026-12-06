@@ -259,7 +259,7 @@ public class CodexPanel : MonoBehaviour
         nr.offsetMax = new Vector2(-4f, 42f);
     }
 
-    /// <summary>格子里的图：敌人 = 存下的样子（没有时画个占位圈）；模组 / 装备 = 小便利贴 + 标签；未解锁 = 问号。</summary>
+    /// <summary>格子里的图：敌人 = 存下的样子（没有时画个占位圈）；模组 / 装备 = 淡色便利贴 + 涂鸦图标；未解锁 = 问号。</summary>
     void FillIcon(Transform parent, CodexData.Entry e, bool unlocked, int questionSize)
     {
         if (!unlocked)
@@ -279,12 +279,26 @@ public class CodexPanel : MonoBehaviour
             else img.color = new Color(0.08f, 0.12f, 0.38f, 0.15f); // 还没存图：淡色方块
             return;
         }
+        // 模组 / 装备（T24）：淡色便利贴打底 + 代码画的黑色涂鸦
         Image note = parent.gameObject.AddComponent<Image>();
         note.raycastTarget = false;
-        note.color = e.mod != null && e.mod.noteColor.HasValue ? e.mod.noteColor.Value : NoteYellow;
-        Text label = SettingsPanel.MakeText(parent, "Tag", TagLabel(e), 18, TextAnchor.MiddleCenter);
-        label.horizontalOverflow = HorizontalWrapMode.Wrap;
-        Stretch(label.rectTransform, 6f);
+        note.color = NoteTint(e);
+        GameObject g = new GameObject("Doodle", typeof(RectTransform));
+        g.transform.SetParent(parent, false);
+        Stretch((RectTransform)g.transform, 6f);
+        Image doodle = g.AddComponent<Image>();
+        doodle.raycastTarget = false;
+        doodle.preserveAspect = true;
+        doodle.sprite = CodexIcons.Get(e.mod);
+    }
+
+    /// <summary>模组图标底色：便利贴颜色冲淡一半，让黑线更清楚。</summary>
+    static Color NoteTint(CodexData.Entry e)
+    {
+        Color c = e.mod != null && e.mod.noteColor.HasValue ? e.mod.noteColor.Value : NoteYellow;
+        c = Color.Lerp(Color.white, c, 0.5f);
+        c.a = 1f;
+        return c;
     }
 
     static string TagLabel(CodexData.Entry e)
@@ -324,7 +338,10 @@ public class CodexPanel : MonoBehaviour
         }
         else if (unlocked)
         {
-            detailIconBg.color = e.mod != null && e.mod.noteColor.HasValue ? e.mod.noteColor.Value : NoteYellow;
+            detailIconBg.color = NoteTint(e);
+            detailIcon.sprite = CodexIcons.Get(e.mod);
+            detailIcon.enabled = detailIcon.sprite != null;
+            detailIcon.color = Color.white;
         }
 
         if (!unlocked)
