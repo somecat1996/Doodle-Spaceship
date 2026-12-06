@@ -106,6 +106,14 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     /// </summary>
     protected virtual bool AcceptBodyHit(ref BossHitInfo hit) { return true; }
 
+    /// <summary>调试面板（T19）：直接设置本体血量（不触发受伤表现；≤ 0 时按击败处理）。</summary>
+    public void DebugSetBodyHealth(int value)
+    {
+        if (IsDead) return;
+        BodyHealth = Mathf.Clamp(value, 0, MaxBodyHealth);
+        if (BodyHealth <= 0) Die();
+    }
+
     protected void InitBodyHealth(int max)
     {
         MaxBodyHealth = Mathf.Max(1, max);

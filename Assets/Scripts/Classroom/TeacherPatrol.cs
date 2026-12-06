@@ -401,6 +401,21 @@ public class TeacherPatrol : MonoBehaviour
         Raise(OnCaught);
     }
 
+    /// <summary>调试面板（T19）：模拟被抓并扔 strikes 个粉笔擦（1~5，不改变被抓次数的规则上限）。</summary>
+    public void DebugCatchStrikes(int strikes)
+    {
+        if (runEnded) return;
+        caughtCount++;
+        if (strike != null) strike.Launch(Mathf.Clamp(strikes, 1, Mathf.Max(1, strike.maxStrikes)), UnityEngine.Random.Range(0, 4));
+    }
+
+    /// <summary>调试面板（T19）：老师现在就开始巡视（预警 → 张望）；挂起或已在巡视时无效。</summary>
+    public void DebugLookNow()
+    {
+        if (runEnded || phase != Phase.Idle || IsSuspended) return;
+        StartWarning();
+    }
+
     /// <summary>调试（TeacherStrike.debugKey）：模拟一次被抓，只加次数并扔粉笔擦，不发事件、不显示文字。</summary>
     public void DebugCatch()
     {

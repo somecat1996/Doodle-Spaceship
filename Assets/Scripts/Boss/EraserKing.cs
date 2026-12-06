@@ -349,6 +349,14 @@ public class EraserKing : PageBoss
 
     // ===================== 冲刺撞墙 =====================
 
+    /// <summary>调试面板（T19）：立即开始蓄力冲刺（正在冲刺 / 发晕时无效）。</summary>
+    public void DebugDashNow()
+    {
+        if (dashState != DashState.None || entering) return;
+        dashState = DashState.Windup;
+        dashTimer = 0f;
+    }
+
     /// <summary>冲刺状态机；返回 true 表示这一帧由冲刺接管移动（不走横扫）。</summary>
     bool UpdateDash(float dt)
     {

@@ -539,6 +539,73 @@ public class RunManager : MonoBehaviour
         ApplyLoadout();
     }
 
+    // ---------------- 调试面板（T19）----------------
+
+    /// <summary>调试：立即升一级（和 F3 相同）。</summary>
+    public void DebugGainLevel() { GainLevel(); }
+
+    /// <summary>调试：直接获得 / 叠一层模组（不发 OnModPicked，不计入图鉴）。装备卡不推进装备槽进度。</summary>
+    public void DebugApplyMod(RunMod mod)
+    {
+        if (mod == null) return;
+        int step = Stats.loadoutStep;
+        bool loadoutCard = !string.IsNullOrEmpty(mod.slotLabel);
+        mod.Apply(Stats);
+        if (loadoutCard) Stats.loadoutStep = step;
+        ApplyInkStats();
+        ApplyHealth();
+        ApplyLoadout();
+    }
+
+    /// <summary>
+    /// 调试：移除一层模组。模组的效果没法单独撤销，所以用一份新的 RunStats 按获得顺序重放其余模组
+    /// （不回血；装备槽进度、待选超级模组次数保留）。找不到定义的 id 只保留层数。
+    /// </summary>
+    public void DebugRemoveMod(string id)
+    {
+        RunStats old = Stats;
+        if (string.IsNullOrEmpty(id) || old.GetStacks(id) <= 0) return;
+        RunStats s = new RunStats();
+        foreach (string tid in old.TakenIds)
+        {
+            int k = old.GetStacks(tid) - (tid == id ? 1 : 0);
+            RunMod m = DebugFindMod(tid);
+            for (int i = 0; i < k; i++)
+            {
+                if (m != null) m.Apply(s);
+                else s.AddStack(tid);
+            }
+        }
+        s.pendingHeal = 0;
+        s.pendingSuperPicks = old.pendingSuperPicks;
+        s.loadoutStep = old.loadoutStep;
+        Stats = s;
+        ApplyInkStats();
+        ApplyHealth();
+        ApplyLoadout();
+    }
+
+    /// <summary>调试：按 id 找模组定义（普通、超级、装备卡）。</summary>
+    public RunMod DebugFindMod(string id)
+    {
+        foreach (RunMod m in DebugAllMods()) if (m.id == id) return m;
+        return null;
+    }
+
+    /// <summary>调试面板列出的全部模组：普通、超级、笔、文具、机身。</summary>
+    public List<RunMod> DebugAllMods()
+    {
+        List<RunMod> list = new List<RunMod>();
+        list.AddRange(RunModLibrary.All);
+        list.AddRange(RunSuperMods.All);
+        LoadoutTuning t = new LoadoutTuning();
+        t.offerPencil = true;
+        list.AddRange(RunLoadout.Options(LoadoutSlot.Pen, t, null));
+        list.AddRange(RunLoadout.Options(LoadoutSlot.Tool, t, new[] { "Bait", "Shield", "Invensible" }));
+        list.AddRange(RunLoadout.Options(LoadoutSlot.Hull, loadout, null));
+        return list;
+    }
+
     /// <summary>课间（Desk Mate）：额外给 n 次选卡（不涨等级），时间恢复后按普通升级弹出。</summary>
     public void GrantBonusChoices(int n)
     {

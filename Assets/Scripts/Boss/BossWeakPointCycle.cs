@@ -183,6 +183,9 @@ public class BossWeakPointCycle : MonoBehaviour
         }
     }
 
+    /// <summary>调试面板（T19）：立即请求露出弱点（和 F10 相同）。</summary>
+    public void DebugExpose() { OnExposeRequested(boss, BossExposeReason.Forced); }
+
     void UpdatePresent(float dt)
     {
         if (cooldown > 0f) cooldown -= dt;
