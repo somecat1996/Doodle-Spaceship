@@ -36,6 +36,16 @@ public class SmokeEditModeTests
         if (err != null) Assert.Fail(err);
     }
 
+    /// <summary>§22 §29 §30（T27）：语言、设置、新手引导进度存档往返一致。</summary>
+    [Test]
+    public void S29_SettingsLanguageTutorial_RoundTrip()
+    {
+        Type t = Type.GetType("AcceptanceScenarios, Assembly-CSharp");
+        Assert.IsNotNull(t, "AcceptanceScenarios not found");
+        string err = (string)t.GetMethod("CheckSettingsRoundTrip").Invoke(null, new object[] { Path.Combine(Path.GetTempPath(), "DoodleSmoke", "SettingsRoundTrip") });
+        if (err != null) Assert.Fail(err);
+    }
+
     /// <summary>代码里按序号加载场景：0 = Menu（MenuController 返回、GameController.Stop），1 = Main（开始游戏、Restart）。</summary>
     [Test]
     public void BuildScenes_MenuIs0_MainIs1()

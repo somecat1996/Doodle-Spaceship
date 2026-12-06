@@ -392,6 +392,9 @@ public class GameController : MonoBehaviour
         ink.SetInkStats(maxInk, inkRegen, true);
     }
 
+    /// <summary>本局当前金币（开局读到的 + 本局赚的；测试用）。</summary>
+    public int Wallet { get { return wallet; } }
+
     public void AddMoney(int n)
     {
         wallet += n;
