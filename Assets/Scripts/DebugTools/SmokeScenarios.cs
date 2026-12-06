@@ -21,9 +21,9 @@ public static class SmokeScenarios
     /// <summary>进度日志（测试结束时打印）。</summary>
     public static readonly List<string> Notes = new List<string>();
 
-    static bool invincible = true;
-    static bool autoPick = true;
-    static bool speedUp = true;
+    internal static bool invincible = true;
+    internal static bool autoPick = true;
+    internal static bool speedUp = true;
     static int intermissionPicks;
 
     // ================= 公共准备 =================
@@ -46,19 +46,19 @@ public static class SmokeScenarios
         SaveSystem.Reload();
     }
 
-    static void Fail(string msg)
+    internal static void Fail(string msg)
     {
         Failures.Add(msg);
         Debug.LogWarning("[Smoke] FAIL: " + msg);
     }
 
-    static void Note(string msg)
+    internal static void Note(string msg)
     {
         Notes.Add(Time.realtimeSinceStartup.ToString("0.0") + "s " + msg);
         Debug.Log("[Smoke] " + msg);
     }
 
-    static IEnumerator Load(string scene)
+    internal static IEnumerator Load(string scene)
     {
         Time.timeScale = 1f;
         AsyncOperation op = SceneManager.LoadSceneAsync(scene);
@@ -69,7 +69,7 @@ public static class SmokeScenarios
     }
 
     /// <summary>每帧的自动操作：无敌、自动选卡、课间自动选、加速。</summary>
-    static void Tick()
+    internal static void Tick()
     {
         if (invincible)
         {
@@ -99,7 +99,7 @@ public static class SmokeScenarios
     }
 
     /// <summary>等 seconds 秒游戏时间，或 until 成立；超过 realTimeout 秒真实时间算失败（failOnTimeout）。</summary>
-    static IEnumerator Wait(float seconds, Func<bool> until = null, float realTimeout = 60f, string what = null, bool failOnTimeout = true)
+    internal static IEnumerator Wait(float seconds, Func<bool> until = null, float realTimeout = 60f, string what = null, bool failOnTimeout = true)
     {
         float t = 0f;
         float start = Time.realtimeSinceStartup;
@@ -118,7 +118,7 @@ public static class SmokeScenarios
         }
     }
 
-    static IEnumerator WaitReal(float seconds)
+    internal static IEnumerator WaitReal(float seconds)
     {
         float end = Time.realtimeSinceStartup + seconds;
         while (Time.realtimeSinceStartup < end) { Tick(); yield return null; }
@@ -126,7 +126,7 @@ public static class SmokeScenarios
 
     static readonly List<BasicEnemy> enemyBuf = new List<BasicEnemy>();
 
-    static List<BasicEnemy> Enemies()
+    internal static List<BasicEnemy> Enemies()
     {
         TargetService.CopyEnemies(enemyBuf);
         List<BasicEnemy> list = new List<BasicEnemy>();
@@ -134,7 +134,7 @@ public static class SmokeScenarios
         return list;
     }
 
-    static GameObject SpawnNoDrop(GameObject prefab, Vector2 at)
+    internal static GameObject SpawnNoDrop(GameObject prefab, Vector2 at)
     {
         GameObject go = UnityEngine.Object.Instantiate(prefab, at, Quaternion.identity);
         Enemy e = go.GetComponent<Enemy>();
@@ -142,7 +142,7 @@ public static class SmokeScenarios
         return go;
     }
 
-    static void ResetFlags()
+    internal static void ResetFlags()
     {
         invincible = true;
         autoPick = true;

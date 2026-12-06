@@ -1,0 +1,538 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 自动验收场景（T27）：把 ACCEPTANCE 里"能用规则判定"的条目写成检查，由 Assets/Tests 下的测试反射调用。
+/// 和 SmokeScenarios 共用工具（加载场景、等待、无敌、自动选卡、失败记录），失败写进 SmokeScenarios.Failures。
+/// 每个场景对应 ACCEPTANCE 的哪几节写在注释里；测试名也带节号。
+/// </summary>
+public static class AcceptanceScenarios
+{
+    static void Fail(string msg) { SmokeScenarios.Fail(msg); }
+    static void Note(string msg) { SmokeScenarios.Note(msg); }
+    static IEnumerator Wait(float s, Func<bool> until = null, float real = 60f, string what = null, bool failOnTimeout = true)
+    {
+        return SmokeScenarios.Wait(s, until, real, what, failOnTimeout);
+    }
+
+    static void Check(bool ok, string msg) { if (!ok) Fail(msg); }
+
+    static IEnumerator ToBoss(int pageIndex)
+    {
+        PageDirector pd = PageDirector.Instance;
+        yield return Wait(0f, () => pd.Phase == PageDirector.PagePhase.Normal, 30f, "normal phase");
+        pd.JumpToPageBoss(pageIndex);
+        yield return Wait(0f, () => pd.Phase == PageDirector.PagePhase.Boss && pd.CurrentBoss != null, 30f, "boss of page " + (pageIndex + 1));
+        PageBoss b = pd.CurrentBoss;
+        if (b == null) yield break;
+        BossWeakPointCycle c = b.GetComponent<BossWeakPointCycle>();
+        yield return Wait(0f, () => c == null || c.Current == BossWeakPointCycle.State.Present, 20f, "boss present");
+        yield return Wait(2.5f); // 入场演出结束
+    }
+
+    static GameObject Prefab(string nameContains)
+    {
+        GameController gc = TargetService.GameController;
+        if (gc == null) return null;
+        foreach (GameObject p in gc.enemyList)
+            if (p != null && p.name.IndexOf(nameContains, StringComparison.OrdinalIgnoreCase) >= 0) return p;
+        return null;
+    }
+
+    static BossHitInfo Hit(int dmg, BossDamageSource src, Vector2 at)
+    {
+        return new BossHitInfo(dmg, src, null, Vector2.zero, at);
+    }
+
+    // ================= §20 Boss 伤害模型 =================
+
+    /// <summary>§20：本体伤害 = round(原始 × 0.1)、最少 1；部位按原始伤害；打部位本体血不变。</summary>
+    public static IEnumerator BossDamageModel()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        yield return ToBoss(1);
+        Inkling ink = PageDirector.Instance.CurrentBoss as Inkling;
+        if (ink == null) { Fail("Page 2 boss is not Inkling"); yield break; }
+        int body = ink.BodyHealth;
+        int got = ink.TakeBossHit(Hit(5, BossDamageSource.Loop, ink.transform.position));
+        Check(got == ink.ScaleBodyDamage(5) && ink.BodyHealth == body - got, "§20 body hit 5 -> applied " + got + ", body " + body + " -> " + ink.BodyHealth);
+        Check(ink.ScaleBodyDamage(1) == 1 && ink.ScaleBodyDamage(14) == 1, "§20 body damage 1..14 should all be 1 at x0.1 (got " + ink.ScaleBodyDamage(1) + "/" + ink.ScaleBodyDamage(14) + ")");
+        body = ink.BodyHealth;
+        InklingTentacle t = null;
+        foreach (InklingTentacle x in ink.Tentacles) if (x != null && x.CanBeHit) { t = x; break; }
+        if (t == null) Fail("§20 no hittable tentacle");
+        else
+        {
+            int th = t.Health;
+            int applied = t.TakeBossHit(Hit(2, BossDamageSource.Loop, t.transform.position));
+            Check(applied == 2 && t.Health == th - 2, "§20 tentacle hit 2 -> applied " + applied + ", hp " + th + " -> " + t.Health);
+            Check(ink.BodyHealth == body, "§20 hitting a tentacle changed body health " + body + " -> " + ink.BodyHealth);
+        }
+        Note("BossDamageModel done");
+    }
+
+    // ================= §25 / §27 弱点 =================
+
+    /// <summary>§25 §27：圈中扣 25%、圈空 / 超时不扣；离场期间本体打不到；暂停时弱点倒计时停住；圈中后机会立即用掉。</summary>
+    public static IEnumerator WeakPointRules()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        yield return ToBoss(0);
+        PageBoss boss = PageDirector.Instance.CurrentBoss;
+        BossWeakPointCycle c = boss != null ? boss.GetComponent<BossWeakPointCycle>() : null;
+        if (c == null) { Fail("No boss / cycle"); yield break; }
+        GameController gc = TargetService.GameController;
+
+        // 圈中
+        int before = boss.BodyHealth;
+        int expect = boss.WeakPointDamage;
+        Check(expect == Mathf.RoundToInt(boss.MaxBodyHealth * 0.25f) || expect == Mathf.CeilToInt(boss.MaxBodyHealth * 0.25f) || expect == Mathf.FloorToInt(boss.MaxBodyHealth * 0.25f),
+              "§25 weak point damage " + expect + " is not ~25% of " + boss.MaxBodyHealth);
+        c.DebugExpose();
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 10f, "away");
+        Check(!boss.CanBeHit, "§25 boss can be hit while away");
+        Check(boss.TakeBossHit(Hit(5, BossDamageSource.Bullet, boss.transform.position)) == 0, "§25 body took damage while away");
+        BossWeakPoint wp = UnityEngine.Object.FindAnyObjectByType<BossWeakPoint>();
+        if (wp == null) Fail("§25 no weak point while away");
+        else
+        {
+            // 子弹打弱点无效
+            int bh = boss.BodyHealth;
+            wp.TakeBossHit(Hit(3, BossDamageSource.Bullet, wp.transform.position));
+            Check(boss.BodyHealth == bh, "§25 bullet damaged the weak point");
+            wp.TakeBossHit(Hit(0, BossDamageSource.Loop, wp.transform.position));
+            CombatEvents.RaiseLoopClosed(new List<Vector2>(), new List<BasicEnemy>());
+            Check(boss.BodyHealth == before - expect, "§25 weak point hit: body " + before + " -> " + boss.BodyHealth + " (expected -" + expect + ")");
+            // §27 圈中后机会立即用掉：再圈一次不扣血
+            int after = boss.BodyHealth;
+            if (wp != null) wp.TakeBossHit(Hit(0, BossDamageSource.Loop, wp.transform.position));
+            Check(boss.BodyHealth == after, "§27 second loop on the same weak point damaged the boss again");
+            Check(c.Current != BossWeakPointCycle.State.Away, "§27 cycle still Away right after the weak point was hit");
+        }
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 20f, "back after hit");
+
+        // 圈空
+        before = boss.BodyHealth;
+        c.DebugExpose();
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 10f, "away (miss)");
+        Rect a = EnemyDropIn.PlayArea();
+        CombatEvents.RaiseLoopClosed(new List<Vector2> { new Vector2(a.xMin, a.yMin), new Vector2(a.xMin + 0.4f, a.yMin), new Vector2(a.xMin + 0.4f, a.yMin + 0.4f) }, new List<BasicEnemy>());
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 20f, "back after miss");
+        Check(boss.BodyHealth == before, "§25 missed loop changed body health " + before + " -> " + boss.BodyHealth);
+
+        // 超时 + 暂停时计时停住
+        before = boss.BodyHealth;
+        c.DebugExpose();
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 10f, "away (timeout)");
+        gc.Pause();
+        float dur = boss.weakPoint != null ? boss.weakPoint.weakPointDuration : 4f;
+        yield return SmokeScenarios.WaitReal(dur + 1f);
+        Check(c.Current == BossWeakPointCycle.State.Away, "§25 weak point timed out while paused (state " + c.Current + ")");
+        gc.Pause();
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "back after timeout");
+        Check(boss.BodyHealth == before, "§25 timeout changed body health " + before + " -> " + boss.BodyHealth);
+        Note("WeakPointRules done");
+    }
+
+    // ================= §40 墨水瓶 =================
+
+    /// <summary>§40：第一阶段不断触手不露出弱点；断一根立刻露出；每档弹幕量（颗 / 秒）不下降。</summary>
+    public static IEnumerator InklingRules()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        yield return ToBoss(1);
+        Inkling ink = PageDirector.Instance.CurrentBoss as Inkling;
+        if (ink == null) { Fail("Page 2 boss is not Inkling"); yield break; }
+        BossWeakPointCycle c = ink.GetComponent<BossWeakPointCycle>();
+
+        // 弹幕量表
+        float prev = -1f;
+        int n = ink.tentacleCount;
+        for (int broken = 0; broken <= n; broken++)
+        {
+            InklingRageStep r = ink.rageByBroken[Mathf.Clamp(broken, 0, ink.rageByBroken.Length - 1)];
+            float perSec = 0f;
+            int alive = n - broken;
+            if (alive > 0) perSec += alive * r.bulletsPerShot / Mathf.Max(0.01f, ink.shootInterval * r.shootIntervalMult);
+            if (r.bodyVolleyInterval > 0f) perSec += r.bodyVolleyCount / r.bodyVolleyInterval;
+            Note("Inkling broken " + broken + ": " + perSec.ToString("0.00") + " bullets/s");
+            Check(perSec + 1e-3f >= prev, "§40 Inkling bullets/s dropped at " + broken + " broken (" + prev.ToString("0.00") + " -> " + perSec.ToString("0.00") + ")");
+            prev = perSec;
+        }
+
+        // 不断触手：25 秒游戏时间不露出（兜底露出间隔默认 20 秒）
+        bool left = false;
+        yield return Wait(25f, () => { if (c.Current != BossWeakPointCycle.State.Present) left = true; return left; }, 40f, null, false);
+        Check(!left, "§40 Inkling exposed its weak point in phase one without a broken tentacle");
+
+        // 只打伤不打断：不露出
+        InklingTentacle t = null;
+        foreach (InklingTentacle x in ink.Tentacles) if (x != null && x.CanBeHit) { t = x; break; }
+        if (t != null && t.Health > 1)
+        {
+            t.TakeBossHit(Hit(1, BossDamageSource.Bullet, t.transform.position));
+            yield return Wait(1f);
+            Check(c.Current == BossWeakPointCycle.State.Present, "§40 damaging (not breaking) a tentacle exposed the weak point");
+        }
+        // 断一根：立刻露出
+        if (t != null)
+        {
+            t.DebugBreak();
+            yield return Wait(0f, () => c.Current != BossWeakPointCycle.State.Present, 2f, "§40 expose right after a tentacle broke");
+        }
+        Note("InklingRules done");
+    }
+
+    // ================= §40 / §43 橡皮王 =================
+
+    /// <summary>§40 §43：不打不冲刺；打 8 次后冲刺撞墙；弱点流程中挨打不计数、离场清零。</summary>
+    public static IEnumerator EraserKingDash()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        yield return ToBoss(0);
+        EraserKing ek = PageDirector.Instance.CurrentBoss as EraserKing;
+        if (ek == null) { Fail("Page 1 boss is not EraserKing"); yield break; }
+        BossWeakPointCycle c = ek.GetComponent<BossWeakPointCycle>();
+
+        // 不打它：不冲刺（它召唤的小怪的子弹也会计数，见设计点 77，所以只要没攒满就不应冲刺）
+        bool dashed = false;
+        int need0 = Mathf.Max(1, ek.dashHitsToTrigger);
+        yield return Wait(15f, () => { if (ek.Stunned && ek.HitsSinceDash < need0) dashed = true; return dashed; }, 30f, null, false);
+        Note("EraserKing hits counted from its own minions in 15 s: " + ek.HitsSinceDash);
+        Check(!dashed, "§40 EraserKing dashed without enough hits");
+        // 清掉召唤的小怪，后面的计数只来自测试
+        foreach (BasicEnemy m in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(m.gameObject);
+        foreach (BasicBullet b in UnityEngine.Object.FindObjectsByType<BasicBullet>(FindObjectsSortMode.None)) if (b != null && b.isActiveAndEnabled) b.Die();
+        TargetService.GameController.SpawningEnabled = false;
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present && !ek.Stunned, 20f, "eraser idle");
+
+        // 弱点流程中挨打不计数
+        c.DebugExpose();
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.LeaveWarning, 5f, "leave warning");
+        for (int i = 0; i < 3; i++) ek.TakeBossHit(Hit(1, BossDamageSource.Loop, ek.transform.position));
+        Check(ek.HitsSinceDash == 0, "§43 hits during the leave warning counted toward the dash (" + ek.HitsSinceDash + ")");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "back");
+        Check(ek.HitsSinceDash == 0, "§43 dash counter not reset after returning (" + ek.HitsSinceDash + ")");
+        yield return Wait(1.5f);
+
+        // 打 8 次 → 冲刺撞墙（发晕或直接开始弱点流程）
+        int need = Mathf.Max(1, ek.dashHitsToTrigger);
+        for (int i = 0; i < need - 1; i++) ek.TakeBossHit(Hit(1, BossDamageSource.Loop, ek.transform.position));
+        Check(ek.HitsSinceDash == need - 1, "§40 hit counter " + ek.HitsSinceDash + " after " + (need - 1) + " hits");
+        yield return Wait(2f);
+        Check(!ek.Stunned && c.Current == BossWeakPointCycle.State.Present, "§40 dashed before reaching " + need + " hits");
+        ek.TakeBossHit(Hit(1, BossDamageSource.Loop, ek.transform.position));
+        yield return Wait(0f, () => ek.Stunned || c.Current != BossWeakPointCycle.State.Present, 12f, "§40 dash -> wall stun after " + need + " hits");
+        Note("EraserKingDash done");
+    }
+
+    // ================= §23 / §27 老师 =================
+
+    /// <summary>§23 §27：第 n 次被抓扔 min(n, 5) 个；跳 Boss 时老师挂起、空中的板擦取消。</summary>
+    public static IEnumerator TeacherStrikes()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        TeacherPatrol tp = TeacherPatrol.Instance;
+        TeacherStrike ts = tp != null ? tp.GetComponent<TeacherStrike>() : null;
+        if (ts == null) ts = UnityEngine.Object.FindAnyObjectByType<TeacherStrike>();
+        if (tp == null || ts == null) { Fail("No TeacherPatrol / TeacherStrike"); yield break; }
+        yield return Wait(1f);
+        for (int n = 1; n <= 6; n++)
+        {
+            int before = tp.CaughtCount;
+            tp.DebugCatch();
+            Check(tp.CaughtCount == before + 1, "§23 caught count did not increase");
+            int expect = Mathf.Min(before + 1, ts.maxStrikes);
+            Check(ts.ActiveCount == expect, "§23 catch #" + (before + 1) + " launched " + ts.ActiveCount + " erasers (expected " + expect + ")");
+            yield return Wait(0f, () => ts.ActiveCount == 0, 15f, "erasers land after catch #" + (before + 1));
+            yield return Wait(0.3f);
+        }
+        Check(tp.NextStrikeCount == ts.maxStrikes, "§23 next strike count " + tp.NextStrikeCount + " after 6 catches");
+
+        tp.DebugCatch();
+        Check(ts.ActiveCount > 0, "§27 no eraser in the air before jumping to the boss");
+        PageDirector.Instance.JumpToPageBoss(0);
+        yield return Wait(0.5f);
+        Check(tp.IsSuspended, "§27 teacher not suspended after jumping to the boss");
+        Check(ts.ActiveCount == 0, "§27 erasers still in the air after jumping to the boss (" + ts.ActiveCount + ")");
+        Note("TeacherStrikes done");
+    }
+
+    // ================= §28 倒戈 =================
+
+    /// <summary>§28：画圈同时倒戈最多 4 个；结束时墨水爆开消失；消失的倒戈敌人不给金币。</summary>
+    public static IEnumerator AllyRules()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        RunManager rm = RunManager.Instance;
+        if (gc == null || rm == null) { Fail("No GameController / RunManager"); yield break; }
+        gc.SpawningEnabled = false;
+        foreach (string id in new[] { RunModLibrary.LoopPractice, RunModLibrary.GraffitiTurn })
+        {
+            RunMod m = rm.DebugFindMod(id);
+            if (m == null) Fail("Mod not found: " + id); else rm.DebugApplyMod(m);
+        }
+        yield return SmokeScenarios.WaitReal(0.3f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+
+        GameObject prefab = Prefab("BallShooter") ?? gc.enemyList[0];
+        Rect a = EnemyDropIn.PlayArea();
+        List<BasicEnemy> spawned = new List<BasicEnemy>();
+        // 7 只，彼此相距大于爆开半径（1.3），爆开打不到别人
+        for (int i = 0; i < 7; i++)
+        {
+            Vector2 p = new Vector2(Mathf.Lerp(a.xMin + 0.5f, a.xMax - 0.5f, (i + 0.5f) / 7f), a.yMax - 0.6f);
+            GameObject go = SmokeScenarios.SpawnNoDrop(prefab, p);
+            BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+            if (e != null) { e.health = 99; spawned.Add(e); }
+        }
+        yield return Wait(0.5f);
+        int cap = rm.Stats.flipCap;
+        CombatEvents.RaiseLoopClosed(new List<Vector2> { new Vector2(a.xMin, a.yMin), new Vector2(a.xMax, a.yMin), new Vector2(a.xMax, a.yMax), new Vector2(a.xMin, a.yMax) }, new List<BasicEnemy>(spawned));
+        yield return null;
+        int allies = 0;
+        foreach (BasicEnemy e in spawned) if (e != null && e.IsAlly) allies++;
+        Check(allies == Mathf.Min(cap, spawned.Count), "§28 one loop turned " + allies + " enemies (cap " + cap + ")");
+        int wallet = gc.Wallet;
+        float dur = rm.Stats.flipDuration;
+        yield return Wait(dur + 1.5f);
+        int still = 0, alive = 0;
+        foreach (BasicEnemy e in spawned)
+        {
+            if (e == null || e.IsDead) continue;
+            alive++;
+            if (e.IsAlly) still++;
+        }
+        Check(still == 0, "§28 " + still + " allies still turned after " + (dur + 1.5f) + "s");
+        Check(alive == spawned.Count - allies, "§28 turned enemies should burst and vanish: alive " + alive + ", expected " + (spawned.Count - allies));
+        Check(gc.Wallet == wallet, "§28 vanished allies gave coins (" + wallet + " -> " + gc.Wallet + ")");
+        gc.SpawningEnabled = true;
+        Note("AllyRules done");
+    }
+
+    // ================= §38 射手不伤自己 =================
+
+    /// <summary>§38：课本骑士和其他射手连续开火不伤自己。</summary>
+    public static IEnumerator ShootersDontHitThemselves()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        if (gc == null) { Fail("No GameController"); yield break; }
+        gc.SpawningEnabled = false;
+        yield return Wait(0.5f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        Rect a = EnemyDropIn.PlayArea();
+        if (TeacherPatrol.Instance != null) TeacherPatrol.Instance.SetEnabled(false); // 板擦会砸敌人，排除干扰
+        // 每种射手单独测（同时放几只会互相误伤，那是正常规则）：飞船正下方，开火 8 秒
+        string[] names = { "BookKnight", "BallShooter", "SpreadShooter", "Prism", "Calculator", "WhiteOut" };
+        foreach (string n in names)
+        {
+            GameObject prefab = Prefab(n);
+            if (prefab == null) { Note("No prefab for " + n); continue; }
+            foreach (BasicEnemy old in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(old.gameObject);
+            yield return null;
+            // 上一只射出、还在飞的子弹会误伤新生成的这只（敌人子弹打敌人是正常规则），先清掉
+            foreach (BasicBullet b in UnityEngine.Object.FindObjectsByType<BasicBullet>(FindObjectsSortMode.None)) if (b != null && b.isActiveAndEnabled) b.Die();
+            yield return null;
+            GameObject go = SmokeScenarios.SpawnNoDrop(prefab, new Vector2(a.center.x, a.yMax - 1f));
+            BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+            if (e == null) { Fail("§38 cannot spawn " + n); continue; }
+            int hp = e.health;
+            int lastHp = hp; Vector3 lastPos = e.transform.position;
+            float tt = 0f;
+            while (tt < 8f && e != null && !e.IsDead)
+            {
+                SmokeScenarios.Tick();
+                if (e.health != lastHp) { Note("DIAG " + prefab.name + " hp " + lastHp + " -> " + e.health + " at t=" + tt.ToString("0.00") + " pos " + e.transform.position); lastHp = e.health; }
+                lastPos = e.transform.position;
+                yield return null;
+                tt += Time.deltaTime;
+            }
+            if (e == null || e.IsDead) Note("DIAG " + prefab.name + " gone at t=" + tt.ToString("0.00") + " last pos " + lastPos + " hp " + lastHp);
+            if (e == null || e.IsDead) Fail("§38 " + prefab.name + " died while shooting alone at an invincible player");
+            else Check(e.health == hp, "§38 " + prefab.name + " lost health from its own bullets (" + hp + " -> " + e.health + ")");
+            if (e != null) UnityEngine.Object.Destroy(e.gameObject);
+        }
+        gc.SpawningEnabled = true;
+        Note("Shooters done");
+    }
+
+    // ================= §24 / §39 入场 =================
+
+    /// <summary>§24 §39：入场期间 IsDropping、不在目标列表里、不受伤；入场结束后正常。</summary>
+    public static IEnumerator DropInRules()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        if (gc == null) { Fail("No GameController"); yield break; }
+        gc.SpawningEnabled = false;
+        yield return Wait(0.5f);
+        GameObject prefab = Prefab("BallShooter") ?? gc.enemyList[0];
+        Vector2 land = EnemyDropIn.PickLanding(null);
+        GameObject go = EnemyDropIn.Spawn(prefab, land + Vector2.up * 10f, land);
+        BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+        if (e == null) { Fail("§24 drop-in spawn failed"); yield break; }
+        yield return null;
+        Check(e.IsDropping, "§24 enemy is not dropping right after spawn");
+        List<BasicEnemy> buf = new List<BasicEnemy>();
+        TargetService.CopyEnemies(buf);
+        Check(!buf.Contains(e), "§24 dropping enemy is in TargetService");
+        int h = e.health;
+        CombatEvents.RaiseLoopClosed(new List<Vector2>(), new List<BasicEnemy>());
+        yield return Wait(0f, () => e == null || !e.IsDropping, 10f, "§24 drop-in finishes");
+        if (e == null) { Fail("§24 enemy vanished during drop-in"); yield break; }
+        Check(e.health == h, "§24 enemy lost health during drop-in");
+        yield return null;
+        TargetService.CopyEnemies(buf);
+        Check(buf.Contains(e), "§24 landed enemy is not in TargetService");
+        foreach (SpriteRenderer sr in e.GetComponentsInChildren<SpriteRenderer>())
+            if (sr.enabled && sr.color.a < 0.99f && sr.gameObject.name.IndexOf("Shadow", StringComparison.OrdinalIgnoreCase) < 0)
+                Note("Note: " + sr.name + " alpha " + sr.color.a.ToString("0.00") + " after drop-in");
+        Check(Mathf.Abs(e.transform.localScale.x - prefab.transform.localScale.x) < 0.02f, "§39 scale not restored after drop-in (" + e.transform.localScale.x + ")");
+        gc.SpawningEnabled = true;
+        Note("DropInRules done");
+    }
+
+    // ================= §21 / §27 金币 =================
+
+    /// <summary>§21 §27：暂停退出 / 重开时把本局金币存下，且只结算一次。</summary>
+    public static IEnumerator CoinsSettleOnce()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        if (gc == null) { Fail("No GameController"); yield break; }
+        int start = SaveSystem.Coins;
+        gc.AddMoney(37);
+        gc.Pause();
+        gc.Back(); // 暂停菜单 → 返回菜单
+        yield return SmokeScenarios.WaitReal(1.5f);
+        SaveSystem.Reload();
+        Check(SaveSystem.Coins == start + 37, "§21 pause -> back saved " + SaveSystem.Coins + " coins (expected " + (start + 37) + ")");
+
+        yield return SmokeScenarios.Load("Main");
+        gc = TargetService.GameController;
+        gc.AddMoney(5);
+        gc.End(); // 结算
+        yield return SmokeScenarios.WaitReal(0.5f);
+        gc.Restart(); // 结算后再重开：不能再加一次
+        yield return SmokeScenarios.WaitReal(1.5f);
+        SaveSystem.Reload();
+        Check(SaveSystem.Coins == start + 42, "§21 end -> restart saved " + SaveSystem.Coins + " coins (expected " + (start + 42) + ")");
+        Note("CoinsSettleOnce done");
+    }
+
+    // ================= §21 兜底卡 =================
+
+    /// <summary>§21：普通模组全部拿满后，升级仍弹三选一，且都是兜底卡；选"午饭钱"金币 +20。</summary>
+    public static IEnumerator FallbackCards()
+    {
+        SmokeScenarios.ResetFlags();
+        SmokeScenarios.autoPick = false;
+        yield return SmokeScenarios.Load("Main");
+        RunManager rm = RunManager.Instance;
+        GameController gc = TargetService.GameController;
+        if (rm == null || gc == null) { Fail("No RunManager"); yield break; }
+        // 先把装备槽选完
+        RunUI ui = UnityEngine.Object.FindAnyObjectByType<RunUI>();
+        for (int i = 0; i < 6; i++)
+        {
+            rm.DebugGainLevel();
+            yield return SmokeScenarios.WaitReal(0.2f);
+            ui = UnityEngine.Object.FindAnyObjectByType<RunUI>();
+            for (int k = 0; k < 10 && rm.IsChoosing; k++) { if (ui != null) ui.PickIndex(0); yield return SmokeScenarios.WaitReal(0.1f); }
+        }
+        foreach (RunMod m in rm.DebugAllMods())
+        {
+            if (m == null || !string.IsNullOrEmpty(m.slotLabel) || m.id.StartsWith("fallback_")) continue;
+            if (RunSuperModsContains(m.id)) continue;
+            for (int s = 0; s < Mathf.Max(1, m.maxStacks); s++) rm.DebugApplyMod(m);
+        }
+        List<RunMod> draw = RunModLibrary.Draw(rm.Stats, 3, new System.Random(1));
+        Check(draw.Count == 0, "§21 normal mods still drawable after maxing all (" + draw.Count + ")");
+        RunFallbackCards.FillUp(draw, 3, rm.fallbackCards);
+        Check(draw.Count == 3, "§21 fallback fill gave " + draw.Count + " cards");
+        foreach (RunMod m in draw) Check(m != null && m.id.StartsWith("fallback_"), "§21 non-fallback card " + (m != null ? m.id : "null"));
+        Note("FallbackCards done");
+        SmokeScenarios.autoPick = true;
+        yield return null;
+    }
+
+    static bool RunSuperModsContains(string id)
+    {
+        foreach (RunMod m in RunSuperMods.All) if (m.id == id) return true;
+        return false;
+    }
+
+    // ================= §32 图鉴 =================
+
+    /// <summary>§32：遇到的敌人解锁，打死后累计击杀 +1。</summary>
+    public static IEnumerator CodexCounts()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        if (gc == null) { Fail("No GameController"); yield break; }
+        gc.SpawningEnabled = false;
+        GameObject prefab = Prefab("SpreadShooter") ?? gc.enemyList[0];
+        Rect a = EnemyDropIn.PlayArea();
+        GameObject go = SmokeScenarios.SpawnNoDrop(prefab, new Vector2(a.center.x, a.yMax - 1f));
+        string key = CodexData.KeyOf(go);
+        Note("Codex key " + key + " (prefab " + prefab.name + ")");
+        int kills = 0; // 新的隔离存档：之前没有记录
+        yield return Wait(1f);
+        Check(CodexData.FindEnemy(key) != null, "§32 enemy '" + key + "' not unlocked after spawning");
+        BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+        if (e != null) e.Hurt(999);
+        yield return Wait(1f);
+        CodexEnemySave after = CodexData.FindEnemy(key);
+        Check(after != null && after.kills == kills + 1, "§32 kills for " + key + ": " + kills + " -> " + (after != null ? after.kills : -1));
+        gc.SpawningEnabled = true;
+        Note("CodexCounts done");
+    }
+
+    // ================= EditMode =================
+
+    /// <summary>§22 §29 §30：语言、设置、新手引导进度写进存档后重新读出一致。</summary>
+    public static string CheckSettingsRoundTrip(string dir)
+    {
+        try
+        {
+            SmokeScenarios.IsolateData(dir);
+            GameSettings.SetMasterVolume(0.3f, false);
+            GameSettings.SetMusicVolume(0.4f, false);
+            GameSettings.SetSfxVolume(0.5f, false);
+            GameSettings.SetShake(0.25f, false);
+            SaveSystem.Data.language = "en";
+            SaveSystem.Data.tutorial.basicStep = 3;
+            SaveSystem.Save();
+            SaveSystem.Reload();
+            List<string> err = new List<string>();
+            SaveData d = SaveSystem.Data;
+            if (Mathf.Abs(d.settings.masterVolume - 0.3f) > 1e-4f) err.Add("masterVolume " + d.settings.masterVolume);
+            if (Mathf.Abs(d.settings.musicVolume - 0.4f) > 1e-4f) err.Add("musicVolume " + d.settings.musicVolume);
+            if (Mathf.Abs(d.settings.sfxVolume - 0.5f) > 1e-4f) err.Add("sfxVolume " + d.settings.sfxVolume);
+            if (Mathf.Abs(d.settings.shake - 0.25f) > 1e-4f) err.Add("shake " + d.settings.shake);
+            if (d.language != "en") err.Add("language " + d.language);
+            if (d.tutorial.basicStep != 3) err.Add("tutorial.basicStep " + d.tutorial.basicStep);
+            return err.Count == 0 ? null : "Round trip mismatch: " + string.Join(", ", err);
+        }
+        catch (Exception ex) { return ex.ToString(); }
+        finally { SmokeScenarios.EndIsolation(); }
+    }
+}
+#endif
