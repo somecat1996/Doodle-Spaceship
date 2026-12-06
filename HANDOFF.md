@@ -83,7 +83,7 @@
 - `BasicEnemy`：飞到 `endPosition` 就位，之后朝向 Bait 或玩家。**死亡的统一入口是 `BasicEnemy.Die()`**（protected，生成烟雾并销毁自身），血量走 `Hurt(int)`。
 - 倒戈敌人找目标用 `TargetService.NearestHostileTarget`（返回 Transform，同时考虑原阵营普通敌人和 Boss 本体 / 部位）；`NearestHostileEnemy` 仍只返回 BasicEnemy。
 - 子类：`BasicShooter` → `EnemyBallShooter`、`EnemyPrism`、`EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）、`EnemyDog`（不射击，进入约 3 单位感应范围后蓄力冲刺，优先冲诱饵；冲刺撞敌人造成友伤；碰到墨线按法线反射，有冷却防抖；用 `SensorCollider` 感应）。
-- **降落入场（T4，`Enemy/EnemyDropIn.cs`）**：刷怪（`GameController.GenerateOneEnemy`）和 Boss 召唤（Inkling / EraserKing）都调 `EnemyDropIn.Spawn(prefab, 旧出生点, 落点)`。落点由 `EnemyDropIn.PickLanding` 限制在 `endRange` 内、离玩家至少 `minPlayerDistance`。落点先出现阴影由小变大（`shadowDuration` 0.9 秒），最后 0.3 秒敌人从上方落下，落地扬灰 + 轻微震屏（`shakeCooldown` 内只震一次）。降落期间敌人脚本被禁用（不在 TargetService 里）、所有 Collider2D 关闭、`BasicEnemy.IsDropping = true`；落地后 `BasicEnemy.FinishDropIn()` 原地就位。参数在 `GameController.dropIn`（`DropInSettings`，`enabled` 关掉恢复旧的飞入）。遍历全部敌人的代码（`FindObjectsByType<BasicEnemy>` 会找到禁用的脚本）要跳过 `IsDropping`。分裂出的小墨渍 / Layered 分身仍用 `SetPosition` 弹开，不降落。
+- **降落入场（T4，`Enemy/EnemyDropIn.cs`）**：刷怪（`GameController.GenerateOneEnemy`）和 Boss 召唤（Inkling / EraserKing）都调 `EnemyDropIn.Spawn(prefab, 旧出生点, 落点)`。落点由 `EnemyDropIn.PickLanding` 限制在 `endRange` 内、离玩家至少 `minPlayerDistance`。T21 起默认 `style = FadeScale`：敌人就在落点，`appearDuration`（1 秒）内由 `appearStartScale`（1.8）缩到 1、所有 SpriteRenderer / LineRenderer 透明度 0 → 1，脚下淡阴影（`appearShadow`）；`style = Fall` 是旧方式：落点先出现阴影由小变大（`shadowDuration` 0.9 秒），最后 0.3 秒敌人从上方落下。结束时扬灰 + 轻微震屏（`shakeCooldown` 内只震一次）。降落期间敌人脚本被禁用（不在 TargetService 里）、所有 Collider2D 关闭、`BasicEnemy.IsDropping = true`；落地后 `BasicEnemy.FinishDropIn()` 原地就位。参数在 `GameController.dropIn`（`DropInSettings`，`enabled` 关掉恢复旧的飞入）。遍历全部敌人的代码（`FindObjectsByType<BasicEnemy>` 会找到禁用的脚本）要跳过 `IsDropping`。分裂出的小墨渍 / Layered 分身仍用 `SetPosition` 弹开，不降落。
 - 敌人在 `OnEnable/OnDisable` 向 `TargetService` 注册；被击杀时发 `CombatEvents.OnEnemyKilled`（飞出范围和清场不发）。
 - 阵营：`BasicEnemy.Faction`（`Enemy` / `Ally`）。倒戈由 `EnemyFaction.Flip(enemy, duration)` 挂组件实现（染红、到时恢复）；子弹和碰撞是否伤玩家统一问 `CombatRules`（`IsFriendlyToPlayer`、`IgnoreHitOn`、`BulletBonusVsEnemy`、`BulletPierce`、`AllyBulletsHome`）。
 - 预制体：`Assets/Prefabs/Enemy/` 下有 BallShooter、Prism、SpreadShooter、LaserShooter、Eraser、InkShield、Dog（以及测试用的 TestShooter）。
@@ -221,6 +221,7 @@
 | T18 | `task/code-review-sweep-3` | 第三轮代码审查（T16、T17）修 bug（7 个）：连续顿帧拖慢游戏、暗角贴图泄漏、反馈贴图查找产生垃圾、暗角 / 连击字在暂停时定住、选卡中暂停菜单无按钮声、暂停中攒下音效、描边偏移 / 画在隐藏精灵上 | 第 36 节 |
 | T19 | `task/debug-panel` | 运行时调试面板（`` ` `` / F12）：模组、敌人生成 / 倒戈、Boss 部位和弱点、老师 / 升级 / 课间 / 翻页 / 速度 / 单步、无敌 / 金币 / 墨水、状态信息 | 第 37 节 |
 | T20 | `task/playtest-fixes-1` | 试玩反馈：射手（课本骑士等）不再被自己的子弹打到；暂停菜单里的设置面板排序层修正、按画布大小缩放 | 第 38 节 |
+| T21 | `task/dropin-fade` | 敌人入场改为原地由大变小 + 淡入（`dropIn.style`，可切回从上方落下），淡阴影可关 | 第 39 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

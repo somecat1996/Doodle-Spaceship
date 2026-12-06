@@ -1,12 +1,37 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>敌人入场的表现方式。</summary>
+public enum DropInStyle
+{
+    /// <summary>T21 默认：在落点原地由大变小、同时由透明变不透明。</summary>
+    FadeScale,
+    /// <summary>T5 原来的：从落点上方落下、由大变小。</summary>
+    Fall,
+}
+
 /// <summary>敌人降落的可调参数（GameController.dropIn；场景里没有时用默认值）。</summary>
 [System.Serializable]
 public class DropInSettings
 {
-    [Tooltip("普通敌人从上方降落（关掉则恢复原来的从出生点飞入）")]
+    [Tooltip("普通敌人降落入场（关掉则恢复原来的从出生点飞入）")]
     public bool enabled = true;
+    [Tooltip("入场表现：FadeScale = 原地由大变小并淡入（T21 默认）；Fall = 从上方落下（旧）")]
+    public DropInStyle style = DropInStyle.FadeScale;
+
+    [Header("原地淡入（style = FadeScale）")]
+    [Tooltip("入场总时长（秒）：期间不可交互、不可被瞄准")]
+    public float appearDuration = 1.0f;
+    [Tooltip("开始时的缩放倍数（结束时恢复 1）")]
+    public float appearStartScale = 1.8f;
+    [Tooltip("透明度从 0 到 1 用掉总时长的多少（剩下的时间保持不透明、继续缩小）")]
+    [Range(0.1f, 1f)] public float appearFadePortion = 0.7f;
+    [Tooltip("落点显示淡淡的地面阴影")]
+    public bool appearShadow = true;
+    [Tooltip("阴影透明度相对 shadowColor 的倍数（淡入方式用更淡的阴影）")]
+    [Range(0f, 1f)] public float appearShadowAlpha = 0.5f;
+
+    [Header("从上方落下（style = Fall）")]
     [Tooltip("落点阴影从小变大的时长（秒）：阴影出现到敌人落地")]
     public float shadowDuration = 0.9f;
     [Tooltip("下落时长（秒，算在 shadowDuration 的最后一段里）")]
@@ -17,6 +42,7 @@ public class DropInSettings
     public float fallStartScale = 1.6f;
     [Tooltip("阴影开始时的大小（相对最终大小）")]
     [Range(0.05f, 1f)] public float shadowStartScale = 0.25f;
+    [Header("阴影（两种方式共用）")]
     [Tooltip("阴影最终大小相对敌人尺寸的倍数")]
     public float shadowSizeMultiplier = 1.1f;
     public Color shadowColor = new Color(0.05f, 0.05f, 0.12f, 0.4f);
@@ -50,7 +76,9 @@ public class DropInSettings
 ///   EnemyDropIn.Begin(go, landing)                  让已经生成的敌人降落
 ///   EnemyDropIn.PickLanding(preferred)              在可玩区域内挑落点（离玩家至少 minPlayerDistance）
 ///
-/// 过程：落点出现阴影，由小变大（shadowDuration）；最后 fallDuration 秒敌人从上方落下、由大变小；落地时扬起一点灰、轻微震屏。
+/// 过程（style = FadeScale，T21 默认）：敌人就在落点，appearDuration 秒内由大变小（appearStartScale → 1）、透明度 0 → 1
+/// （所有子物体的 SpriteRenderer、LineRenderer 一起淡入），脚下一个淡阴影由小变大；结束时扬起一点灰、轻微震屏。
+/// 过程（style = Fall，旧）：落点出现阴影，由小变大（shadowDuration）；最后 fallDuration 秒敌人从上方落下、由大变小。
 /// 降落期间：敌人脚本被禁用（不移动、不射击、不冲刺，也不在 TargetService 里注册，不会被当成目标），
 /// 所有 Collider2D 被关掉（不碰玩家，子弹、画圈、激光、板擦都打不到），BasicEnemy.IsDropping = true。
 /// 落地后恢复碰撞体、启用脚本，调用 BasicEnemy.FinishDropIn 从落点开始正常行动。
@@ -183,6 +211,17 @@ public class EnemyDropIn : MonoBehaviour
     readonly List<Collider2D> disabledColliders = new List<Collider2D>();
     DropShadowFx shadow;
 
+    // 淡入：记下每个渲染器原来的颜色，按进度乘透明度；结束 / 被移除时还原
+    readonly List<SpriteRenderer> fadeSprites = new List<SpriteRenderer>();
+    readonly List<Color> fadeSpriteColors = new List<Color>();
+    readonly List<LineRenderer> fadeLines = new List<LineRenderer>();
+    readonly List<Color> fadeLineStart = new List<Color>();
+    readonly List<Color> fadeLineEnd = new List<Color>();
+
+    bool Fading { get { return cfg != null && cfg.style == DropInStyle.FadeScale; } }
+
+    float Total { get { return Mathf.Max(0.05f, Fading ? cfg.appearDuration : cfg.shadowDuration); } }
+
     void Init(BasicEnemy be, Vector2 landing, DropInSettings settings)
     {
         enemy = be;
@@ -206,10 +245,15 @@ public class EnemyDropIn : MonoBehaviour
         be.IsDropping = true;
         be.enabled = false; // OnDisable：从 TargetService 注销；Start 推迟到落地时
 
-        transform.position = new Vector3(land.x, land.y + Mathf.Max(0f, cfg.fallHeight), transform.position.z);
+        float startHeight = Fading ? 0f : Mathf.Max(0f, cfg.fallHeight);
+        transform.position = new Vector3(land.x, land.y + startHeight, transform.position.z);
 
-        shadow = DropShadowFx.Get(land);
-        if (shadow != null) shadow.Setup(cfg, size);
+        if (Fading) CaptureFade();
+        if (!Fading || cfg.appearShadow)
+        {
+            shadow = DropShadowFx.Get(land);
+            if (shadow != null) shadow.Setup(cfg, size, Fading ? cfg.appearShadowAlpha : 1f);
+        }
         UpdateVisual();
     }
 
@@ -231,14 +275,24 @@ public class EnemyDropIn : MonoBehaviour
         if (enemy == null) { Destroy(this); return; }
         timer += Time.deltaTime; // 暂停 / 选卡时停住
         UpdateVisual();
-        if (timer >= Mathf.Max(0.05f, cfg.shadowDuration)) Land();
+        if (timer >= Total) Land();
     }
 
     void UpdateVisual()
     {
-        float total = Mathf.Max(0.05f, cfg.shadowDuration);
+        float total = Total;
         float k = Mathf.Clamp01(timer / total);
         if (shadow != null) shadow.SetProgress(k);
+
+        if (Fading)
+        {
+            // 原地：缩放先快后慢（ease-out），透明度在 appearFadePortion 内从 0 到 1
+            float ease = 1f - (1f - k) * (1f - k);
+            transform.position = new Vector3(land.x, land.y, transform.position.z);
+            transform.localScale = baseScale * Mathf.Lerp(Mathf.Max(0.1f, cfg.appearStartScale), 1f, ease);
+            ApplyFade(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(k / Mathf.Max(0.05f, cfg.appearFadePortion))));
+            return;
+        }
 
         float fall = Mathf.Clamp(cfg.fallDuration, 0.01f, total);
         float f = Mathf.Clamp01((timer - (total - fall)) / fall);
@@ -254,6 +308,7 @@ public class EnemyDropIn : MonoBehaviour
         running = false;
         transform.position = new Vector3(land.x, land.y, transform.position.z);
         transform.localScale = baseScale;
+        RestoreFade();
 
         foreach (Collider2D c in disabledColliders)
             if (c != null) c.enabled = true;
@@ -284,8 +339,68 @@ public class EnemyDropIn : MonoBehaviour
         Destroy(this);
     }
 
+    // ---------------- 淡入 ----------------
+
+    void CaptureFade()
+    {
+        fadeSprites.Clear();
+        fadeSpriteColors.Clear();
+        fadeLines.Clear();
+        fadeLineStart.Clear();
+        fadeLineEnd.Clear();
+        foreach (SpriteRenderer sr in GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            if (sr == null) continue;
+            fadeSprites.Add(sr);
+            fadeSpriteColors.Add(sr.color);
+        }
+        foreach (LineRenderer lr in GetComponentsInChildren<LineRenderer>(true))
+        {
+            if (lr == null) continue;
+            fadeLines.Add(lr);
+            fadeLineStart.Add(lr.startColor);
+            fadeLineEnd.Add(lr.endColor);
+        }
+    }
+
+    void ApplyFade(float a)
+    {
+        for (int i = 0; i < fadeSprites.Count; i++)
+        {
+            SpriteRenderer sr = fadeSprites[i];
+            if (sr == null) continue;
+            Color c = fadeSpriteColors[i];
+            c.a *= a;
+            sr.color = c;
+        }
+        for (int i = 0; i < fadeLines.Count; i++)
+        {
+            LineRenderer lr = fadeLines[i];
+            if (lr == null) continue;
+            Color s = fadeLineStart[i], e = fadeLineEnd[i];
+            s.a *= a;
+            e.a *= a;
+            lr.startColor = s;
+            lr.endColor = e;
+        }
+    }
+
+    /// <summary>还原所有渲染器原来的颜色（落地、或降落中途组件被移除时）。只还原一次。</summary>
+    void RestoreFade()
+    {
+        if (fadeSprites.Count == 0 && fadeLines.Count == 0) return;
+        ApplyFade(1f);
+        fadeSprites.Clear();
+        fadeSpriteColors.Clear();
+        fadeLines.Clear();
+        fadeLineStart.Clear();
+        fadeLineEnd.Clear();
+    }
+
     void OnDestroy()
     {
+        // 只移除了这个组件（敌人还在）：颜色恢复，不留半透明
+        if (running && enemy != null) RestoreFade();
         // 降落途中被清场（翻页、玩家死亡）：阴影也收掉
         if (shadow != null)
         {
