@@ -440,7 +440,7 @@ public class InkSystem : MonoBehaviour
     void UpdateStroke()
     {
 
-        bool held = player != null && Input.GetMouseButton(drawMouseButton);
+        bool held = player != null && (Input.GetMouseButton(drawMouseButton) || (DebugSteer.Active && DebugSteer.PenHeld));
         if (!held)
         {
             waitForRelease = false;

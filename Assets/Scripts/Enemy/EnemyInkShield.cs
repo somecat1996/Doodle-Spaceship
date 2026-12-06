@@ -36,13 +36,13 @@ public class EnemyInkShield : EnemyPrism
     // 覆盖 BasicShooter 的同名私有方法（Unity 只调用最派生类型上的消息方法）
     void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.tag != "Bullet" && collision.tag != "Player") return;
+        if (!collision.CompareTag("Bullet") && !collision.CompareTag("Player")) return;
         if (CombatRules.IgnoreHitOn(this, collision)) return; // 策反中不吃策反子弹、不因碰玩家受伤
         Damage src = collision.gameObject.GetComponent<Damage>();
         if (src == null) return;
         int dmg = src.Damage() + CombatRules.BulletBonusVsEnemy(collision);
 
-        if (collision.tag == "Bullet" && ShieldActive)
+        if (collision.CompareTag("Bullet") && ShieldActive)
         {
             BasicBullet b = collision.GetComponentInParent<BasicBullet>();
             if (b == null || !b.IsReflected)
@@ -55,7 +55,7 @@ public class EnemyInkShield : EnemyPrism
             dmg *= Mathf.Max(1, reflectedDamageMultiplier);
         }
 
-        if (collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
+        if (collision.CompareTag("Bullet")) CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
         HurtFrom(dmg, collision);
         if (gameController == null)
             gameController = TargetService.GameController;

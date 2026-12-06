@@ -145,6 +145,8 @@ public class PlayerController : MonoBehaviour, Player
             target.y = Mathf.Clamp(target.y, c.y - h, c.y + h);
         }
 
+        if (DebugSteer.Active) target = DebugSteer.Target; // 自动测试（压力测试）代替鼠标控制飞船
+
         IntendedPosition = target;
         Vector2 delta = target - rigidbody2D.position;
         if (IsGlued)

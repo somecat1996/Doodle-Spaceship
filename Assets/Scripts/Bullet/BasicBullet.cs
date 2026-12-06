@@ -134,7 +134,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     {
         EnsureInit(); // 池复用的子弹可能在第一次 Update 前就收到物理回调，先补做初始化（新建实例的 Start 也总在回调之前）
         if (!activate) return;
-        if (collision.tag == "Enemy")
+        if (collision.CompareTag("Enemy"))
         {
             // 自己射出、还没被反弹的子弹穿过发射者（T20：课本骑士的课本 / 转身扫到刚射出的子弹时不再把它吃掉）
             if (Shooter != null && !reflected && IsShooterCollider(collision)) return;
@@ -157,7 +157,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
             }
             Die();
         }
-        else if (collision.tag == "Player" || collision.tag == "Bait")
+        else if (collision.CompareTag("Player") || collision.CompareTag("Bait"))
         {
             if (ally) return; // 策反子弹不伤玩家、不打诱饵
             Die();
@@ -168,7 +168,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     {
         EnsureInit();
         if (!activate)
-            if (collision.tag == "Enemy")
+            if (collision.CompareTag("Enemy"))
             {
                 activate = true;
                 gameObject.tag = "Bullet";
