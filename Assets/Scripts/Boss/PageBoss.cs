@@ -45,6 +45,9 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     /// <summary>当前能否离场（入场中、转身等过场时返回 false，露出请求会排队）。</summary>
     public virtual bool CanLeavePage { get { return !IsDead; } }
 
+    /// <summary>现在是否允许"多久没露出就强制露出一次"的兜底（BossWeakPoint.forceExposeInterval）。T22：墨水瓶第一阶段默认不允许。</summary>
+    public virtual bool AllowForcedExpose { get { return true; } }
+
     /// <summary>这次露出用哪种弱点外观。</summary>
     public virtual WeakPointLook WeakPointLookFor(BossExposeReason reason) { return WeakPointLook.EraserCore; }
 

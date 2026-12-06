@@ -203,7 +203,7 @@ public class BossWeakPointCycle : MonoBehaviour
             BeginLeave(queuedReason);
             return;
         }
-        if (cfg.forceExposeInterval > 0f)
+        if (cfg.forceExposeInterval > 0f && boss.AllowForcedExpose)
         {
             forceTimer += dt;
             if (forceTimer >= cfg.forceExposeInterval) BeginLeave(BossExposeReason.Forced);
