@@ -996,6 +996,15 @@
 
 - [ ] Console 没有报错
 
+## 41. 自动冒烟测试（T23，`task/smoke-tests`）
+- [ ] Unity 里打开 Window → General → Test Runner，能看到 PlayMode 5 个、EditMode 3 个测试
+- [ ] EditMode → Run All：3 个全部通过（几秒）
+- [ ] PlayMode → Run All：5 个全部通过（约 2 分钟，画面会自动跑菜单、战斗、倒戈、4 个 Boss、课间）
+- [ ] 跑完后自己的存档没变（金币、图鉴、设置都和跑之前一样）
+- [ ] **Build Settings 修复：**File → Build Profiles → Scene List 里有 Menu（0）和 Main（1）；打包后从菜单点开始能进入战斗
+- [ ] **调试面板无敌修复：**F12 → Player → 勾 Invincible，子弹、板擦都不掉血（之前勾了没用）
+- [ ] 命令行跑法见 HANDOFF "自动冒烟测试"
+
 ---
 
 ## 设计上可能和你预期不同的地方（不算 bug，但请确认）
