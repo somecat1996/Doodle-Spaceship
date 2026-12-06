@@ -41,12 +41,17 @@ public class DropShadowFx : MonoBehaviour, IPoolable
     {
         cfg = null;
         landed = false;
+        alphaScale = 1f;
     }
 
-    public void Setup(DropInSettings settings, float enemySize)
+    float alphaScale = 1f;
+
+    /// <summary>alpha：阴影整体透明度倍数（T21 原地淡入用更淡的阴影）。</summary>
+    public void Setup(DropInSettings settings, float enemySize, float alpha = 1f)
     {
         Build();
         cfg = settings;
+        alphaScale = Mathf.Clamp01(alpha);
         size = Mathf.Max(0.2f, enemySize) * Mathf.Max(0.1f, settings.shadowSizeMultiplier);
         landed = false;
         t = 0f;
@@ -73,7 +78,7 @@ public class DropShadowFx : MonoBehaviour, IPoolable
         float s = size * Mathf.Lerp(Mathf.Clamp01(cfg.shadowStartScale), 1f, Mathf.SmoothStep(0f, 1f, k));
         shadow.transform.localScale = new Vector3(s, s * 0.6f, 1f); // 扁一点，像投在纸上的影子
         Color c = cfg.shadowColor;
-        c.a *= Mathf.Lerp(0.3f, 1f, k);
+        c.a *= Mathf.Lerp(0.3f, 1f, k) * alphaScale;
         shadow.color = c;
     }
 
@@ -114,7 +119,7 @@ public class DropShadowFx : MonoBehaviour, IPoolable
         float k = Mathf.Clamp01(t / life);
 
         Color c = cfg.shadowColor;
-        c.a *= 1f - k;
+        c.a *= (1f - k) * alphaScale;
         shadow.color = c;
 
         float travel = 1f - (1f - k) * (1f - k);
