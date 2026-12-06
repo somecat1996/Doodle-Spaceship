@@ -357,7 +357,7 @@ public class EraserKing : PageBoss
     /// <summary>调试面板（T19）：立即开始蓄力冲刺（正在冲刺 / 发晕时无效）。</summary>
     public void DebugDashNow()
     {
-        if (dashState != DashState.None || entering) return;
+        if (dashState != DashState.None || entering || IsDead || WeakPointBusy) return; // 离场 / 弱点流程中不攒冲刺
         dashState = DashState.Windup;
         dashTimer = 0f;
     }
@@ -450,6 +450,7 @@ public class EraserKing : PageBoss
     {
         if (dashState != DashState.None) EndDash();
         dashTimer = 0f;
+        HitsSinceDash = 0; // 回场后重新攒攻击次数，避免一落地就冲刺
     }
 
     /// <summary>距上次冲刺受到的攻击次数（T22；调试面板显示）。</summary>
@@ -458,7 +459,7 @@ public class EraserKing : PageBoss
     /// <summary>受到一次攻击（背面命中或正面挡下）：只在正常横扫时计数。</summary>
     void CountDashHit()
     {
-        if (!enableDash || entering || IsDead || IsAway || dashState != DashState.None) return;
+        if (!enableDash || entering || IsDead || IsAway || WeakPointBusy || dashState != DashState.None) return; // 离场预警（还能挨打）期间不计数
         HitsSinceDash++;
     }
 
