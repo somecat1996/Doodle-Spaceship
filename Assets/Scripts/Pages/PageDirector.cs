@@ -384,6 +384,35 @@ public class PageDirector : MonoBehaviour
         StartCoroutine(PageTurn());
     }
 
+    // ---------------- 调试面板（T19）----------------
+
+    /// <summary>当前 Boss（没有时 null）。</summary>
+    public PageBoss CurrentBoss { get { return boss; } }
+
+    bool debugSkipIntermission;
+
+    /// <summary>
+    /// 调试：立即结束本页并翻页（清掉敌人和 Boss）。withIntermission = true 时照常先进课间。
+    /// 只在普通、清场、Boss 阶段有效；最后一页会直接结束这一局。
+    /// </summary>
+    public bool DebugTurnPage(bool withIntermission)
+    {
+        if (stopped || (Phase != PagePhase.Normal && Phase != PagePhase.Clearing && Phase != PagePhase.Boss)) return false;
+        if (Phase == PagePhase.Normal) EnterClearing();
+        ForceClearEnemies();
+        if (boss != null)
+        {
+            boss.Defeated -= OnBossDefeated;
+            Destroy(boss.gameObject);
+            boss = null;
+        }
+        Phase = PagePhase.Turning;
+        hud.HideBoss();
+        debugSkipIntermission = !withIntermission;
+        StartCoroutine(PageTurn());
+        return true;
+    }
+
     IEnumerator PageTurn()
     {
         bool last = PageIndex >= PageCount - 1;
@@ -403,7 +432,9 @@ public class PageDirector : MonoBehaviour
         }
 
         // 课间：先选完再翻页（卷页效果订阅 PageTurnStarted，所以一定在课间之后）
-        if (intermission != null)
+        bool skipBreak = debugSkipIntermission;
+        debugSkipIntermission = false;
+        if (intermission != null && !skipBreak)
         {
             yield return intermission.Run(PageIndex);
             // Desk Mate 给的额外选卡会在时间恢复后的下一帧弹出：等它们选完再翻页

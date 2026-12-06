@@ -154,6 +154,8 @@ public class Inkling : PageBoss
     GameObject smoke;
 
     readonly List<InklingTentacle> tentacles = new List<InklingTentacle>();
+    /// <summary>触手（调试面板用）。</summary>
+    public IList<InklingTentacle> Tentacles { get { return tentacles; } }
     readonly List<GameObject> summons = new List<GameObject>();
     int maxBody, maxTentacle;
     int dogRamsSinceExpose;

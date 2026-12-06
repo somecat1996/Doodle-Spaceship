@@ -214,6 +214,20 @@ public class InklingTentacle : MonoBehaviour, Damage, IBossTarget
     }
 
     /// <summary>部位受伤：正常伤害（不乘本体倍率）。返回实际扣血。</summary>
+    /// <summary>调试面板（T19）：直接打断这条触手（不管是否伸出），按子弹伤害上报。</summary>
+    public void DebugBreak()
+    {
+        if (owner == null || Broken || owner.IsDead) return;
+        int applied = Health;
+        Health = 0;
+        Broken = true;
+        retractTimer = 0f;
+        for (int i = 0; i < colliders.Length; i++) colliders[i].enabled = false;
+        Vector2 p = pts[Mathf.RoundToInt(0.6f * (Points - 1))];
+        owner.OnTentacleBroken(this, p);
+        owner.ReportPartDamage(this, applied, new BossHitInfo(applied, BossDamageSource.Bullet, null, Vector2.zero, p), true);
+    }
+
     public int TakeBossHit(BossHitInfo hit)
     {
         if (!CanBeHit || hit.damage <= 0) return 0;

@@ -155,6 +155,15 @@ public class PencilTurret : MonoBehaviour, Damage, IBossTarget
         return applied;
     }
 
+    /// <summary>调试面板（T19）：直接摧毁这个炮台（不管能不能被打），按子弹伤害上报。</summary>
+    public void DebugBreak()
+    {
+        if (Broken || owner == null || owner.IsDead) return;
+        int applied = Health;
+        Break();
+        owner.ReportPartDamage(this, applied, new BossHitInfo(applied, BossDamageSource.Bullet, null, Vector2.zero, Center), true);
+    }
+
     /// <summary>被直尺激光扫到：直接摧毁（不论剩多少血）。</summary>
     public void DestroyByLaser()
     {
