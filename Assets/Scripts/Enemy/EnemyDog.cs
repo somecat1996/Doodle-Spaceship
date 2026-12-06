@@ -174,14 +174,14 @@ public class EnemyDog : BasicEnemy, Sensor
     {
         GameController gc = FindController();
         if (CombatRules.IgnoreHitOn(this, collision)) return; // 策反中不吃策反子弹、不因碰玩家受伤
-        if (collision.tag == "Bullet" || collision.tag == "Player")
+        if (collision.CompareTag("Bullet") || collision.CompareTag("Player"))
         {
             Damage d = collision.GetComponentInParent<Damage>();
-            if (d != null && collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
+            if (d != null && collision.CompareTag("Bullet")) CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
             if (d != null) HurtFrom(d.Damage() + CombatRules.BulletBonusVsEnemy(collision), collision);
             if (gc) gc.AddMoney(money);
         }
-        else if (aggressive && collision.tag == "Enemy")
+        else if (aggressive && collision.CompareTag("Enemy"))
         {
             // Boss 本体 / 部位：走统一伤害入口（只有被反弹或倒戈的狗才算）
             IBossTarget boss = BossDamage.FindTarget(collision);

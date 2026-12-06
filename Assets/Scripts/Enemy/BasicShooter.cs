@@ -36,9 +36,9 @@ public class BasicShooter : BasicEnemy, Shooter
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (CombatRules.IgnoreHitOn(this, collision)) return; // 策反中不吃策反子弹、不因碰玩家受伤
-        if (collision.tag == "Bullet" || collision.tag == "Player")
+        if (collision.CompareTag("Bullet") || collision.CompareTag("Player"))
         {
-            if (collision.tag == "Bullet") CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
+            if (collision.CompareTag("Bullet")) CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
             HurtFrom(collision.gameObject.GetComponent<Damage>().Damage() + CombatRules.BulletBonusVsEnemy(collision), collision);
             GameController gc = TargetService.GameController;
             if (gc != null) gc.AddMoney(money);

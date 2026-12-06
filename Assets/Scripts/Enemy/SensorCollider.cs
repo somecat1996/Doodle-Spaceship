@@ -7,7 +7,7 @@ public class SensorCollider : MonoBehaviour
     public GameObject entity;
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.tag == "Player")
+        if (collision.CompareTag("Player"))
         {
             // 策反中的狗不被玩家触发（它自己在 EnemyDog.Update 里找原阵营敌人冲刺）；感应器保留，恢复原阵营后照常生效
             BasicEnemy be = entity != null ? entity.GetComponent<BasicEnemy>() : null;
