@@ -150,6 +150,7 @@ public class SettingsPanel : MonoBehaviour
 
     void Update()
     {
+        if (((RectTransform)transform).rect.size != fittedFor) FitPaper(); // 改分辨率 / 全屏切换后重新适配
         if (Input.GetKeyUp(KeyCode.Escape))
         {
             ClosedByEscapeFrame = Time.frameCount;
@@ -179,6 +180,10 @@ public class SettingsPanel : MonoBehaviour
 
         canvas = gameObject.AddComponent<Canvas>();
         canvas.overrideSorting = true;
+        // T20：战斗场景的 Canvas 是 Screen Space - Camera、排在 "UI" 排序层。子 Canvas 自己开 overrideSorting 时排序层默认是
+        // Default，会排在背景 / 游戏物体后面，点击也被暂停面板（UI 层）的底图抢走 → 暂停里的设置看得见点不动。跟随根 Canvas 的排序层。
+        Canvas parentCanvas = transform.parent != null ? transform.parent.GetComponentInParent<Canvas>() : null;
+        if (parentCanvas != null) canvas.sortingLayerID = parentCanvas.rootCanvas.sortingLayerID;
         canvas.sortingOrder = 500;
         gameObject.AddComponent<GraphicRaycaster>();
 
@@ -195,6 +200,7 @@ public class SettingsPanel : MonoBehaviour
         paper = (RectTransform)p.transform;
         paper.anchorMin = paper.anchorMax = paper.pivot = new Vector2(0.5f, 0.5f);
         paper.sizeDelta = new Vector2(Width, height);
+        paperHeight = height;
         paper.localRotation = Quaternion.Euler(0f, 0f, 0.8f);
         Image bg = p.AddComponent<Image>();
         bg.color = PaperColor;
@@ -234,6 +240,21 @@ public class SettingsPanel : MonoBehaviour
         Button close = StickyButton(paper, "Close", Loc.Get("settings.close"), new Vector2(200f, 56f), 28);
         Place((RectTransform)close.transform, 0f, y - 6f, 200f, 56f);
         close.onClick.AddListener(Close);
+        FitPaper();
+    }
+
+    float paperHeight;
+    Vector2 fittedFor;
+
+    /// <summary>纸比画布大时整体缩小放得下（两个场景的 CanvasScaler 都按 800×600、按宽度适配，16:9 下画布只有 450 高）。</summary>
+    void FitPaper()
+    {
+        if (paper == null) return;
+        Rect r = ((RectTransform)transform).rect;
+        if (r.width <= 1f || r.height <= 1f) return;
+        fittedFor = r.size;
+        float s = Mathf.Min(1f, (r.width - 24f) / Width, (r.height - 24f) / Mathf.Max(1f, paperHeight));
+        paper.localScale = new Vector3(s, s, 1f);
     }
 
     void ShowHint(string msg)
