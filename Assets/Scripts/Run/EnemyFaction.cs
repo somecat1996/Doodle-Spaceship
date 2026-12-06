@@ -330,11 +330,14 @@ public static class CombatRules
 
     /// <summary>
     /// 敌人 self 的碰撞回调里调用：返回 true 表示这次接触不应伤害它。
+    /// 自己射出、还没被反弹的子弹永远不伤自己（T20：课本骑士转身时课本扫到刚射出的子弹会打到自己）；
     /// 策反中的敌人不吃策反子弹，也不因碰到玩家受伤；原阵营敌人照常。
     /// </summary>
     public static bool IgnoreHitOn(BasicEnemy self, Collider2D col)
     {
-        if (self == null || col == null || !self.IsAlly) return false;
+        if (self == null || col == null) return false;
+        if (IsOwnBullet(self, col)) return true;
+        if (!self.IsAlly) return false;
         if (col.CompareTag("Player")) return true;
         if (col.CompareTag("Bullet"))
         {
@@ -342,6 +345,14 @@ public static class CombatRules
             return b != null && b.IsAllyBullet;
         }
         return false;
+    }
+
+    /// <summary>col 是不是 self 自己射出、还没被墨线反弹过的子弹（BasicBullet.Shooter）。</summary>
+    public static bool IsOwnBullet(BasicEnemy self, Collider2D col)
+    {
+        if (self == null || col == null) return false;
+        BasicBullet b = col.GetComponentInParent<BasicBullet>();
+        return b != null && !b.IsReflected && b.Shooter != null && b.Shooter == self.gameObject;
     }
 
     /// <summary>子弹误伤敌人时的额外伤害（Heavy Ink）。只对子弹生效，玩家撞敌人不加。</summary>

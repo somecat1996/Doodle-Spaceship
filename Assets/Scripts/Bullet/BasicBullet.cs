@@ -136,6 +136,12 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         if (!activate) return;
         if (collision.tag == "Enemy")
         {
+            // 自己射出、还没被反弹的子弹穿过发射者（T20：课本骑士的课本 / 转身扫到刚射出的子弹时不再把它吃掉）
+            if (Shooter != null && !reflected)
+            {
+                BasicEnemy owner = collision.GetComponentInParent<BasicEnemy>();
+                if (owner != null && owner.gameObject == Shooter) return;
+            }
             if (ally)
             {
                 // 策反子弹穿过策反中的敌人（含自己的发射者）
@@ -384,6 +390,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
     {
         EnsureInit();
         SetAlly(true, homing);
+        Shooter = null; // 不再算发射者自己的子弹：可以打回发射者（T20 的"不伤发射者"只对原样飞出的子弹）
         if (tinted) return;
         tinted = true;
         tintRenderers = GetComponentsInChildren<SpriteRenderer>();
