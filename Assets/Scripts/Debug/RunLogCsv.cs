@@ -18,7 +18,7 @@ public static class RunLogCsv
     /// <summary>记录所在目录：persistentDataPath/runs。</summary>
     public static string Folder
     {
-        get { return Path.Combine(Application.persistentDataPath, FolderName); }
+        get { return Path.Combine(DataPaths.Root, FolderName); }
     }
 
     /// <summary>读取目录下所有 run_*.json（按文件名排序，即按时间）。解析失败的跳过并记一条警告。</summary>

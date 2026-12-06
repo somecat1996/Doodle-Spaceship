@@ -162,7 +162,7 @@ public static class CodexData
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { spriteCache.Clear(); }
 
-    static string Folder { get { return Path.Combine(Application.persistentDataPath, "codex"); } }
+    static string Folder { get { return Path.Combine(DataPaths.Root, "codex"); } }
 
     static string PathFor(string key)
     {
