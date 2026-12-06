@@ -196,6 +196,7 @@
 ### 自动冒烟测试 `Assets/Tests/`、`DebugTools/SmokeScenarios.cs`（T23）
 - 用 Unity Test Framework（`com.unity.test-framework` 1.6.0）。测试程序集引用不到 Assembly-CSharp，所以场景逻辑写在游戏程序集的 `SmokeScenarios`（只在编辑器 / Development Build 编译），测试用反射调用。
 - **PlayMode（5 个）**：`MenuFlow`（设置、图鉴开关，切英文再切回中文，开始游戏进入 Main）、`Battle60`（无敌下正常刷怪 60 秒，含降落、老师张望、板擦 1–5 个）、`AllyAll`（每种敌人倒戈，等墨水爆开）、`Bosses`（4 页 Boss 依次：弱点圈中 / 圈空 / 超时，打断全部触手 / 炮台，橡皮王冲刺撞墙，打死 → 翻页 → 课间自动选 → 下一页，最后一页结束本局）、`TimeScaleInterleave`（同帧击杀顿帧 + 选卡 / Esc / 课间翻页 / 选卡中暂停，最后 timeScale 必须回到 1）。跑的时候游戏 3 倍速。
+- **自动验收（T27，`DebugTools/AcceptanceScenarios.cs`、`Tests/PlayMode/AcceptancePlayModeTests.cs`）**：测试名前缀是 ACCEPTANCE 节号，例如 `S25_WeakPointRules`（圈中扣 25%、圈空 / 超时不扣、离场打不到、暂停时计时停住）、`S40_InklingRules`（不断触手不露出、断一根立刻露出、每档弹幕量不下降）、`S40_EraserKingDash`、`S23_TeacherStrikes`、`S28_AllyRules`、`S38_ShootersDontHitThemselves`、`S24_DropInRules`、`S21_CoinsSettleOnce`、`S21_FallbackCards`、`S32_CodexCounts`、`S20_BossDamageModel`；EditMode `S29_SettingsLanguageTutorial_RoundTrip`。ACCEPTANCE 里对应条目标了〔自动：测试名〕。新加规则时优先往这里加一个场景，而不是往 ACCEPTANCE 加人工条目。
 - **EditMode（3 个）**：旧存档读入后新字段是默认值；`LocTable` 每行中英文都有、代码里 `Loc.Get / Format("key")` 的 key 都在表里；Build Settings 里 Menu = 0、Main = 1。
 - 任何 Error / Exception 日志都会让测试失败，并打印完整调用栈。测试期间存档、每局记录、图鉴写到系统临时目录 `DoodleSmoke/<测试名>`（`DataPaths.RootOverride`），**不会碰你的真实存档**。
 - **在编辑器里跑：**Window → General → Test Runner，PlayMode / EditMode 页签点 Run All。
@@ -243,6 +244,7 @@
 | T24 | `task/codex-art` | 图鉴模组 / 装备改成代码画的黑线涂鸦图标（37 个）；中文文案润色 | 第 42 节 |
 | T25 | `task/design-page4` | 第 4 页 + 新 Boss 设计稿 `DESIGN-page4.md`（只有文档，等 Lin 选方案） | — |
 | T26 | `task/code-review-sweep-4` | 第四轮代码审查（T19–T24）：修 1 个（橡皮王离场预警期间攒冲刺次数、回场就冲刺），4 个待定点；PLAYTEST 第 4 次脚本补 T23–T24 | 第 43 节 |
+| T27 | `task/acceptance-tests` | 自动验收测试：PlayMode +11、EditMode +1（共 PlayMode 16、EditMode 5），ACCEPTANCE 第 20–43 节 40 条标〔自动〕，PLAYTEST 末尾人工验收精简清单（36 条） | ACCEPTANCE 开头的提示 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 
