@@ -133,6 +133,8 @@ public class GlueTrail : MonoBehaviour
     {
         float dt = Time.deltaTime;
         bool anyAlly = false;
+        // 还在生效的胶水团的包围盒：子弹先和它比，在外面的不用逐个胶水团检查（结果和逐个检查一样）
+        Vector2 boxMin = new Vector2(float.MaxValue, float.MaxValue), boxMax = new Vector2(float.MinValue, float.MinValue);
         for (int i = blobs.Count - 1; i >= 0; i--)
         {
             Blob b = blobs[i];
@@ -149,6 +151,11 @@ public class GlueTrail : MonoBehaviour
                 b.sr.color = c;
             }
             if (b.ally && b.age < b.life) anyAlly = true;
+            if (b.age < b.life)
+            {
+                boxMin = Vector2.Min(boxMin, b.pos - new Vector2(b.radius, b.radius));
+                boxMax = Vector2.Max(boxMax, b.pos + new Vector2(b.radius, b.radius));
+            }
         }
         if (blobs.Count == 0 || dt <= 0f) return;
 
@@ -168,7 +175,9 @@ public class GlueTrail : MonoBehaviour
         {
             BasicBullet bl = bulletBuffer[i];
             if (bl == null) continue;
-            if (InsideAny(bl.transform.position)) bl.Slow(bulletSlowFactor, 0.1f);
+            Vector2 bp = bl.transform.position;
+            if (bp.x < boxMin.x || bp.x > boxMax.x || bp.y < boxMin.y || bp.y > boxMax.y) continue;
+            if (InsideAny(bp)) bl.Slow(bulletSlowFactor, 0.1f);
         }
         bulletBuffer.Clear();
 
