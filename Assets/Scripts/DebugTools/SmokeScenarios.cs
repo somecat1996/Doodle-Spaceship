@@ -74,7 +74,8 @@ public static class SmokeScenarios
         if (invincible)
         {
             GameObject p = TargetService.Player;
-            PlayerCollider pc = p != null ? p.GetComponent<PlayerCollider>() : null;
+            PlayerCollider pc = p != null ? p.GetComponentInChildren<PlayerCollider>() : null; // 受击碰撞体在子物体上
+            if (pc == null) pc = UnityEngine.Object.FindAnyObjectByType<PlayerCollider>();
             if (pc != null) pc.SetInvensible(0.5f);
         }
         if (autoPick)
@@ -164,7 +165,8 @@ public static class SmokeScenarios
         if (SettingsPanel.Current != null) SettingsPanel.Current.Close();
         yield return null;
 
-        CodexPanel cp = CodexPanel.Open(null);
+        Canvas anyCanvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
+        CodexPanel cp = CodexPanel.Open(anyCanvas != null ? anyCanvas.rootCanvas : null);
         if (cp == null) Fail("CodexPanel.Open returned null");
         yield return WaitReal(0.5f);
         if (CodexPanel.Current != null) UnityEngine.Object.Destroy(CodexPanel.Current.gameObject);
@@ -351,8 +353,8 @@ public static class SmokeScenarios
             {
                 yield return Wait(0f, () => cycle == null || cycle.Current == BossWeakPointCycle.State.Present, 20f, "eraser present");
                 ek.DebugDashNow();
-                yield return Wait(0f, () => ek == null || ek.Stunned, 15f, "eraser dash -> stun", false);
-                if (ek != null && !ek.Stunned) Note("EraserKing did not reach stun (dash may have timed out)");
+                // 撞墙后会立即发晕并请求露出弱点（离场），所以"发晕"或"弱点流程开始"都算到达
+                yield return Wait(0f, () => ek == null || ek.Stunned || (cycle != null && cycle.Current != BossWeakPointCycle.State.Present), 15f, "eraser dash -> stun");
                 yield return Wait(0f, () => cycle == null || cycle.Current == BossWeakPointCycle.State.Present, 25f, "eraser back after stun");
             }
 
