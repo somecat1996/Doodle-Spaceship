@@ -209,6 +209,23 @@
   EditMode 把 `PlayMode` 换成 `EditMode`。结果看 xml 里 `<test-run ... passed= failed=>`，失败原因在 `<failure><message>`；`[Smoke]` 开头的日志是进度。本机一次：EditMode 约 10 秒、PlayMode 约 2 分钟（不含首次导入）。
 - 跑完 Unity 可能顺手改写 `ProjectSettings/TimeManager.asset`、`SceneTemplateSettings.json`（新版本的格式），不用提交。
 
+### 性能压力测试 `DebugTools/StressScenarios.cs`、`Tests/PlayMode/PerfStressTests.cs`（T28）
+- `PerfStressTests.Stress60` 标了 Explicit，**不进 Run All**。需要时在 Test Runner 里选中它单独跑（约 90 秒），或者命令行加 `-testFilter PerfStressTests`。
+- 场景内容：
+  - 模组全拿，子弹补到 320 颗、敌人补到 32 个。
+  - 飞船由 `DebugSteer`（测试用的假鼠标，正常游戏里一直关着）控制，自动画圈、画线挡子弹。
+  - 每 2.5 秒策反 4 个敌人（到期墨水爆开），每 12 秒老师扔板擦。
+- 先测 60 秒帧时间和每帧 GC，再开 Profiler 20 秒按脚本统计耗时和 GC。报告写到 `%TEMP%\DoodleSmoke\perf-report.md`。
+- 12-06 的结果和优化建议在仓库外的 `D:\Github\Unity\_reports\perf-T28.md`：
+  - 编辑器里平均 6.7 ms/帧，P99 13 ms。
+  - 每帧 GC 从 42.5 KB 降到 17.5 KB。
+  - 偶发 40–60 ms 的帧还没查到原因。
+  - 粒子、打击反馈特效数量、子弹图层是下一步能省的地方，都会影响表现，没动。
+- 写新的每帧代码时注意：
+  - 比较 tag 用 `CompareTag`，不要用 `.tag ==`（后者每次分配一个字符串）。
+  - 经常找不到组件的地方用 `TryGetComponent`。
+  - 每帧遍历子弹 / 敌人用 `BasicBullet.CopyActive`、`TargetService.CopyEnemies` 配复用的列表。
+
 ## 4. 待办与已知问题
 
 第一批任务（存档、Dog、局内成长、老师巡视、性能地基、纸页 + Eraser King、菜单墨水升级、第二批模组）已在 12 月 3 日全部合并到 `main`。
@@ -245,6 +262,7 @@
 | T25 | `task/design-page4` | 第 4 页 + 新 Boss 设计稿 `DESIGN-page4.md`（只有文档，等 Lin 选方案） | — |
 | T26 | `task/code-review-sweep-4` | 第四轮代码审查（T19–T24）：修 1 个（橡皮王离场预警期间攒冲刺次数、回场就冲刺），4 个待定点；PLAYTEST 第 4 次脚本补 T23–T24 | 第 43 节 |
 | T27 | `task/acceptance-tests` | 自动验收测试：PlayMode +11、EditMode +1（共 PlayMode 16、EditMode 5），ACCEPTANCE 第 20–43 节 40 条标〔自动〕，PLAYTEST 末尾人工验收精简清单（36 条） | ACCEPTANCE 开头的提示 |
+| T28 | `task/perf-stress` | 性能压力测试（300+ 子弹、30+ 敌人、60 秒，Explicit 不进 Run All）+ 3 个安全优化（CompareTag、TryGetComponent、胶水痕包围盒）：每帧 GC 42.5 → 17.5 KB；报告在仓库外 `_reports/perf-T28.md` | 不需要人工验收（冒烟测试全过） |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 
