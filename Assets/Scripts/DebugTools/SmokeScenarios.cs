@@ -85,10 +85,10 @@ public static class SmokeScenarios
             IntermissionUI iu = UnityEngine.Object.FindAnyObjectByType<IntermissionUI>();
             if (iu != null && iu.IsVisible && Time.frameCount % 10 == 0)
             {
+                // 依次尝试第 0、1、2、3 张卡（买不起 / 不可选的卡点了没反应）；每 9 次返回上一层，换个节点
                 intermissionPicks++;
-                // 某些节点的卡片可能买不起 / 不可选：多次没关掉就返回上一层，再选
-                if (intermissionPicks % 4 == 3) iu.Back();
-                else iu.PickIndex(intermissionPicks % 8 < 4 ? 0 : 3);
+                if (intermissionPicks % 9 == 0) iu.Back();
+                else iu.PickIndex(intermissionPicks % 4);
             }
         }
         if (speedUp && Time.timeScale > 0.99f && Time.timeScale < Speed)
