@@ -173,7 +173,8 @@ public class DebugPanel : MonoBehaviour
         if (invincible)
         {
             GameObject p = TargetService.Player;
-            PlayerCollider pc = p != null ? p.GetComponent<PlayerCollider>() : null;
+            PlayerCollider pc = p != null ? p.GetComponentInChildren<PlayerCollider>() : null; // 受击碰撞体在子物体上
+            if (pc == null) pc = UnityEngine.Object.FindAnyObjectByType<PlayerCollider>();
             if (pc != null) pc.SetInvensible(0.25f);
         }
         if (infiniteInk && InkSystem.Instance != null) InkSystem.Instance.AddInk(9999f);

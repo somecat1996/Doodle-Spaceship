@@ -192,6 +192,21 @@
   - **Player**：无敌、满血、加金币、加铅笔屑、无限墨水。
   - **Info**：倒戈数 / 上限、敌人数、子弹数、页面阶段、Boss 血量和弱点状态、老师状态和被抓次数、墨水、timeScale；勾 "Info overlay when closed" 后关掉面板也在左上角显示。
 
+### 自动冒烟测试 `Assets/Tests/`、`DebugTools/SmokeScenarios.cs`（T23）
+- 用 Unity Test Framework（`com.unity.test-framework` 1.6.0）。测试程序集引用不到 Assembly-CSharp，所以场景逻辑写在游戏程序集的 `SmokeScenarios`（只在编辑器 / Development Build 编译），测试用反射调用。
+- **PlayMode（5 个）**：`MenuFlow`（设置、图鉴开关，切英文再切回中文，开始游戏进入 Main）、`Battle60`（无敌下正常刷怪 60 秒，含降落、老师张望、板擦 1–5 个）、`AllyAll`（每种敌人倒戈，等墨水爆开）、`Bosses`（4 页 Boss 依次：弱点圈中 / 圈空 / 超时，打断全部触手 / 炮台，橡皮王冲刺撞墙，打死 → 翻页 → 课间自动选 → 下一页，最后一页结束本局）、`TimeScaleInterleave`（同帧击杀顿帧 + 选卡 / Esc / 课间翻页 / 选卡中暂停，最后 timeScale 必须回到 1）。跑的时候游戏 3 倍速。
+- **EditMode（3 个）**：旧存档读入后新字段是默认值；`LocTable` 每行中英文都有、代码里 `Loc.Get / Format("key")` 的 key 都在表里；Build Settings 里 Menu = 0、Main = 1。
+- 任何 Error / Exception 日志都会让测试失败，并打印完整调用栈。测试期间存档、每局记录、图鉴写到系统临时目录 `DoodleSmoke/<测试名>`（`DataPaths.RootOverride`），**不会碰你的真实存档**。
+- **在编辑器里跑：**Window → General → Test Runner，PlayMode / EditMode 页签点 Run All。
+- **命令行跑（先在 Unity 里关掉这个工程，或者用一份工作树拷贝）：**
+
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.3.6f1\Editor\Unity.exe" -batchmode -projectPath "D:\Github\Unity\Doodle Spaceship" -runTests -testPlatform PlayMode -testResults "$env:TEMP\playmode.xml" -logFile "$env:TEMP\playmode.log"
+```
+
+  EditMode 把 `PlayMode` 换成 `EditMode`。结果看 xml 里 `<test-run ... passed= failed=>`，失败原因在 `<failure><message>`；`[Smoke]` 开头的日志是进度。本机一次：EditMode 约 10 秒、PlayMode 约 2 分钟（不含首次导入）。
+- 跑完 Unity 可能顺手改写 `ProjectSettings/TimeManager.asset`、`SceneTemplateSettings.json`（新版本的格式），不用提交。
+
 ## 4. 待办与已知问题
 
 第一批任务（存档、Dog、局内成长、老师巡视、性能地基、纸页 + Eraser King、菜单墨水升级、第二批模组）已在 12 月 3 日全部合并到 `main`。
@@ -223,6 +238,7 @@
 | T20 | `task/playtest-fixes-1` | 试玩反馈：射手（课本骑士等）不再被自己的子弹打到；暂停菜单里的设置面板排序层修正、按画布大小缩放 | 第 38 节 |
 | T21 | `task/dropin-fade` | 敌人入场改为原地由大变小 + 淡入（`dropIn.style`，可切回从上方落下），淡阴影可关 | 第 39 节 |
 | T22 | `task/boss-tuning-1` | Boss 调整：墨水瓶断触手后攻击升级、只有断触手才露出弱点；铅笔母舰弹速 20 → 10 + 开火预警；橡皮王受 8 次攻击后冲刺；Boss 子弹不伤自己 | 第 40 节 |
+| T23 | `task/smoke-tests` | 自动冒烟测试：PlayMode 5 个 + EditMode 3 个，测试数据隔离；修 Build Settings 缺 Main、调试面板无敌无效 | 第 41 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

@@ -31,7 +31,7 @@ public static class SaveSystem
     static SaveData data;
     static SaveData defaults;
 
-    public static string SaveFolder => Application.persistentDataPath;
+    public static string SaveFolder => DataPaths.Root;
     public static string SavePath => Path.Combine(SaveFolder, FileName);
     static string MarkerPath => Path.Combine(SaveFolder, MigratedMarkerName);
     static string StreamingXmlPath => Path.Combine(Application.streamingAssetsPath, LegacyXmlName);
