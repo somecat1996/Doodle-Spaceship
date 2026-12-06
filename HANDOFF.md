@@ -58,6 +58,7 @@
 ### 涂鸦图鉴 `Core/CodexData.cs`、`Run/CodexTracker.cs`、`Menu/CodexPanel.cs`（T14）
 - 存档 `SaveData.codex`（`enemies`：key + kills + turned；`mods`：拿到过的 RunMod.id）。敌人 key = 预制体名（小墨渍算 InkBlot）或 `Boss:类型名`；目录在 `CodexData.EnemyKeys`，**新加敌人要加进去并在 LocTable 加 `codex.<key>.name/.desc`**。
 - `CodexTracker`（Main 场景自动创建）记遇到 / 击杀 / 倒戈 / 模组，一局结束、离开场景、关游戏时写盘；第一次遇到某种敌人时把它最大的精灵存成 `persistentDataPath/codex/<key>.png`，菜单读这张图。
+- 模组 / 装备的图标（T24）：`Menu/CodexIcons.cs` 用代码画黑色手绘线条（128×128，透明底，按模组 id 一幅，第一次用到时画好并缓存），底下垫冲淡一半的便利贴颜色。新加模组时在 `CodexIcons.Draw` 里加一个 `case`；没加的按第一个标签画通用图案，EditMode 测试 `CodexIcons_EveryModHasDoodle` 会报出来（图片导出到临时目录 `DoodleSmoke/CodexIcons`，`_sheet.png` 是总览）。
 
 ### 字体和本地化 `Assets/Scripts/Core/`（T3）
 - `UIFont`：`UIFont.Default` = 内置 `LegacyRuntime.ttf`。进场景时自动创建 `[UIFont]`（DontDestroyOnLoad），每次加载场景扫一遍全部 Text（含未激活），之后每 `UIFont.sweepInterval`（0.5 秒，实时）扫新出现的 Text：换字体，第一次碰到时按 `LocTable.StaticTexts` 把场景里写死的英文（Buy / Select / Game Over / 技能说明等，区分大小写）换成当前语言。
@@ -239,6 +240,7 @@
 | T21 | `task/dropin-fade` | 敌人入场改为原地由大变小 + 淡入（`dropIn.style`，可切回从上方落下），淡阴影可关 | 第 39 节 |
 | T22 | `task/boss-tuning-1` | Boss 调整：墨水瓶断触手后攻击升级、只有断触手才露出弱点；铅笔母舰弹速 20 → 10 + 开火预警；橡皮王受 8 次攻击后冲刺；Boss 子弹不伤自己 | 第 40 节 |
 | T23 | `task/smoke-tests` | 自动冒烟测试：PlayMode 5 个 + EditMode 3 个，测试数据隔离；修 Build Settings 缺 Main、调试面板无敌无效 | 第 41 节 |
+| T24 | `task/codex-art` | 图鉴模组 / 装备改成代码画的黑线涂鸦图标（37 个）；中文文案润色 | 第 42 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

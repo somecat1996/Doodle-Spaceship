@@ -50,7 +50,7 @@ public static class LocTable
         A("feedback.combo", "连击 ×{0}", "COMBO ×{0}");
         A("settings.music", "音乐", "Music");
         A("settings.sfx", "音效", "Sound FX");
-        A("settings.shake", "震屏强度", "Screen Shake");
+        A("settings.shake", "屏幕震动", "Screen Shake");
         A("settings.fullscreen", "全屏", "Fullscreen");
         A("settings.language", "语言", "Language");
         A("settings.on", "开", "ON");
@@ -69,7 +69,7 @@ public static class LocTable
         A("codex.locked_enemy", "还没在纸上见过它。", "Haven't met this one on paper yet.");
         A("codex.locked_mod", "还没拿到过。", "Not picked up yet.");
         A("codex.BallShooter.name", "纸团射手", "Ball Shooter");
-        A("codex.BallShooter.desc", "射出会拐弯追你的纸团，最容易骗去打别的敌人。", "Fires curving paper balls that chase you. Easiest to trick into hitting others.");
+        A("codex.BallShooter.desc", "射出会拐弯追你的纸团，最容易骗它去打别的敌人。", "Fires curving paper balls that chase you. Easiest to trick into hitting others.");
         A("codex.Prism.name", "三棱镜", "Prism");
         A("codex.Prism.desc", "蓄力后射出很快的直线弹。在它和你之间画一道线，就能原路弹回去。", "Charges, then fires a fast straight shot. A line between you bounces it right back.");
         A("codex.SpreadShooter.name", "散射怪", "Spread Shooter");
@@ -99,7 +99,7 @@ public static class LocTable
         A("codex.Boss:PencilCarrier.desc", "炮台齐射，还会用直尺激光扫过整张纸。", "Turrets fire volleys while a ruler laser sweeps the page.");
 
         A("settings.reset_tutorial", "重置新手引导", "Reset Tutorial");
-        A("settings.tutorial_reset_done", "好了，下次开局重新教一遍", "Done. The tutorial will play again next run.");
+        A("settings.tutorial_reset_done", "好了，下一局重新教一遍。", "Done. The tutorial will play again next run.");
 
         // ================= 新手引导（T12） =================
         A("tut.move", "动动鼠标：飞船会跟着你的笔尖走。", "Move the mouse: your ship follows the pen tip.");
@@ -129,21 +129,21 @@ public static class LocTable
         A("boss.wp.leaving", "它要溜了！", "IT'S SNEAKING OFF!");
         A("boss.wp.circle_it", "快圈住弱点！", "CIRCLE THE WEAK SPOT!");
         A("boss.wp.hit", "正中弱点！", "WEAK SPOT HIT!");
-        A("boss.wp.miss", "圈空了…", "MISSED...");
-        A("boss.wp.timeout", "弱点溜走了…", "TOO SLOW...");
+        A("boss.wp.miss", "圈空了……", "MISSED...");
+        A("boss.wp.timeout", "弱点溜走了……", "TOO SLOW...");
         A("boss.wp.returning", "它回来了！", "IT'S BACK!");
 
         // ================= 墨水 HUD =================
         A("ink.off", "墨线 关     F1 打开", "INK  OFF     F1  turn on");
         A("ink.out", "没墨了 - 先松开左键", "OUT OF INK  -  release Left Mouse");
-        A("ink.drawing", "墨线 开     正在涂鸦...", "INK  ON     drawing...");
+        A("ink.drawing", "墨线 开     正在涂鸦……", "INK  ON     drawing...");
         A("ink.idle", "墨线 开     左键 画线     右键 文具     F1 关闭", "INK  ON     Left Mouse  draw     Right Mouse  skill     F1  off");
 
         // ================= 老师巡视 =================
         A("teacher.warning", "老师来了！", "TEACHER IS COMING");
-        A("teacher.looking", "老师在看...", "LOOKING...");
+        A("teacher.looking", "老师在看……", "LOOKING...");
         A("teacher.caught", "被抓到了！", "CAUGHT!");
-        A("teacher.safe", "呼...好险", "PHEW...");
+        A("teacher.safe", "呼……好险", "PHEW...");
         A("teacher.status.off", "老师巡视 关     F2 打开", "TEACHER  OFF     F2  turn on");
         A("teacher.status.away", "老师不在", "TEACHER  AWAY");
         A("teacher.status.looking", "老师在看 - 别动！", "TEACHER  LOOKING - hold still!");
@@ -208,7 +208,7 @@ public static class LocTable
         Mod("desk_cover", "课本挡脸", "被抓时扣护盾而不是生命，每页一次。", "Desk Cover", "Caught: lose a shield, not health. Once per page.");
         Mod("passing_notes", "传小纸条", "老师巡视时，敌人也不敢开火。", "Passing Notes", "During patrols, enemies stop shooting too.");
         // ---- 超级模组 ----
-        Mod("doodle_master", "涂鸦大师", "子弹飞 1 秒后变成自己人。敌人刷得快 25%。", "Doodle Master", "Bullets turn friendly after 1s. Enemies spawn 25% faster.");
+        Mod("doodle_master", "涂鸦大师", "子弹飞 1 秒后变成自己人。敌人来得快 25%。", "Doodle Master", "Bullets turn friendly after 1s. Enemies spawn 25% faster.");
         Mod("one_stroke_art", "一笔画", "画的圈留在纸上 5 秒，变成策反敌人的区域。", "One-Stroke Art", "Loops stay 5s as zones that turn enemies.");
         Mod("ruler_compass", "尺规作图", "笔画自动拉直。直线反弹伤害翻倍。", "Ruler & Compass", "Strokes snap straight. Straight bounces deal 2x damage.");
         Mod("carbon_copy", "复写纸", "镜像分身照着你的墨线画，还会帮你吸引火力。", "Carbon Copy", "A mirrored twin copies your lines and draws fire.");
@@ -225,7 +225,7 @@ public static class LocTable
         A("tool.generic_desc", "右键使用这个技能。", "Use this skill with right click.");
         // ---- 装备槽：机身（描述带参数） ----
         Mod("hull_paper_plane", "纸飞机", "墨水 {0}，生命上限 {1}。", "Paper Plane", "{0} ink, {1} max HP.");
-        Mod("hull_ufo_mode", "UFO 模式", "受击判定缩小（{0}）。", "UFO Mode", "Smaller hitbox ({0}).");
+        Mod("hull_ufo_mode", "UFO 模式", "能被打中的范围变小（{0}）。", "UFO Mode", "Smaller hitbox ({0}).");
         Mod("hull_pencil_tank", "铅笔坦克", "生命上限 {0}，墨水 {1}。", "Pencil Tank", "{0} max HP, {1} ink.");
         // ---- 兜底奖励卡（T6，描述带参数） ----
         Mod("fallback_heal", "课间零食", "回复 {0} 点生命。", "Snack Break", "Restore {0} health.");
