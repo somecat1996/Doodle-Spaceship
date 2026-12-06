@@ -238,8 +238,9 @@ public static class Batch2Enemies
         Transform root = ink.transform;
         for (int c = 0; c < root.childCount; c++)
         {
-            InkStroke s = root.GetChild(c).GetComponent<InkStroke>();
-            if (s == null || !s.IsSolid) continue;
+            // TryGetComponent：墨线系统下还有闭合提示、画圈特效等没有 InkStroke 的子物体，GetComponent 找不到时在编辑器里会分配内存
+            InkStroke s;
+            if (!root.GetChild(c).TryGetComponent(out s) || !s.IsSolid) continue;
             if (DistanceSqToStroke(s, pos) <= r2) strokeBuffer.Add(s);
         }
         return strokeBuffer;

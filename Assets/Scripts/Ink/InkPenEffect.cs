@@ -41,7 +41,8 @@ public abstract class InkPenEffect : MonoBehaviour
     protected static bool GetBullet(Collider2D other, out BasicBullet bullet, out Rigidbody2D rb)
     {
         rb = other.attachedRigidbody;
-        bullet = rb != null ? rb.GetComponent<BasicBullet>() : other.GetComponentInParent<BasicBullet>();
+        if (rb != null) rb.TryGetComponent(out bullet); // 找不到时不分配（GetComponent 在编辑器里会）
+        else bullet = other.GetComponentInParent<BasicBullet>();
         if (bullet == null) return false;
         if (rb == null) rb = bullet.GetComponent<Rigidbody2D>();
         return rb != null;

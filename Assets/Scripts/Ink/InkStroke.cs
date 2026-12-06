@@ -330,7 +330,10 @@ public class InkStroke : MonoBehaviour
         if (owner == null || !owner.inkEnabled || points.Count < 2) return;
 
         Rigidbody2D rb = other.attachedRigidbody;
-        BasicBullet bullet = rb != null ? rb.GetComponent<BasicBullet>() : other.GetComponentInParent<BasicBullet>();
+        // TryGetComponent：碰到的大多是敌人、飞船等非子弹刚体，GetComponent 找不到时在编辑器里会分配内存
+        BasicBullet bullet;
+        if (rb != null) rb.TryGetComponent(out bullet);
+        else bullet = other.GetComponentInParent<BasicBullet>();
         if (bullet == null || bullet.IsReflectLocked()) return;
         if (rb == null) rb = bullet.GetComponent<Rigidbody2D>();
         if (rb == null) return;
