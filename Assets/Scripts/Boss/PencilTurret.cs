@@ -53,6 +53,9 @@ public class PencilTurret : MonoBehaviour, Damage, IBossTarget
         col.isTrigger = true;
         col.radius = owner.turretRadius;
 
+        warning = ShotTelegraph.Create(transform, lineMat, sortingLayerId, sortingOrder + 3, owner.turretRadius * 1.1f);
+        warning.SetStyle(owner.telegraphColor, owner.telegraphAimLength);
+
         GameObject v = new GameObject("Sharpener");
         v.transform.SetParent(transform, false);
         v.transform.localScale = new Vector3(owner.turretSize, owner.turretSize, 1f);
@@ -107,12 +110,28 @@ public class PencilTurret : MonoBehaviour, Damage, IBossTarget
         if (owner.TurretsActive)
         {
             shootTimer += dt;
-            if (shootTimer >= owner.turretShootInterval)
+            // T22：开火前 turretTelegraph 秒显示预警（收缩红圈 + 瞄准线）
+            float interval = owner.turretShootInterval;
+            float warn = Mathf.Clamp(owner.turretTelegraph, 0f, Mathf.Max(0f, interval * 0.8f));
+            if (warning != null)
+            {
+                if (warn > 0f && shootTimer >= interval - warn && shootTimer < interval)
+                {
+                    Vector2 c = Center;
+                    Transform target = TargetService.GetAimTarget(c);
+                    Vector2 dir = target != null ? (Vector2)target.position - c : Vector2.down;
+                    warning.Show(c, dir, (shootTimer - (interval - warn)) / warn);
+                }
+                else warning.Hide();
+            }
+            if (shootTimer >= interval)
             {
                 shootTimer = 0f;
+                if (warning != null) warning.Hide();
                 owner.ShootTurret(this);
             }
         }
+        else if (warning != null) warning.Hide();
 
         if (flashTimer > 0f) flashTimer -= dt;
         float f = owner.flashTime > 0f ? Mathf.Clamp01(flashTimer / owner.flashTime) : 0f;
@@ -173,8 +192,11 @@ public class PencilTurret : MonoBehaviour, Damage, IBossTarget
         owner.ReportPartDamage(this, applied, new BossHitInfo(applied, BossDamageSource.Laser, owner.gameObject, Vector2.zero, Center), true);
     }
 
+    ShotTelegraph warning;
+
     void Break()
     {
+        if (warning != null) warning.Hide();
         Health = 0;
         Broken = true;
         fallTimer = 0f;

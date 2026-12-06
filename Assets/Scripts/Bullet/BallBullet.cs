@@ -13,7 +13,7 @@ public class BallBullet : BasicBullet
         {
             AllySteer(); // 策反子弹：不追玩家/诱饵（Red Ink 时追敌人）
         }
-        else if (!reflected && lifeTimer <= life) // 墨线：反弹后不再追踪
+        else if (!reflected && !LaunchedStraight && lifeTimer <= life) // 墨线：反弹后不再追踪；固定方向发射（LaunchStraight）的不追踪
         {
             // 有诱饵时追最近的诱饵，否则追玩家；都没有时保持原方向
             Transform target = TargetService.GetAimTarget(transform.position, AimSeed); // 有分身时按种子在玩家和分身之间二选一

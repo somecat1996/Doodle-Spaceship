@@ -15,7 +15,8 @@ using UnityEngine;
 ///    正面命中时子弹被弹开（弹飞残影 + 正面弧线闪光），不扣血。
 ///  - 每 summonInterval 秒在身边召唤 summonCount 只 BallShooter。
 ///  - 血量低于 enrageThreshold 时移动速度 × enrageSpeedMultiplier。
-///  - 每 dashInterval 秒蓄力 dashWindup 秒后朝玩家（或诱饵）直线冲刺，撞到活动范围的边（"墙"）后发晕 stunDuration 秒。
+///  - 受到 dashHitsToTrigger 次攻击（T22：背面命中 + 正面挡下都算）后蓄力 dashWindup 秒，朝玩家（或诱饵）直线冲刺，
+///    撞到活动范围的边（"墙"）后发晕 stunDuration 秒；冲刺后重新计数。按时间冲刺（dashInterval）默认关闭（enableTimedDash）。
 ///  - 露出弱点（T2 实现）：被反弹的子弹从背后命中累计 reflectedBackHitsToExpose 次，或者冲刺撞墙发晕，各请求一次。
 /// 仍带 Enemy 标签：敌方子弹碰到它会消失、离开它的碰撞体后激活；玩家碰到它会受伤（实现 Damage 接口）。
 /// </summary>
@@ -86,9 +87,13 @@ public class EraserKing : PageBoss
     [Header("冲刺撞墙")]
     [Tooltip("是否会冲刺（冲刺撞墙发晕是露出弱点的条件之一）")]
     public bool enableDash = true;
-    [Tooltip("冲刺间隔（秒，从上一次发晕结束算）")]
+    [Tooltip("T22：受到多少次攻击后冲刺（背面命中 + 正面挡下都算一次；冲刺 / 发晕期间不计）；0 = 不按次数冲刺")]
+    public int dashHitsToTrigger = 8;
+    [Tooltip("T22：是否还按时间冲刺（旧行为，默认关）")]
+    public bool enableTimedDash = false;
+    [Tooltip("按时间冲刺的间隔（秒，从上一次发晕结束算；enableTimedDash 打开时生效）")]
     public float dashInterval = 12f;
-    [Tooltip("入场后第一次冲刺的延迟（秒）")]
+    [Tooltip("入场后第一次按时间冲刺的延迟（秒；enableTimedDash 打开时生效）")]
     public float firstDashDelay = 8f;
     [Tooltip("冲刺前的蓄力时间（秒）：原地抖动、转向目标")]
     public float dashWindup = 0.9f;
@@ -365,10 +370,13 @@ public class EraserKing : PageBoss
         {
             case DashState.None:
                 dashTimer += dt;
-                if (dashInterval > 0f && dashTimer >= dashInterval)
+                bool byTime = enableTimedDash && dashInterval > 0f && dashTimer >= dashInterval;
+                bool byHits = dashHitsToTrigger > 0 && HitsSinceDash >= dashHitsToTrigger;
+                if (byTime || byHits)
                 {
                     dashState = DashState.Windup;
                     dashTimer = 0f;
+                    HitsSinceDash = 0;
                 }
                 return false;
 
@@ -444,10 +452,21 @@ public class EraserKing : PageBoss
         dashTimer = 0f;
     }
 
+    /// <summary>距上次冲刺受到的攻击次数（T22；调试面板显示）。</summary>
+    public int HitsSinceDash { get; private set; }
+
+    /// <summary>受到一次攻击（背面命中或正面挡下）：只在正常横扫时计数。</summary>
+    void CountDashHit()
+    {
+        if (!enableDash || entering || IsDead || IsAway || dashState != DashState.None) return;
+        HitsSinceDash++;
+    }
+
     void EndDash()
     {
         dashState = DashState.None;
         dashTimer = 0f;
+        HitsSinceDash = 0;
         if (waypoints.Count == 0) return;
         Vector2 pos = transform.position;
         int best = 0;
@@ -549,6 +568,7 @@ public class EraserKing : PageBoss
         flashTimer = flashTime;
         flashColor = blockFlashColor;
         blockTimer = flashTime * 2f;
+        CountDashHit(); // T22：正面挡下也算一次攻击
         return false;
     }
 
@@ -556,6 +576,7 @@ public class EraserKing : PageBoss
     {
         flashTimer = flashTime;
         flashColor = hitFlashColor;
+        CountDashHit(); // T22：受到足够攻击后冲刺撞墙
         if (gameController == null) gameController = TargetService.GameController;
         if (gameController != null && moneyPerHit > 0) gameController.AddMoney(moneyPerHit);
 
@@ -578,6 +599,7 @@ public class EraserKing : PageBoss
     /// <summary>正面命中：不扣血，生成一个弹飞的子弹残影并让正面挡板闪一下。子弹本身会在碰到 Enemy 时自行消失。</summary>
     void Block(Collider2D collision, Vector2 bulletPos, Vector2 v)
     {
+        CountDashHit(); // T22：正面挡下也算一次攻击
         flashTimer = flashTime;
         flashColor = blockFlashColor;
         blockTimer = flashTime * 2f;

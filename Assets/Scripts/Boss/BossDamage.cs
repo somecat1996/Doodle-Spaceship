@@ -126,6 +126,9 @@ public static class BossDamage
     {
         if (target == null || bulletCol == null || !target.CanBeHit) return 0;
         BasicBullet bullet = bulletCol.GetComponentInParent<BasicBullet>();
+        // T22：Boss 自己射出、还没被反弹的子弹不伤自己的本体和部位（发射时设 Shooter = Boss）
+        if (bullet != null && !bullet.IsReflected && !bullet.IsAllyBullet && bullet.Shooter != null
+            && target.Boss != null && bullet.Shooter == target.Boss.gameObject) return 0;
         Damage src = bulletCol.GetComponentInParent<Damage>();
         int dmg = (src != null ? Mathf.Max(1, src.Damage()) : 1) + CombatRules.BulletBonusVsEnemy(bulletCol);
 

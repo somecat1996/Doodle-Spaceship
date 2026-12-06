@@ -137,11 +137,7 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         if (collision.tag == "Enemy")
         {
             // 自己射出、还没被反弹的子弹穿过发射者（T20：课本骑士的课本 / 转身扫到刚射出的子弹时不再把它吃掉）
-            if (Shooter != null && !reflected)
-            {
-                BasicEnemy owner = collision.GetComponentInParent<BasicEnemy>();
-                if (owner != null && owner.gameObject == Shooter) return;
-            }
+            if (Shooter != null && !reflected && IsShooterCollider(collision)) return;
             if (ally)
             {
                 // 策反子弹穿过策反中的敌人（含自己的发射者）
@@ -442,6 +438,23 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
 
     /// <summary>T13：固定方向发射的子弹不再追踪（BasicBullet.Move 用）。</summary>
     protected bool LaunchedStraight { get { return hasLaunchDir; } }
+
+    /// <summary>collision 是否属于发射者（普通敌人或 Boss，含 Boss 的部位）。</summary>
+    bool IsShooterCollider(Collider2D collision)
+    {
+        BasicEnemy owner = collision.GetComponentInParent<BasicEnemy>();
+        if (owner != null) return owner.gameObject == Shooter;
+        PageBoss boss = collision.GetComponentInParent<PageBoss>();
+        return boss != null && boss.gameObject == Shooter;
+    }
+
+    /// <summary>
+    /// 设置固定倍速（一直保持，被反弹后也保持；回池恢复 1）。不改变方向和激活状态（T22：铅笔母舰的三棱镜弹减速）。
+    /// </summary>
+    public void SetSpeedScale(float mult)
+    {
+        speedScale = Mathf.Clamp(mult, 0.05f, 5f);
+    }
 
     /// <summary>复制另一颗子弹的固定倍速（speedScale 不序列化，Instantiate 不会复制；分叉笔尖的复制体用）。</summary>
     public void CopySpeedScaleFrom(BasicBullet other)

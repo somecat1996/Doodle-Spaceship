@@ -116,7 +116,7 @@ public class InklingTentacle : MonoBehaviour, Damage, IBossTarget
         else if (owner.TentaclesActive)
         {
             shootTimer += dt;
-            if (shootTimer >= owner.shootInterval)
+            if (shootTimer >= owner.CurrentShootInterval)
             {
                 shootTimer = 0f;
                 lastShot = owner.ShootFrom(this);

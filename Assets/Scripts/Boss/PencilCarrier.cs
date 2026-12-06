@@ -73,6 +73,15 @@ public class PencilCarrier : PageBoss
     public float turretFirstShotDelay = 1f;
     [Tooltip("借用哪个敌人预制体的子弹（BasicShooter.bullet，三棱镜弹）")]
     public string bulletSourcePrefabName = "Prism";
+    [Tooltip("三棱镜弹速度倍数（T22：Prism 子弹原速 20，默认 ×0.5 = 10；被反弹后也保持）")]
+    public float prismSpeedMult = 0.5f;
+    [Tooltip("炮台开火前的预警时长（秒）：炮台上出现收缩的红圈和瞄准线")]
+    public float turretTelegraph = 0.5f;
+    [Tooltip("第二阶段扇形弹幕开火前的预警时长（秒）：笔尖出现红圈和每一发的瞄准线")]
+    public float fanTelegraph = 0.6f;
+    public Color telegraphColor = new Color(0.9f, 0.15f, 0.1f, 1f);
+    [Tooltip("预警瞄准线长度（世界单位），0 = 只显示圆圈")]
+    public float telegraphAimLength = 3.5f;
     [Tooltip("被打掉后往下掉的距离和时间")]
     public float turretFallDistance = 1.2f;
     public float turretFallTime = 0.6f;
@@ -240,6 +249,8 @@ public class PencilCarrier : PageBoss
         BuildBody();
         BuildTurrets();
         laser = RulerLaser.Create(this, sortingLayerId, 20);
+        fanWarn = ShotTelegraph.Create(transform, lineMaterial, sortingLayerId, 21, 0.35f, Mathf.Max(1, fanCount));
+        fanWarn.SetStyle(telegraphColor, telegraphAimLength);
 
         BoxCollider2D c = gameObject.AddComponent<BoxCollider2D>();
         c.isTrigger = true;
@@ -372,6 +383,7 @@ public class PencilCarrier : PageBoss
     {
         if (laser != null) laser.Cancel();
         fanRemaining = 0;
+        if (fanWarn != null) fanWarn.Hide();
     }
 
     /// <summary>回场后激光重新计时，不会一落地就开火。</summary>
@@ -474,7 +486,12 @@ public class PencilCarrier : PageBoss
         GameObject go = ObjectPool.Spawn(prismPrefab, at, Quaternion.identity);
         if (go == null) return null;
         BasicBullet b = go.GetComponent<BasicBullet>();
-        if (b != null) b.SetAlly(false, false); // 出池已重置阵营，这里再明确一次
+        if (b != null)
+        {
+            b.SetAlly(false, false); // 出池已重置阵营，这里再明确一次
+            b.Shooter = gameObject;  // T22：没被反弹前不伤自己（本体 / 其他炮台）
+            b.SetSpeedScale(prismSpeedMult); // T22：减速
+        }
         PrismBullet pb = go.GetComponent<PrismBullet>();
         if (pb != null) pb.aimOffset = aimOffset; // 初始化（Start / 第一次 Update）在此之后，偏转角会生效
         return go;
@@ -529,10 +546,16 @@ public class PencilCarrier : PageBoss
         }
     }
 
+    ShotTelegraph fanWarn;
+    float[] fanAngles;
+
+    Vector2 FanOrigin { get { return transform.TransformPoint(new Vector3(-bodyLength * 0.5f + 0.3f, 0f, 0f)); } }
+
     void UpdateFan(float dt)
     {
         if (fanRemaining > 0)
         {
+            if (fanWarn != null) fanWarn.Hide();
             fanShotTimer -= dt;
             while (fanRemaining > 0 && fanShotTimer <= 0f)
             {
@@ -540,19 +563,31 @@ public class PencilCarrier : PageBoss
                 int i = n - fanRemaining;
                 float offset = -fanSpread * (n - 1) * 0.5f + fanSpread * i;
                 // 出生在笔尖稍里面（本体碰撞盒内），离开本体后激活
-                Vector2 at = transform.TransformPoint(new Vector3(-bodyLength * 0.5f + 0.3f, 0f, 0f));
-                SpawnPrism(at, offset);
+                SpawnPrism(FanOrigin, offset);
                 fanRemaining--;
                 fanShotTimer += Mathf.Max(0f, fanShotDelay);
             }
             return;
         }
         fanTimer += dt;
+        // T22：开火前 fanTelegraph 秒，笔尖出现收缩红圈 + 每一发的瞄准线（方向跟着目标走）
+        float warn = Mathf.Clamp(fanTelegraph, 0f, Mathf.Max(0f, fanInterval * 0.8f));
+        if (fanWarn != null && warn > 0f && fanInterval > 0f && prismPrefab != null && fanTimer >= fanInterval - warn)
+        {
+            int n = Mathf.Max(1, fanCount);
+            if (fanAngles == null || fanAngles.Length != n) fanAngles = new float[n];
+            for (int i = 0; i < n; i++) fanAngles[i] = -fanSpread * (n - 1) * 0.5f + fanSpread * i;
+            Vector2 from = FanOrigin;
+            Transform target = TargetService.GetAimTarget(from);
+            Vector2 dir = target != null ? (Vector2)target.position - from : Vector2.down;
+            fanWarn.Show(from, dir, (fanTimer - (fanInterval - warn)) / warn, fanAngles);
+        }
         if (fanInterval > 0f && fanTimer >= fanInterval && prismPrefab != null)
         {
             fanTimer = 0f;
             fanRemaining = Mathf.Max(1, fanCount);
             fanShotTimer = 0f;
+            if (fanWarn != null) fanWarn.Hide();
         }
     }
 

@@ -16,6 +16,34 @@ using UnityEngine;
 ///           被墨线反弹或倒戈的 Dog 撞到瓶身会伤害本体；累计撞 dogRamsToExpose 次请求露出一次弱点（瓶塞，T2 实现）。
 /// 所有对象都是代码创建的，不改场景和预制体。
 /// </summary>
+/// <summary>墨水瓶按已断触手数升级攻击的一档（T22）。</summary>
+[System.Serializable]
+public class InklingRageStep
+{
+    [Tooltip("触手吐弹间隔倍数（乘 shootInterval）")]
+    public float shootIntervalMult = 1f;
+    [Tooltip("每条触手每次吐几颗；> 1 时朝目标成扇形直线飞出（不追踪）")]
+    public int bulletsPerShot = 1;
+    [Tooltip("扇形相邻两颗的夹角（度）")]
+    public float fanStep = 14f;
+    [Tooltip("瓶身喷射间隔（秒），0 = 不喷")]
+    public float bodyVolleyInterval = 0f;
+    [Tooltip("瓶身每次喷几颗（扇形，直线飞出）")]
+    public int bodyVolleyCount = 0;
+    [Tooltip("瓶身喷射的扇形总角度（度）")]
+    public float bodyVolleySpread = 60f;
+
+    public InklingRageStep() { }
+
+    public InklingRageStep(float intervalMult, int perShot, float volleyInterval, int volleyCount)
+    {
+        shootIntervalMult = intervalMult;
+        bulletsPerShot = perShot;
+        bodyVolleyInterval = volleyInterval;
+        bodyVolleyCount = volleyCount;
+    }
+}
+
 public class Inkling : PageBoss
 {
     [Header("基础")]
@@ -84,6 +112,25 @@ public class Inkling : PageBoss
     public float inkDotScale = 1f;
     [Tooltip("刚吐出的子弹在这段时间内不会打中吐它的那条触手（秒）")]
     public float selfHitGrace = 1f;
+
+    [Header("断触手后升级攻击（T22）")]
+    [Tooltip("按已断触手数（0..4，4 = 第二阶段）取一档：剩下的触手吐得更快、一次吐多颗，瓶身开始喷扇形墨点。超出表长按最后一档。\n"
+           + "默认每秒墨点数：0 断 1.33 → 1 断 2.5 → 2 断 3.0 → 3 断 3.4 → 第二阶段 3.5（另有喷墨和召唤）")]
+    public InklingRageStep[] rageByBroken =
+    {
+        new InklingRageStep(1f, 1, 0f, 0),
+        new InklingRageStep(0.8f, 2, 0f, 0),
+        new InklingRageStep(0.7f, 2, 4.5f, 5),
+        new InklingRageStep(0.6f, 3, 3.5f, 6),
+        new InklingRageStep(1f, 1, 2.3f, 8),
+    };
+    [Tooltip("瓶身喷射前的预警（秒）：瓶身上出现收缩红圈和每一发的瞄准线")]
+    public float bodyVolleyTelegraph = 0.5f;
+    public Color telegraphColor = new Color(0.9f, 0.15f, 0.1f, 1f);
+
+    [Header("露出弱点（T22）")]
+    [Tooltip("第一阶段也按 BossWeakPoint.forceExposeInterval 兜底强制露出（默认关：第一阶段只有打断触手才露出）")]
+    public bool forcedExposeInPhaseOne = false;
 
     [Header("第二阶段：喷墨")]
     public float splashInterval = 8f;
@@ -156,6 +203,40 @@ public class Inkling : PageBoss
     readonly List<InklingTentacle> tentacles = new List<InklingTentacle>();
     /// <summary>触手（调试面板用）。</summary>
     public IList<InklingTentacle> Tentacles { get { return tentacles; } }
+
+    /// <summary>已断的触手数。</summary>
+    public int BrokenTentacles
+    {
+        get
+        {
+            int n = 0;
+            foreach (InklingTentacle t in tentacles) if (t != null && t.Broken) n++;
+            return n;
+        }
+    }
+
+    /// <summary>当前这一档攻击（按已断触手数）；表为空时 null。</summary>
+    public InklingRageStep Rage
+    {
+        get
+        {
+            if (rageByBroken == null || rageByBroken.Length == 0) return null;
+            return rageByBroken[Mathf.Clamp(BrokenTentacles, 0, rageByBroken.Length - 1)];
+        }
+    }
+
+    /// <summary>触手当前的吐弹间隔（shootInterval × 这一档的倍数）。</summary>
+    public float CurrentShootInterval
+    {
+        get
+        {
+            InklingRageStep r = Rage;
+            return Mathf.Max(0.1f, shootInterval * (r != null ? Mathf.Max(0.05f, r.shootIntervalMult) : 1f));
+        }
+    }
+
+    /// <summary>第一阶段默认不兜底强制露出（只认打断触手）；第二阶段照常。</summary>
+    public override bool AllowForcedExpose { get { return PhaseTwo || forcedExposeInPhaseOne; } }
     readonly List<GameObject> summons = new List<GameObject>();
     int maxBody, maxTentacle;
     int dogRamsSinceExpose;
@@ -256,6 +337,13 @@ public class Inkling : PageBoss
         lineMaterial = new Material(Shader.Find("Sprites/Default"));
         BuildBody();
         BuildTentacles();
+        partDamageExposeThreshold = 0; // T22：不按部位累计伤害露出，只认打断触手（和第二阶段的 Dog 撞瓶身）
+
+        int maxVolley = 1;
+        if (rageByBroken != null)
+            foreach (InklingRageStep r in rageByBroken) if (r != null) maxVolley = Mathf.Max(maxVolley, r.bodyVolleyCount);
+        bodyWarn = ShotTelegraph.Create(transform, lineMaterial, sortingLayerId, 6, 0.45f, maxVolley);
+        bodyWarn.SetStyle(telegraphColor, 3f);
 
         CircleCollider2D c = gameObject.AddComponent<CircleCollider2D>();
         c.isTrigger = true;
@@ -363,8 +451,78 @@ public class Inkling : PageBoss
             SetPosition(restPosition + bob + shake);
         }
 
+        if (!entering) UpdateBodyVolley(dt);
         if (PhaseTwo) UpdatePhaseTwo(dt);
         if (flashTimer > 0f) flashTimer -= dt;
+    }
+
+    // ===================== 瓶身喷射（T22，断触手后出现） =====================
+
+    ShotTelegraph bodyWarn;
+    float bodyVolleyTimer;
+    float[] volleyAngles = new float[0];
+
+    void UpdateBodyVolley(float dt)
+    {
+        InklingRageStep r = Rage;
+        if (r == null || r.bodyVolleyInterval <= 0f || r.bodyVolleyCount <= 0 || inkDotPrefab == null)
+        {
+            bodyVolleyTimer = 0f;
+            if (bodyWarn != null) bodyWarn.Hide();
+            return;
+        }
+        bodyVolleyTimer += dt;
+
+        int n = Mathf.Max(1, r.bodyVolleyCount);
+        if (volleyAngles.Length != n) volleyAngles = new float[n];
+        float step = n > 1 ? r.bodyVolleySpread / (n - 1) : 0f;
+        for (int i = 0; i < n; i++) volleyAngles[i] = -r.bodyVolleySpread * 0.5f + step * i;
+        if (n == 1) volleyAngles[0] = 0f;
+
+        Vector2 c = AimTransform.position;
+        Transform target = TargetService.GetAimTarget(c);
+        Vector2 dir = target != null ? (Vector2)target.position - c : Vector2.down;
+        if (dir.sqrMagnitude < 1e-6f) dir = Vector2.down;
+        dir.Normalize();
+
+        float warn = Mathf.Clamp(bodyVolleyTelegraph, 0f, r.bodyVolleyInterval * 0.8f);
+        if (bodyWarn != null)
+        {
+            if (warn > 0f && bodyVolleyTimer >= r.bodyVolleyInterval - warn)
+                bodyWarn.Show(c, dir, (bodyVolleyTimer - (r.bodyVolleyInterval - warn)) / warn, volleyAngles);
+            else bodyWarn.Hide();
+        }
+        if (bodyVolleyTimer < r.bodyVolleyInterval) return;
+        bodyVolleyTimer = 0f;
+        if (bodyWarn != null) bodyWarn.Hide();
+        float spawnOut = bodyColliderRadius * 0.6f;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 d = Quaternion.Euler(0f, 0f, volleyAngles[i]) * dir;
+            SpawnInkDot(c + d * spawnOut, d);
+        }
+    }
+
+    /// <summary>生成一颗墨点：dir 非零时直线飞出（不追踪），否则按原子弹自己瞄准 / 追踪。没被反弹前不伤自己。</summary>
+    GameObject SpawnInkDot(Vector2 at, Vector2 dir)
+    {
+        GameObject go = ObjectPool.Spawn(inkDotPrefab, at, Quaternion.identity);
+        if (go == null) return null;
+        BasicBullet b = go.GetComponent<BasicBullet>();
+        if (b != null)
+        {
+            b.SetAlly(false, false); // 出池已重置阵营，这里再明确一次
+            b.Shooter = gameObject;  // T22：没被反弹前不打自己的触手 / 瓶身
+            if (dir.sqrMagnitude > 1e-6f) b.LaunchStraight(dir, 1f);
+        }
+        return go;
+    }
+
+    /// <summary>离场时收起预警、喷射重新计时。</summary>
+    public override void OnLeavingPage()
+    {
+        bodyVolleyTimer = 0f;
+        if (bodyWarn != null) bodyWarn.Hide();
     }
 
     // ===================== 弱点流程（T2） =====================
@@ -413,13 +571,23 @@ public class Inkling : PageBoss
     public GameObject ShootFrom(InklingTentacle t)
     {
         if (inkDotPrefab == null || IsDead) return null;
-        GameObject go = ObjectPool.Spawn(inkDotPrefab, t.Tip, Quaternion.identity);
-        if (go != null)
+        InklingRageStep r = Rage;
+        int n = r != null ? Mathf.Max(1, r.bulletsPerShot) : 1;
+        if (n == 1) return SpawnInkDot(t.Tip, Vector2.zero); // 原来的：一颗、自己瞄准
+        // T22：断了触手以后一次吐多颗，朝目标成扇形直线飞出
+        Vector2 from = t.Tip;
+        Transform target = TargetService.GetAimTarget(from);
+        Vector2 dir = target != null ? (Vector2)target.position - from : Vector2.down;
+        if (dir.sqrMagnitude < 1e-6f) dir = Vector2.down;
+        dir.Normalize();
+        GameObject first = null;
+        for (int i = 0; i < n; i++)
         {
-            BasicBullet b = go.GetComponent<BasicBullet>();
-            if (b != null) b.SetAlly(false, false); // 出池已重置阵营，这里再明确一次
+            float a = -r.fanStep * (n - 1) * 0.5f + r.fanStep * i;
+            GameObject go = SpawnInkDot(from, Quaternion.Euler(0f, 0f, a) * dir);
+            if (first == null) first = go;
         }
-        return go;
+        return first;
     }
 
     public void OnTentacleHit(InklingTentacle t)

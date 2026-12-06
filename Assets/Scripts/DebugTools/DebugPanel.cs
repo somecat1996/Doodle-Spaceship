@@ -515,6 +515,9 @@ public class DebugPanel : MonoBehaviour
         Inkling ink = boss as Inkling;
         if (ink != null)
         {
+            InklingRageStep rs = ink.Rage;
+            GUILayout.Label("Broken " + ink.BrokenTentacles + "   shoot every " + ink.CurrentShootInterval.ToString("0.0") + "s" +
+                            (rs != null ? "  x" + rs.bulletsPerShot + (rs.bodyVolleyCount > 0 ? "   body volley " + rs.bodyVolleyCount + " / " + rs.bodyVolleyInterval + "s" : "") : ""));
             GUILayout.Label("Tentacles:");
             for (int i = 0; i < ink.Tentacles.Count; i++)
             {
@@ -547,7 +550,11 @@ public class DebugPanel : MonoBehaviour
         }
 
         EraserKing ek = boss as EraserKing;
-        if (ek != null && GUILayout.Button("Dash into wall now")) ek.DebugDashNow();
+        if (ek != null)
+        {
+            GUILayout.Label("Hits toward dash: " + ek.HitsSinceDash + " / " + ek.dashHitsToTrigger + (ek.Stunned ? "   STUNNED" : ""));
+            if (GUILayout.Button("Dash into wall now")) ek.DebugDashNow();
+        }
     }
 
     // ---------------- Timing ----------------
