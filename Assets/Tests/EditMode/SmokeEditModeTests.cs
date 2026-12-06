@@ -4,7 +4,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>EditMode 检查（T23）：存档迁移、LocTable 完整性、构建场景列表。游戏程序集里的检查通过反射调用 SmokeScenarios。</summary>
+/// <summary>EditMode 检查（T23）：存档迁移、LocTable 完整性、构建场景列表、图鉴图标（T24）。游戏程序集里的检查通过反射调用 SmokeScenarios。</summary>
 public class SmokeEditModeTests
 {
     static string Call(string method, params object[] args)
@@ -25,6 +25,14 @@ public class SmokeEditModeTests
     public void LocTable_CompleteAndKeysExist()
     {
         string err = Call("CheckLocTable", Path.Combine(Application.dataPath, "Scripts"));
+        if (err != null) Assert.Fail(err);
+    }
+
+    /// <summary>图鉴模组 / 装备图标（T24）：每个都有专门的涂鸦；PNG 导出到临时目录 DoodleSmoke/CodexIcons。</summary>
+    [Test]
+    public void CodexIcons_EveryModHasDoodle()
+    {
+        string err = Call("CheckCodexIcons", Path.Combine(Path.GetTempPath(), "DoodleSmoke", "CodexIcons"));
         if (err != null) Assert.Fail(err);
     }
 

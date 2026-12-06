@@ -640,7 +640,7 @@ public static class CodexIcons
                 px[i] = new Color32(ink.r, ink.g, ink.b, a);
             }
             tex.SetPixels32(px);
-            tex.Apply(false, true);
+            tex.Apply(false, false); // 保持可读：冒烟测试会导出 PNG 检查
             Sprite s = Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), 100f);
             s.name = tex.name;
             return s;

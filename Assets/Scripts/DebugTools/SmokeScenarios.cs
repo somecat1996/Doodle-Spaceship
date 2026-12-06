@@ -486,5 +486,63 @@ public static class SmokeScenarios
         errors.Sort();
         return errors.Count == 0 ? null : errors.Count + " problems:\n" + string.Join("\n", errors);
     }
+
+    /// <summary>图鉴的模组 / 装备都有专门画的涂鸦图标（T24），且图上确实有线条；dumpDir 不为空时把每张图存成 PNG 方便目测。</summary>
+    public static string CheckCodexIcons(string dumpDir)
+    {
+        List<string> errors = new List<string>();
+        List<Texture2D> sheetItems = new List<Texture2D>();
+        if (!string.IsNullOrEmpty(dumpDir))
+        {
+            if (Directory.Exists(dumpDir)) Directory.Delete(dumpDir, true);
+            Directory.CreateDirectory(dumpDir);
+        }
+        foreach (CodexData.Category c in new[] { CodexData.Category.Mods, CodexData.Category.Gear })
+        {
+            foreach (CodexData.Entry e in CodexData.Entries(c))
+            {
+                if (e.mod == null) { errors.Add(e.key + ": no mod"); continue; }
+                if (!CodexIcons.HasCustom(e.mod.id)) errors.Add(e.mod.id + ": no custom doodle (falls back to tag icon)");
+                Sprite s = CodexIcons.Get(e.mod);
+                if (s == null) { errors.Add(e.mod.id + ": null sprite"); continue; }
+                Color32[] px = s.texture.GetPixels32();
+                int inked = 0;
+                foreach (Color32 p in px) if (p.a > 128) inked++;
+                float cover = inked / (float)px.Length;
+                if (cover < 0.02f || cover > 0.6f) errors.Add(e.mod.id + ": ink coverage " + cover.ToString("0.000"));
+                if (!string.IsNullOrEmpty(dumpDir)) File.WriteAllBytes(Path.Combine(dumpDir, e.mod.id + ".png"), s.texture.EncodeToPNG());
+                sheetItems.Add(s.texture);
+            }
+        }
+        // 总览图：每行 8 个，按图鉴顺序（模组在前、装备在后），浅黄底
+        if (!string.IsNullOrEmpty(dumpDir) && sheetItems.Count > 0)
+        {
+            const int cell = 136, cols = 8;
+            int rows = (sheetItems.Count + cols - 1) / cols;
+            Texture2D sheet = new Texture2D(cols * cell, rows * cell, TextureFormat.RGBA32, false);
+            Color32[] bg = new Color32[sheet.width * sheet.height];
+            for (int i = 0; i < bg.Length; i++) bg[i] = new Color32(255, 246, 205, 255);
+            for (int n = 0; n < sheetItems.Count; n++)
+            {
+                Color32[] src = sheetItems[n].GetPixels32();
+                int w = sheetItems[n].width, h = sheetItems[n].height;
+                int ox = (n % cols) * cell + 4, oy = (rows - 1 - n / cols) * cell + 4;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        Color32 p = src[y * w + x];
+                        int k = (oy + y) * sheet.width + ox + x;
+                        Color32 b = bg[k];
+                        float a = p.a / 255f;
+                        bg[k] = new Color32((byte)(b.r + (p.r - b.r) * a), (byte)(b.g + (p.g - b.g) * a), (byte)(b.b + (p.b - b.b) * a), 255);
+                    }
+            }
+            sheet.SetPixels32(bg);
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(dumpDir, "_sheet.png"), sheet.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(sheet);
+        }
+        return errors.Count == 0 ? null : errors.Count + " problems:\n" + string.Join("\n", errors);
+    }
 }
 #endif
