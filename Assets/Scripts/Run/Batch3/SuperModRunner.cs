@@ -175,8 +175,8 @@ public class SuperModRunner : MonoBehaviour
         Transform root = ink.transform;
         for (int i = 0; i < root.childCount; i++)
         {
-            InkStroke st = root.GetChild(i).GetComponent<InkStroke>();
-            if (st == null || !st.IsStraight || !st.IsSolid) continue;
+            InkStroke st;
+            if (!root.GetChild(i).TryGetComponent(out st) || !st.IsStraight || !st.IsSolid) continue;
             List<Vector2> pts = st.Points;
             float t;
             Vector2 c = InkGeometry.ClosestPointOnSegment(p, pts[0], pts[pts.Count - 1], out t);

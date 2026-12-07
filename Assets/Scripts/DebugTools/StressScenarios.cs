@@ -38,6 +38,8 @@ public static class StressScenarios
 
     /// <summary>默认的压力测试：测量 60 秒 + 热点 20 秒。</summary>
     public static IEnumerator Stress60() { return Stress(60f, 20f); }
+    /// <summary>找大块分配用（T31）：不热身、不测量，热点段 120 秒。</summary>
+    public static IEnumerator AllocHunt() { return Stress(0f, 120f); }
 
     /// <summary>热点段开始（true）/ 结束（false）时调用；测试在编辑器里用它开关 Profiler 并逐帧读取逐脚本耗时。</summary>
     public static Action<bool> ProfilePhase;
@@ -96,7 +98,7 @@ public static class StressScenarios
         {
             // ---------- 热身 ----------
             float t = 0f;
-            while (t < 5f)
+            while (t < 5f && measureSeconds > 0f)
             {
                 Step(pen, feed, gc);
                 yield return null;
@@ -217,6 +219,7 @@ public static class StressScenarios
             if (!string.IsNullOrEmpty(ExtraReport)) { sb.AppendLine(); sb.Append(ExtraReport); }
             LastReport = sb.ToString();
 
+            if (measureSeconds <= 0f) yield break; // 只找分配，不看压力够不够
             if (bulletsMax < 300) SmokeScenarios.Fail("Stress: bullets never reached 300 (max " + bulletsMax + ")");
             if (enemiesMax < 30) SmokeScenarios.Fail("Stress: enemies never reached 30 (max " + enemiesMax + ")");
             if (loops - loops0 == 0) SmokeScenarios.Fail("Stress: no loop closed");

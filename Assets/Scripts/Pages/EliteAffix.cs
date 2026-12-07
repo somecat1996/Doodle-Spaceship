@@ -54,8 +54,8 @@ public class EliteAffix : MonoBehaviour
     public static bool IsElite(GameObject go)
     {
         if (go == null) return false;
-        EliteAffix a = go.GetComponent<EliteAffix>();
-        return a != null && a.IsActiveElite;
+        EliteAffix a;
+        return go.TryGetComponent(out a) && a.IsActiveElite;
     }
 
     public static string AffixName(EliteAffixType t)

@@ -219,8 +219,12 @@
 - 12-06 的结果和优化建议在仓库外的 `D:\Github\Unity\_reports\perf-T28.md`：
   - 编辑器里平均 6.7 ms/帧，P99 13 ms。
   - 每帧 GC 从 42.5 KB 降到 17.5 KB。
-  - 偶发 40–60 ms 的帧还没查到原因。
-  - 粒子、打击反馈特效数量、子弹图层是下一步能省的地方，都会影响表现，没动。
+- 12-07 跟进（T31），报告在 `_reports/perf-T31.md`：
+  - 1.5–2 MB 的大分配来自第一次扔粉笔擦、第一次倒戈爆开时现画贴图；`Visual/SpritePrewarm.cs` 改成进场景时先画好。
+  - 成批击杀时一帧几百 KB，来自 `GetComponent` 找不到组件时的编辑器分配，改用 `TryGetComponent`。
+  - 打击反馈特效同时最多 `FeedbackSettings.maxActiveFx`（300）个，0 = 不限。
+  - 找大块分配用 `PerfStressTests.AllocHunt`（Explicit，约 2 分钟），列出每个大分配帧的调用栈，写到 `%TEMP%\DoodleSmoke\perf-alloc.md`。
+  - 粒子数量、子弹图层会影响表现或要改预制体，没动。
 - 写新的每帧代码时注意：
   - 比较 tag 用 `CompareTag`，不要用 `.tag ==`（后者每次分配一个字符串）。
   - 经常找不到组件的地方用 `TryGetComponent`。
@@ -263,6 +267,9 @@
 | T26 | `task/code-review-sweep-4` | 第四轮代码审查（T19–T24）：修 1 个（橡皮王离场预警期间攒冲刺次数、回场就冲刺），4 个待定点；PLAYTEST 第 4 次脚本补 T23–T24 | 第 43 节 |
 | T27 | `task/acceptance-tests` | 自动验收测试：PlayMode +11、EditMode +1（共 PlayMode 16、EditMode 5），ACCEPTANCE 第 20–43 节 40 条标〔自动〕，PLAYTEST 末尾人工验收精简清单（36 条） | ACCEPTANCE 开头的提示 |
 | T28 | `task/perf-stress` | 性能压力测试（300+ 子弹、30+ 敌人、60 秒，Explicit 不进 Run All）+ 3 个安全优化（CompareTag、TryGetComponent、胶水痕包围盒）：每帧 GC 42.5 → 17.5 KB；报告在仓库外 `_reports/perf-T28.md` | 不需要人工验收（冒烟测试全过） |
+| T29 | `task/boss-redpen` | 第 4 页 Boss 红笔阅卷老师，`Page4Options.RedPenBoss` 默认关 | 第 5 次试玩脚本 |
+| T30 | `task/enemies-page4` | 第 4 页敌人：涂改带小车、选择题方框（`Enemy/Page4/`），`Page4Options.Enemies` 默认关 | 第 5 次试玩脚本 |
+| T31 | `task/perf-followup` | 偶发卡顿帧定位并修好，打击反馈特效上限 300；报告在仓库外 `_reports/perf-T31.md` | 不需要人工验收 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

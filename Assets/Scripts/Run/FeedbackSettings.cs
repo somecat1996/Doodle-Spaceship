@@ -10,6 +10,8 @@ public class FeedbackSettings
 {
     [Tooltip("总开关：关掉后所有打击反馈都不出现（顿帧也不顿）")]
     public bool enabled = true;
+    [Tooltip("同时最多几个特效（星形、碎屑、描边、V 形墨点），超出的不生成；画圈加粗和飞船受伤闪烁不受限。0 = 不限")]
+    public int maxActiveFx = 300;
 
     [Header("敌人被击中：墨线描边加粗 + 小星形")]
     public bool enemyHit = true;

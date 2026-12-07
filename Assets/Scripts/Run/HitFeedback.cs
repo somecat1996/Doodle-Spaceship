@@ -291,7 +291,7 @@ public class HitFeedback : MonoBehaviour
             InkSystem ink = InkSystem.Instance;
             int layer = ink != null && ink.SortingLayerId.HasValue ? ink.SortingLayerId.Value : defaultLayer;
             int order = (ink != null ? ink.sortingOrder : fxOrder) + 2;
-            FeedbackFx fx = SpawnFx(lineTemplate, Vector3.zero, Quaternion.identity);
+            FeedbackFx fx = SpawnFx(lineTemplate, Vector3.zero, Quaternion.identity, true);
             if (fx != null) fx.PlayLoop(polygon, lineMaterial, s.loopColor, s.loopWidthFrom, s.loopWidthTo, s.loopTime, layer, order);
         }
         if (inside != null && s.enemyHit)
@@ -311,7 +311,7 @@ public class HitFeedback : MonoBehaviour
         if (playerCollider == null) playerCollider = FindAnyObjectByType<PlayerCollider>();
         SpriteRenderer pr = playerCollider != null ? playerCollider.GetComponent<SpriteRenderer>() : null;
         if (pr == null || s.shipBlinkTime <= 0f) return;
-        FeedbackFx fx = SpawnFx(spriteTemplate, pr.transform.position, pr.transform.rotation);
+        FeedbackFx fx = SpawnFx(spriteTemplate, pr.transform.position, pr.transform.rotation, true);
         if (fx != null) fx.PlayFollow(pr, s.shipBlinkColor, 1f, s.shipBlinkTime, 1, Mathf.Max(0.1f, s.shipBlinkRate));
     }
 
@@ -338,8 +338,10 @@ public class HitFeedback : MonoBehaviour
         if (fx != null) fx.PlayPop(sprite, c, size, time, layer, order, popFrom);
     }
 
-    FeedbackFx SpawnFx(GameObject template, Vector3 pos, Quaternion rot)
+    /// <summary>生成一个特效；同时数量到上限时返回 null（always = true 不受限）。</summary>
+    FeedbackFx SpawnFx(GameObject template, Vector3 pos, Quaternion rot, bool always = false)
     {
+        if (!always && settings.maxActiveFx > 0 && FeedbackFx.ActiveCount >= settings.maxActiveFx) return null;
         GameObject go = ObjectPool.Spawn(template, pos, rot);
         return go != null ? go.GetComponent<FeedbackFx>() : null;
     }
@@ -355,7 +357,8 @@ public class HitFeedback : MonoBehaviour
         float bestArea = 0f;
         foreach (SpriteRenderer r in e.GetComponentsInChildren<SpriteRenderer>())
         {
-            if (r == null || r.sprite == null || !r.enabled || r.GetComponent<AllyVisualPiece>() != null) continue;
+            AllyVisualPiece piece;
+            if (r == null || r.sprite == null || !r.enabled || r.TryGetComponent(out piece)) continue;
             Vector3 size = r.bounds.size;
             float area = size.x * size.y;
             if (area > bestArea) { bestArea = area; best = r; }

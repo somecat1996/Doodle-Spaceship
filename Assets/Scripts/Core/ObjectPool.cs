@@ -86,8 +86,8 @@ public class ObjectPool : MonoBehaviour
     public static void Release(GameObject go, bool deferred = false)
     {
         if (go == null) return;
-        PooledObject po = go.GetComponent<PooledObject>();
-        if (po == null || !po.IsOwnedBy(instance))
+        PooledObject po;
+        if (!go.TryGetComponent(out po) || !po.IsOwnedBy(instance))
         {
             Destroy(go);
             return;
@@ -130,7 +130,10 @@ public class ObjectPool : MonoBehaviour
         }
 
         GameObject created = Instantiate(prefab, position, rotation, transform);
-        if (created.GetComponent<ParticleSystem>() != null && created.GetComponent<PooledParticle>() == null)
+        // TryGetComponent：大多数预制体没有粒子，GetComponent 找不到时在编辑器里会分配内存
+        ParticleSystem ps;
+        PooledParticle pp;
+        if (created.TryGetComponent(out ps) && !created.TryGetComponent(out pp))
             created.AddComponent<PooledParticle>();
         PooledObject record = created.AddComponent<PooledObject>();
         record.Bind(this, prefab);

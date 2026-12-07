@@ -48,6 +48,13 @@ public class AllyInkBurstFx : MonoBehaviour, IPoolable
         if (fx != null) fx.Begin(radius, color, duration);
     }
 
+    /// <summary>先生成要用的墨团贴图（SpritePrewarm 在进场景时调用）。</summary>
+    public static void PrewarmSprites()
+    {
+        BossDoodle.Blob(907);
+        for (int i = 0; i < DropCount; i++) BossDoodle.Blob(911 + i);
+    }
+
     void Awake() { Build(); }
 
     void Build()

@@ -30,8 +30,20 @@ public class FeedbackFx : MonoBehaviour, IPoolable
 
     void Awake()
     {
-        sr = GetComponent<SpriteRenderer>();
-        lr = GetComponent<LineRenderer>();
+        FindRenderer();
+    }
+
+    /// <summary>正在播放的特效数量（HitFeedback 用来限制上限）。</summary>
+    public static int ActiveCount { get; private set; }
+
+    void OnEnable() { ActiveCount++; }
+    void OnDisable() { ActiveCount--; }
+
+    // 两个模板各只有一种渲染器。TryGetComponent：GetComponent 找不到时在编辑器里会分配内存，成批击杀时一帧累积几百 KB（T31）
+    void FindRenderer()
+    {
+        if (sr == null) TryGetComponent(out sr);
+        if (lr == null) TryGetComponent(out lr);
     }
 
     // ---------------- 播放 ----------------
@@ -202,8 +214,7 @@ public class FeedbackFx : MonoBehaviour, IPoolable
 
     public void OnSpawnedFromPool(bool reused)
     {
-        if (sr == null) sr = GetComponent<SpriteRenderer>();
-        if (lr == null) lr = GetComponent<LineRenderer>();
+        if (sr == null && lr == null) FindRenderer();
         mode = Mode.None;
     }
 
