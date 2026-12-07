@@ -82,6 +82,9 @@ public class PaperSettings
 
     [Header("第 4 页：试卷背面")]
     public Color examPaper = new Color(0.99f, 0.99f, 0.985f, 1f);
+    [Tooltip("试卷上的红笔批改痕迹（只在 Page4Options.RedPenBoss 打开时画）")]
+    public Color examRedMark = new Color(0.85f, 0.2f, 0.2f, 1f);
+    [Range(0f, 1f)] public float examRedMarkAlpha = 0.3f;
     public Color examPrint = new Color(0.25f, 0.27f, 0.36f, 1f);
     [Tooltip("透过来的印刷内容的浓度")]
     [Range(0f, 1f)] public float bleedAlpha = 0.17f;

@@ -88,4 +88,6 @@ public class AcceptancePlayModeTests
     [UnityTest, Timeout(300000)] public IEnumerator S21_CoinsSettleOnce() { return Run("CoinsSettleOnce"); }
     [UnityTest, Timeout(300000)] public IEnumerator S21_FallbackCards() { return Run("FallbackCards"); }
     [UnityTest, Timeout(300000)] public IEnumerator S32_CodexCounts() { return Run("CodexCounts"); }
+    [UnityTest, Timeout(300000)] public IEnumerator T29_RedPenSwitch() { return Run("RedPenSwitch"); }
+    [UnityTest, Timeout(300000)] public IEnumerator T29_RedPenFight() { return Run("RedPenFight"); }
 }

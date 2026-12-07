@@ -534,5 +534,145 @@ public static class AcceptanceScenarios
         catch (Exception ex) { return ex.ToString(); }
         finally { SmokeScenarios.EndIsolation(); }
     }
+
+
+    // ================= T29 红笔老师（默认关闭） =================
+
+    /// <summary>T29：开关关着时第 4 页还是橡皮王，图鉴里没有红笔老师；开关打开后第 4 页是红笔老师。</summary>
+    public static IEnumerator RedPenSwitch()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        Check(!Page4Options.RedPenBoss, "T29 red pen switch is on by default");
+        foreach (CodexData.Entry e in CodexData.Entries(CodexData.Category.Enemies))
+            Check(e.key != "Boss:RedPenGrader", "T29 codex lists Red Pen with the switch off");
+        yield return ToBoss(3);
+        Check(PageDirector.Instance.CurrentBoss is EraserKing, "T29 switch off: page 4 boss is " + PageDirector.Instance.CurrentBoss);
+
+        Page4Options.RedPenBoss = true;
+        yield return SmokeScenarios.Load("Main");
+        yield return ToBoss(3);
+        bool red = PageDirector.Instance.CurrentBoss is RedPenGrader;
+        PageBoss got = PageDirector.Instance.CurrentBoss;
+        Page4Options.RedPenBoss = false;
+        Check(red, "T29 switch on: page 4 boss is " + got);
+        Note("RedPenSwitch done");
+    }
+
+    static IEnumerator RedPenWeakPoint(RedPenGrader rp, BossWeakPointCycle c, string what)
+    {
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 15f, "T29 weak point away: " + what);
+        if (c.Current != BossWeakPointCycle.State.Away) yield break;
+        Check(!rp.Cross.Busy && !rp.Zero.Busy && rp.Cross != null, "T29 attacks still running while away: " + what);
+        int before = rp.BodyHealth;
+        BossWeakPoint wp = UnityEngine.Object.FindAnyObjectByType<BossWeakPoint>();
+        if (wp == null) { Fail("T29 no weak point: " + what); yield break; }
+        wp.TakeBossHit(Hit(0, BossDamageSource.Loop, wp.transform.position));
+        Check(rp.BodyHealth == before - rp.WeakPointDamage, "T29 weak point hit " + before + " -> " + rp.BodyHealth + ": " + what);
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 20f, "T29 back: " + what);
+    }
+
+    /// <summary>T29：调试入口生成红笔老师 → 每种攻击 → 反射的叉露出弱点（第一阶段）→ 打掉卡扣进第二阶段 → 倒戈撞击露出弱点 → 击败。</summary>
+    public static IEnumerator RedPenFight()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        PageDirector pd = PageDirector.Instance;
+        yield return Wait(0f, () => pd.Phase == PageDirector.PagePhase.Normal, 30f, "normal phase");
+        Check(pd.DebugSpawnBoss(BossRegistry.RedPenGraderId), "T29 DebugSpawnBoss failed");
+        RedPenGrader rp = pd.CurrentBoss as RedPenGrader;
+        if (rp == null) { Fail("T29 boss is not RedPenGrader"); yield break; }
+        BossWeakPointCycle c = rp.GetComponent<BossWeakPointCycle>();
+        rp.weakPoint.forceExposeInterval = 0f; // 测试自己控制露出
+        yield return Wait(2.5f);
+        Check(Loc.BossName(rp) == Loc.Get("boss.RedPenGrader", ""), "T29 boss name not localized: " + Loc.BossName(rp));
+
+        // 自动攻击全部停掉，逐个手动触发
+        rp.crossInterval = rp.checkInterval = rp.zeroInterval = rp.summonInterval = 0f;
+        yield return Wait(0f, () => !rp.Cross.Busy && !rp.Checking, 15f, "T29 idle");
+        Check(rp.DebugCross(), "T29 DebugCross refused");
+        yield return Wait(0f, () => rp.Cross.Inked, 5f, "T29 cross inked");
+        yield return Wait(0f, () => !rp.Cross.Busy, 5f, "T29 cross ends");
+        Vector3 home = rp.transform.position;
+        Check(rp.DebugCheck(), "T29 DebugCheck refused");
+        yield return Wait(0f, () => !rp.Checking, 12f, "T29 check ends");
+        Check(Mathf.Abs(rp.transform.position.y - home.y) < 0.2f, "T29 pen did not return to its height after the check");
+        int bullets = 0;
+        rp.DebugDots();
+        yield return Wait(0f, () =>
+        {
+            bullets = 0;
+            foreach (BasicBullet b in UnityEngine.Object.FindObjectsByType<BasicBullet>(FindObjectsSortMode.None))
+                if (b != null && b.Shooter == rp.gameObject) bullets++;
+            return bullets >= rp.dotCount;
+        }, 5f, "T29 ink dots");
+
+        // 没反射的墨点不伤自己；本体 ×0.1、部位按原始伤害
+        int body = rp.BodyHealth;
+        int got = rp.TakeBossHit(Hit(5, BossDamageSource.Bullet, rp.transform.position));
+        Check(got == 1 && rp.BodyHealth == body - 1, "T29 body hit 5 -> " + got);
+        RedPenPart latch = null;
+        foreach (RedPenPart p in rp.Parts) if (p.IsLatch) { latch = p; break; }
+        int lh = latch.Health;
+        latch.TakeBossHit(Hit(2, BossDamageSource.Loop, latch.transform.position));
+        Check(latch.Health == lh - 2 && c.Current == BossWeakPointCycle.State.Present, "T29 latch hit 2: " + lh + " -> " + latch.Health);
+
+        // 第一阶段：反射的叉打中笔杆
+        rp.OnReflectedInk(rp, rp.transform.position, Vector2.up);
+        yield return RedPenWeakPoint(rp, c, "reflected cross");
+        yield return Wait(1.5f);
+        Check(!rp.PhaseTwo, "T29 phase two too early");
+
+        // 打掉一个卡扣 → 露出；第二个 → 第二阶段 + 笔帽飞出 + 露出
+        latch.DebugBreak();
+        Check(!rp.PhaseTwo, "T29 phase two after one latch");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 15f, "T29 away after latch 1");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "T29 back after latch 1");
+        yield return Wait(1.5f);
+        foreach (RedPenPart p in rp.Parts) if (p.IsLatch && !p.Broken) p.DebugBreak();
+        Check(rp.PhaseTwo && rp.CapOnField != null && rp.Enraged, "T29 phase two did not start (cap " + rp.CapOnField + ")");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 15f, "T29 away after latch 2");
+        Check(rp.CapOnField != null && !rp.CapOnField.CanBeHit, "T29 cap should be frozen while the boss is away");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "T29 back after latch 2");
+        yield return Wait(1.5f);
+        if (rp.CapOnField != null)
+        {
+            RedPenCap cap = rp.CapOnField;
+            cap.TakeBossHit(Hit(2, BossDamageSource.Loop, cap.transform.position));
+            cap.TakeBossHit(Hit(2, BossDamageSource.Loop, cap.transform.position));
+            yield return Wait(0.2f);
+            Check(rp.CapOnField == null, "T29 cap not destroyed by two loops");
+            Check(c.Current == BossWeakPointCycle.State.Present, "T29 destroying the cap exposed the weak point");
+        }
+        else Fail("T29 cap vanished during the weak point phase");
+        Check(rp.DebugZero(), "T29 DebugZero refused");
+        yield return Wait(0f, () => rp.Zero.Inked, 5f, "T29 zero inked");
+        yield return Wait(0f, () => !rp.Zero.Busy, 6f, "T29 zero ends");
+
+        // 倒戈敌人撞三次；没倒戈的不算
+        GameObject prefab = Prefab("Dog");
+        GameObject dogGo = SmokeScenarios.SpawnNoDrop(prefab, new Vector2(-4f, -2f));
+        yield return Wait(0.5f);
+        BasicEnemy dog = dogGo != null ? dogGo.GetComponent<BasicEnemy>() : null;
+        if (dog == null) { Fail("T29 no dog"); yield break; }
+        dog.health = 50;
+        BossHitInfo ram = new BossHitInfo(1, BossDamageSource.Ram, dogGo, Vector2.up, rp.transform.position);
+        rp.TakeBossHit(ram);
+        Check(rp.AllyRams == 0, "T29 a hostile dog counted as an ally ram");
+        EnemyFaction.Flip(dog, 60f);
+        int need = rp.allyRamsToExpose;
+        int start = rp.AllyRams;
+        for (int i = start; i < need && c.Current == BossWeakPointCycle.State.Present; i++) rp.TakeBossHit(ram);
+        yield return RedPenWeakPoint(rp, c, "ally rams");
+
+        // 击败
+        rp.DebugSetBodyHealth(1);
+        rp.TakeBossHit(Hit(1, BossDamageSource.Loop, rp.transform.position));
+        yield return Wait(0f, () => rp == null, 5f, "T29 boss destroyed");
+        Check(pd.Phase == PageDirector.PagePhase.Turning, "T29 page did not turn after the kill (" + pd.Phase + ")");
+        yield return Wait(0.5f);
+        Check(GameObject.Find("RedPenMarks") == null && GameObject.Find("RedPenCap") == null, "T29 leftovers after death");
+        Note("RedPenFight done");
+    }
 }
 #endif

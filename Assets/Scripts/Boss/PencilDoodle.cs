@@ -26,13 +26,13 @@ public static class PencilDoodle
     static readonly Color Eraser = new Color(0.96f, 0.62f, 0.66f, 1f);
     static readonly Color SharpenerBody = new Color(0.72f, 0.8f, 0.92f, 1f);
 
-    static Sprite Cached(string key)
+    internal static Sprite Cached(string key)
     {
         Sprite s;
         return cache.TryGetValue(key, out s) && s != null ? s : null;
     }
 
-    static Sprite MakeSprite(string key, Texture2D tex)
+    internal static Sprite MakeSprite(string key, Texture2D tex)
     {
         tex.filterMode = FilterMode.Bilinear;
         tex.wrapMode = TextureWrapMode.Clamp;
@@ -45,7 +45,7 @@ public static class PencilDoodle
     }
 
     /// <summary>把 inside 形状画成带黑色描边的贴图；fill(u, v) 给内部颜色。</summary>
-    static Texture2D Paint(int w, int h, bool[] inside, int stroke, System.Func<float, float, Color> fill)
+    internal static Texture2D Paint(int w, int h, bool[] inside, int stroke, System.Func<float, float, Color> fill)
     {
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         Color[] px = new Color[w * h];

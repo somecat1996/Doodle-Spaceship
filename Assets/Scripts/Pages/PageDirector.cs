@@ -97,6 +97,10 @@ public class PageDirector : MonoBehaviour
     [Tooltip("Boss 相对原预制体的放大倍数")]
     public float bossScaleMultiplier = 3f;
 
+    [Header("第 4 页新内容（默认关闭，见 Page4Options）")]
+    [Tooltip("第 4 页的 Boss 换成红笔阅卷老师（T29）")]
+    public bool useRedPenBoss = false;
+
     [Header("老师")]
     [Tooltip("普通阶段剩余不到这么多秒时挂起老师巡视（不再开始新的张望，已排队的粉笔擦取消），直到 Boss 战结束翻页后恢复。0 = 清场阶段开始时才挂起")]
     public float teacherQuietBeforeBoss = 8f;
@@ -340,7 +344,7 @@ public class PageDirector : MonoBehaviour
         JumpToPageBoss(debugJumpPageNumbers[i] - 1);
     }
 
-    void StartBoss()
+    void StartBoss(string overrideId = null)
     {
         Phase = PagePhase.Boss;
         SuspendTeacher();
@@ -366,12 +370,18 @@ public class PageDirector : MonoBehaviour
             findEnemyPrefab = FindEnemyPrefab,
         };
         PageConfig cfg = pages[PageIndex] ?? new PageConfig();
-        boss = BossRegistry.Spawn(cfg.bossId, ctx);
+        boss = BossRegistry.Spawn(!string.IsNullOrEmpty(overrideId) ? overrideId : BossIdFor(PageIndex, cfg), ctx);
         boss.Defeated += OnBossDefeated;
 
         string bossName = Loc.BossName(boss);
         hud.ShowBoss(bossName);
         hud.ShowBanner(bossName, 2f, bossBannerColor);
+    }
+
+    /// <summary>第 pageIndex 页出哪个 Boss：一般是 PageConfig.bossId；红笔老师开关打开时，第 4 页换成它。</summary>
+    static string BossIdFor(int pageIndex, PageConfig cfg)
+    {
+        return pageIndex == 3 && Page4Options.RedPenBoss ? BossRegistry.RedPenGraderId : cfg.bossId;
     }
 
     void OnBossDefeated(PageBoss k)
@@ -388,6 +398,23 @@ public class PageDirector : MonoBehaviour
 
     /// <summary>当前 Boss（没有时 null）。</summary>
     public PageBoss CurrentBoss { get { return boss; } }
+
+    /// <summary>调试：在当前页直接生成指定 Boss（不管开关；场上已有 Boss 时换掉它）。只在普通、清场、Boss 阶段有效。</summary>
+    public bool DebugSpawnBoss(string bossId)
+    {
+        if (stopped || !BossRegistry.IsKnown(bossId)) return false;
+        if (Phase != PagePhase.Normal && Phase != PagePhase.Clearing && Phase != PagePhase.Boss) return false;
+        if (Phase == PagePhase.Normal) EnterClearing();
+        if (boss != null)
+        {
+            boss.Defeated -= OnBossDefeated;
+            Destroy(boss.gameObject);
+            boss = null;
+        }
+        ForceClearEnemies();
+        StartBoss(bossId);
+        return true;
+    }
 
     bool debugSkipIntermission;
 

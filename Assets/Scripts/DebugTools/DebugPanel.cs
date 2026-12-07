@@ -489,6 +489,18 @@ public class DebugPanel : MonoBehaviour
             if (GUILayout.Button((i + 1).ToString(), GUILayout.Width(32f))) pd.JumpToPageBoss(i);
         GUILayout.EndHorizontal();
 
+        GUILayout.BeginHorizontal();
+        bool red = GUILayout.Toggle(Page4Options.RedPenBoss, "Page 4 boss = Red Pen Teacher");
+        if (red != Page4Options.RedPenBoss)
+        {
+            Page4Options.RedPenBoss = red;
+            if (PaperBackground.Instance != null) PaperBackground.Instance.Refresh(); // 试卷上的红笔痕迹
+            Msg("Red Pen boss " + (red ? "ON" : "OFF") + " (until you quit)");
+        }
+        if (GUILayout.Button("Spawn Red Pen Teacher"))
+            Msg(pd.DebugSpawnBoss(BossRegistry.RedPenGraderId) ? "Red Pen Teacher spawned" : "Not now (page is turning?)");
+        GUILayout.EndHorizontal();
+
         PageBoss boss = pd.CurrentBoss;
         if (boss == null) { GUILayout.Label("No boss on the page."); return; }
 
@@ -543,6 +555,32 @@ public class DebugPanel : MonoBehaviour
                 if (t == null) continue;
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("#" + (i + 1) + (t.Broken ? "  broken" : "  HP " + t.Health));
+                GUI.enabled = !t.Broken;
+                if (GUILayout.Button("Break", GUILayout.Width(70f))) t.DebugBreak();
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+            }
+        }
+
+        RedPenGrader rp = boss as RedPenGrader;
+        if (rp != null)
+        {
+            GUILayout.Label((rp.PhaseTwo ? "Phase two" : "Phase one") + "   ally rams " + rp.AllyRams + " / " + rp.allyRamsToExpose);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Cross")) Msg(rp.DebugCross() ? "Cross" : "Busy");
+            if (GUILayout.Button("Check")) Msg(rp.DebugCheck() ? "Check" : "Busy");
+            if (GUILayout.Button("Dots")) rp.DebugDots();
+            if (GUILayout.Button("Zero")) Msg(rp.DebugZero() ? "Zero" : "Busy");
+            GUI.enabled = !rp.PhaseTwo;
+            if (GUILayout.Button("Phase two")) rp.DebugPhaseTwo();
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            for (int i = 0; i < rp.Parts.Count; i++)
+            {
+                RedPenPart t = rp.Parts[i];
+                if (t == null) continue;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(t.name + (t.Broken ? "  broken" : "  HP " + t.Health));
                 GUI.enabled = !t.Broken;
                 if (GUILayout.Button("Break", GUILayout.Width(70f))) t.DebugBreak();
                 GUI.enabled = true;

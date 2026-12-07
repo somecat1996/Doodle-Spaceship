@@ -39,6 +39,7 @@ public static class BossRegistry
     public const string EraserKingId = "EraserKing";
     public const string InklingId = "Inkling";
     public const string PencilCarrierId = "PencilCarrier";
+    public const string RedPenGraderId = "RedPenGrader";
 
     static readonly Dictionary<string, Func<BossSpawnContext, PageBoss>> factories =
         new Dictionary<string, Func<BossSpawnContext, PageBoss>>(StringComparer.OrdinalIgnoreCase);
@@ -48,6 +49,7 @@ public static class BossRegistry
         Register(EraserKingId, EraserKing.Spawn);
         Register(InklingId, Inkling.Spawn);
         Register(PencilCarrierId, PencilCarrier.Spawn);
+        Register(RedPenGraderId, RedPenGrader.Spawn); // T29：默认不出现，见 Page4Options
     }
 
     public static void Register(string id, Func<BossSpawnContext, PageBoss> factory)

@@ -13,6 +13,8 @@ public enum WeakPointLook
     InklingStopper,
     /// <summary>铅笔母舰：断掉的笔芯。</summary>
     PencilLead,
+    /// <summary>红笔老师：红笔芯尖（T29）。</summary>
+    RedPenTip,
 }
 
 /// <summary>弱点机制的可调参数（每个 Boss 一份：PageBoss.weakPoint）。</summary>
@@ -298,6 +300,21 @@ public static class WeakPointSprites
                     float speck = Mathf.Sin(u * 61f) * Mathf.Sin(v * 47f);
                     if (speck > 0.82f) c = new Color(0.6f, 0.42f, 0.25f, 1f);
                     if (v > 0.3f) c = new Color(0.72f, 0.52f, 0.32f, 1f); // 顶面
+                }
+                return c;
+            }
+            case WeakPointLook.RedPenTip:
+            {
+                // 竖着的红笔芯：金属锥头朝下，尖上一滴红墨
+                float halfT = v < -0.02f ? Mathf.Lerp(0.03f, 0.16f, Mathf.InverseLerp(-0.36f, -0.02f, v)) : 0.16f;
+                float d = Mathf.Max(Mathf.Abs(u) - halfT, Mathf.Max(v - 0.42f, -v - 0.36f));
+                float drop = Mathf.Sqrt(u * u + (v + 0.36f) * (v + 0.36f)) - 0.07f;
+                Color red = new Color(0.86f, 0.16f, 0.18f, 1f);
+                Color c = Shade(Mathf.Min(d, drop), red);
+                if (c == red && drop > 0f)
+                {
+                    if (v < -0.02f) c = new Color(0.78f, 0.79f, 0.83f, 1f);       // 金属锥头
+                    else if (u < -0.05f && u > -0.09f) c = new Color(1f, 0.6f, 0.6f, 1f); // 高光
                 }
                 return c;
             }
