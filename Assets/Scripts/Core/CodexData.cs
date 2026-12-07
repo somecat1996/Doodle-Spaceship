@@ -30,6 +30,9 @@ public static class CodexData
         "Boss:EraserKing", "Boss:Inkling", "Boss:PencilCarrier",
     };
 
+    /// <summary>第 4 页新内容的条目：开关打开，或者已经（在调试面板里）遇到过才列出来，关着时图鉴和以前一样。</summary>
+    static bool ShowRedPen { get { return Page4Options.RedPenBoss || FindEnemy("Boss:RedPenGrader") != null; } }
+
     /// <summary>一开始就解锁的装备（默认笔）。</summary>
     public const string DefaultPenId = "pen_pencil";
 
@@ -54,6 +57,7 @@ public static class CodexData
         {
             case Category.Enemies:
                 foreach (string k in EnemyKeys) list.Add(new Entry { category = c, key = k, boss = k.StartsWith("Boss:") });
+                if (ShowRedPen) list.Add(new Entry { category = c, key = "Boss:RedPenGrader", boss = true });
                 break;
             case Category.Mods:
                 foreach (RunMod m in RunModLibrary.All) list.Add(new Entry { category = c, key = m.id, mod = m });

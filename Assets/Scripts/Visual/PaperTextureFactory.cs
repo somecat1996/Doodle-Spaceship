@@ -45,6 +45,7 @@ public static class PaperTextureFactory
 
         // 铅笔/印刷层（灰度 alpha）
         InkCanvas ink = null;
+        InkCanvas red = null; // 红笔批改痕迹（T29，默认没有）
         Color inkColor = Color.black;
         Color paper;
         switch (style)
@@ -62,6 +63,11 @@ public static class PaperTextureFactory
                 inkColor = s.examPrint;
                 ink = new InkCanvas(w, h, texWorld, ppx, ppy);
                 BuildExamBack(ink, s, sheet, rng, ox, oy);
+                if (Page4Options.RedPenBoss)
+                {
+                    red = new InkCanvas(w, h, texWorld, ppx, ppy);
+                    BuildRedMarks(red, s, sheet, new System.Random(seed + 77));
+                }
                 break;
         }
 
@@ -133,6 +139,8 @@ public static class PaperTextureFactory
                         float a = ink.a[i];
                         if (a > 0f) c = Color.Lerp(c, inkColor, Mathf.Clamp01(a));
                     }
+
+                    if (red != null && red.a[i] > 0f) c = Color.Lerp(c, s.examRedMark, Mathf.Clamp01(red.a[i]) * s.examRedMarkAlpha);
 
                     // 纸边内侧轻微变暗
                     float din = Mathf.Min(Mathf.Min(wx - sheet.xMin, sheet.xMax - wx), Mathf.Min(wy - sheet.yMin, sheet.yMax - wy));
@@ -398,6 +406,39 @@ public static class PaperTextureFactory
 
         ink.Blur(Mathf.Max(0, s.bleedBlurPx));
         ink.Mottle(s.bleedAlpha, 1.3f, ox + 5f, oy + 9f);
+    }
+
+    /// <summary>红笔批改痕迹：每道题一个勾或叉，左上角分数框里画圈的 "59" 和两道下划线。淡淡的，不会看成攻击。</summary>
+    static void BuildRedMarks(InkCanvas ink, PaperSettings s, Rect sheet, System.Random rng)
+    {
+        int n = Mathf.Max(1, s.examQuestions);
+        float y0 = sheet.yMax - 2.3f;
+        float rowH = (y0 - (sheet.yMin + 0.4f)) / n;
+        for (int q = 0; q < n; q++)
+        {
+            Vector2 p = new Vector2(Range(rng, sheet.xMin + 2f, sheet.xMax - 2f), y0 - q * rowH + 0.1f);
+            float z = Range(rng, 0.25f, 0.4f);
+            if (rng.NextDouble() < 0.45)
+            {
+                ink.Segment(p + new Vector2(-z, 0.1f), p + new Vector2(-z * 0.3f, -z * 0.6f), 0.03f, 1f);
+                ink.Segment(p + new Vector2(-z * 0.3f, -z * 0.6f), p + new Vector2(z * 1.3f, z), 0.03f, 1f);
+            }
+            else
+            {
+                ink.Segment(p + new Vector2(-z, z), p + new Vector2(z, -z), 0.03f, 1f);
+                ink.Segment(p + new Vector2(z, z), p + new Vector2(-z, -z), 0.03f, 1f);
+            }
+        }
+        Vector2 o = new Vector2(sheet.xMin + 1.2f, sheet.yMax - 1.15f);
+        DrawText(ink, "59", o, 0.6f, 0f, 0.04f, 1f, false, rng, 0.02f);
+        Vector2 c = o + new Vector2(0.45f, 0.3f);
+        for (int i = 0; i < 30; i++)
+        {
+            float a0 = i * Mathf.PI * 2f / 30f, a1 = (i + 1) * Mathf.PI * 2f / 30f;
+            ink.Segment(c + new Vector2(Mathf.Cos(a0) * 0.85f, Mathf.Sin(a0) * 0.55f), c + new Vector2(Mathf.Cos(a1) * 0.85f, Mathf.Sin(a1) * 0.55f), 0.03f, 1f);
+        }
+        ink.Segment(c + new Vector2(-0.8f, -0.7f), c + new Vector2(0.9f, -0.65f), 0.03f, 1f);
+        ink.Segment(c + new Vector2(-0.6f, -0.85f), c + new Vector2(0.8f, -0.8f), 0.03f, 1f);
     }
 
     static float Mirror(Rect sheet, float x) { return sheet.xMin + sheet.xMax - x; }

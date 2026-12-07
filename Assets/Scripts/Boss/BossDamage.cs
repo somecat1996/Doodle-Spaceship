@@ -37,7 +37,7 @@ public enum BossExposeReason
     PartDamage,
     /// <summary>墨水瓶第二阶段：被反弹 / 倒戈的 Dog 撞瓶身累计达到次数。</summary>
     DogRams,
-    /// <summary>铅笔母舰：被墨线反射回去的直尺激光打中自己。</summary>
+    /// <summary>铅笔母舰：被墨线反射回去的直尺激光打中自己；红笔老师：反射回去的画叉墨痕打中笔杆。</summary>
     LaserReflected,
     /// <summary>橡皮王：反弹子弹命中背面累计达到次数。</summary>
     BackHits,
@@ -47,6 +47,8 @@ public enum BossExposeReason
     Other,
     /// <summary>T2 兜底：一个阶段里太久没露出过弱点，强制露出（也用于调试键）。</summary>
     Forced,
+    /// <summary>红笔老师第二阶段：倒戈敌人撞红笔累计达到次数（T29）。</summary>
+    AllyRams,
 }
 
 /// <summary>一次对 Boss 的伤害。damage 是"原始伤害"（打部位时的正常伤害），本体倍率由 PageBoss 统一处理。</summary>

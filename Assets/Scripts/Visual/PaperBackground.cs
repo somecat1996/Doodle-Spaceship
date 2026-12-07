@@ -172,6 +172,14 @@ public class PaperBackground : MonoBehaviour
             foreach (int k in drop) { if (cache[k] != null) Destroy(cache[k]); cache.Remove(k); }
     }
 
+    /// <summary>重新生成并显示当前页（红笔批改痕迹的开关变了，T29）。</summary>
+    public void Refresh()
+    {
+        if (CurrentPage < 0 || PageCurlEffect.IsBusy) return;
+        ClearCache();
+        ShowPage(CurrentPage);
+    }
+
     // ---------------- 内部 ----------------
 
     Texture2D GetTexture(int page)

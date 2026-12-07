@@ -96,6 +96,7 @@ public static class LocTable
         A("codex.GlueStick.desc", "一路涂胶水，粘住飞船，子弹经过也会变慢。", "Leaves a glue trail that slows your ship and any bullet passing through.");
         A("codex.Boss:EraserKing.desc", "冲刺撞墙后会发晕，背面是它的软肋。", "Gets dizzy after slamming into walls. Its back is the soft spot.");
         A("codex.Boss:Inkling.desc", "甩着墨水触手，触手露出弱点时记得圈住。", "Swings inky tentacles. Circle the weak points they expose.");
+        A("codex.Boss:RedPenGrader.desc", "拿红笔批改你的纸：画叉、画勾、打零分。打掉笔帽卡扣，或者把红叉弹回去。", "Grades your page with crosses, checks and zeros. Break the cap latches, or bounce a cross back.");
         A("codex.Boss:PencilCarrier.desc", "炮台齐射，还会用直尺激光扫过整张纸。", "Turrets fire volleys while a ruler laser sweeps the page.");
 
         A("settings.reset_tutorial", "重置新手引导", "Reset Tutorial");
@@ -126,6 +127,9 @@ public static class LocTable
         A("boss.EraserKing", "橡皮大王", "ERASER KING");
         A("boss.Inkling", "墨水瓶章鱼", "INKLING");
         A("boss.PencilCarrier", "铅笔母舰", "PENCIL CARRIER");
+        A("boss.RedPenGrader", "红笔老师", "RED PEN TEACHER");
+        A("boss.redpen.cap_off", "笔帽飞了！", "THE CAP CAME OFF!");
+        A("boss.redpen.zero", "零分！快从缺口跑出去！", "ZERO! Get out through the gap!");
         A("boss.wp.leaving", "它要溜了！", "IT'S SNEAKING OFF!");
         A("boss.wp.circle_it", "快圈住弱点！", "CIRCLE THE WEAK SPOT!");
         A("boss.wp.hit", "正中弱点！", "WEAK SPOT HIT!");

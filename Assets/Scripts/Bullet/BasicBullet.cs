@@ -387,7 +387,22 @@ public class BasicBullet : MonoBehaviour, Damage, IPoolable
         EnsureInit();
         SetAlly(true, homing);
         Shooter = null; // 不再算发射者自己的子弹：可以打回发射者（T20 的"不伤发射者"只对原样飞出的子弹）
-        if (tinted) return;
+        Tint(tint);
+    }
+
+    /// <summary>染色（回池时恢复原色）；已经染过的换成新颜色。</summary>
+    public void Tint(Color tint)
+    {
+        if (tinted)
+        {
+            foreach (SpriteRenderer r in tintRenderers)
+            {
+                if (r == null) continue;
+                tint.a = r.color.a;
+                r.color = tint;
+            }
+            return;
+        }
         tinted = true;
         tintRenderers = GetComponentsInChildren<SpriteRenderer>();
         tintOriginal = new Color[tintRenderers.Length];
