@@ -215,8 +215,8 @@ public class EnemyPageScaling : MonoBehaviour
     void OnEnemyKilled(Vector3 position, GameObject enemy)
     {
         if (enemy == null) return;
-        EliteAffix a = enemy.GetComponent<EliteAffix>();
-        if (a == null || !a.IsActiveElite || a.Affix != EliteAffixType.Layered) return;
+        EliteAffix a;
+        if (!enemy.TryGetComponent(out a) || !a.IsActiveElite || a.Affix != EliteAffixType.Layered) return;
         SpawnLayeredSplits(enemy);
     }
 

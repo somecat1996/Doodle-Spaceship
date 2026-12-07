@@ -60,18 +60,27 @@ public class PerfStressTests
     }
 
     [UnityTest, Explicit, Category("Perf"), Timeout(600000)]
-    public IEnumerator Stress60()
+    public IEnumerator Stress60() { return RunStress("Stress60", false); }
+
+    /// <summary>找偶发的大块分配（T31）：不做逐脚本统计，只盯 120 秒里一帧分配超过 256 KB 的帧，列出调用栈。</summary>
+    [UnityTest, Explicit, Category("Perf"), Timeout(600000)]
+    public IEnumerator AllocHunt() { return RunStress("AllocHunt", true); }
+
+    bool hunting;
+
+    IEnumerator RunStress(string scenario, bool hunt)
     {
+        hunting = hunt;
 #if UNITY_EDITOR
         Stress.GetField("ProfilePhase").SetValue(null, (Action<bool>)OnProfilePhase);
         Stress.GetField("ProfileFrame").SetValue(null, (Action)OnProfileFrame);
 #endif
-        IEnumerator e = (IEnumerator)Stress.GetMethod("Stress60").Invoke(null, null);
+        IEnumerator e = (IEnumerator)Stress.GetMethod(scenario).Invoke(null, null);
         yield return e;
         string report = (string)Stress.GetField("LastReport").GetValue(null);
         if (!string.IsNullOrEmpty(report))
         {
-            string path = Path.Combine(Path.GetTempPath(), "DoodleSmoke", "perf-report.md");
+            string path = Path.Combine(Path.GetTempPath(), "DoodleSmoke", hunt ? "perf-alloc.md" : "perf-report.md");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, report);
             TestContext.WriteLine("Report: " + path);
@@ -91,6 +100,29 @@ public class PerfStressTests
     readonly Dictionary<string, Agg> agg = new Dictionary<string, Agg>();
     int nextFrame = -1, framesRead;
 
+    // 单帧分配超过 BigFrameBytes 的帧：记下总量、帧时间和最大的几次分配从哪来（T31）
+    const long BigFrameBytes = 256 * 1024;
+    class BigFrame { public long total; public float ms; public Dictionary<string, long> by = new Dictionary<string, long>(); }
+    readonly List<BigFrame> bigFrames = new List<BigFrame>();
+    readonly List<KeyValuePair<int, string>> bigSamples = new List<KeyValuePair<int, string>>();
+    readonly List<ulong> callstack = new List<ulong>();
+
+    string Where(RawFrameDataView v, int sample, string owner)
+    {
+        callstack.Clear();
+        v.GetSampleCallstack(sample, callstack);
+        System.Text.StringBuilder sb = new System.Text.StringBuilder(owner);
+        int shown = 0;
+        foreach (ulong addr in callstack)
+        {
+            string m = v.ResolveMethodInfo(addr).methodName;
+            if (string.IsNullOrEmpty(m)) continue;
+            sb.Append(" ← ").Append(m.Substring(m.LastIndexOf("::", StringComparison.Ordinal) + (m.Contains("::") ? 2 : 1)));
+            if (++shown >= 5) break;
+        }
+        return sb.ToString();
+    }
+
     Agg Get(string name)
     {
         Agg a;
@@ -106,6 +138,8 @@ public class PerfStressTests
         {
             agg.Clear();
             framesRead = 0;
+            bigFrames.Clear();
+            if (hunting) ProfilerDriver.memoryRecordMode = ProfilerMemoryRecordMode.GCAlloc; // 记录分配的调用栈（找大块分配的来源）
             ProfilerDriver.ClearAllFrames();
             ProfilerDriver.profileEditor = false;
             ProfilerDriver.enabled = true;
@@ -114,9 +148,10 @@ public class PerfStressTests
         }
         else
         {
-            ReadFrames();
+            if (!hunting) ReadFrames();
             Profiler.enabled = false;
             ProfilerDriver.enabled = false;
+            ProfilerDriver.memoryRecordMode = ProfilerMemoryRecordMode.None;
             Stress.GetField("ExtraReport").SetValue(null, BuildReport());
         }
     }
@@ -124,7 +159,33 @@ public class PerfStressTests
     int profileTick;
 
     // 每 200 帧读一次（Profiler 默认保留最近 300 帧）；读数据本身很慢，只算在测试协程里，下面的表格把它排除了
-    void OnProfileFrame() { if (++profileTick % 200 == 0) ReadFrames(); }
+    void OnProfileFrame()
+    {
+        ++profileTick;
+        if (!hunting)
+        {
+            if (profileTick % 200 == 0) ReadFrames();
+            return;
+        }
+        // 每 100 帧扫一次最近的帧；只数 GC.Alloc，够大才完整读那一帧
+        if (profileTick % 100 != 0) return;
+        int last = ProfilerDriver.lastFrameIndex;
+        if (nextFrame < 0) nextFrame = Mathf.Max(ProfilerDriver.firstFrameIndex, 0) + 2;
+        if (nextFrame < ProfilerDriver.firstFrameIndex) nextFrame = ProfilerDriver.firstFrameIndex;
+        for (; nextFrame < last; nextFrame++)
+        {
+            long total = 0;
+            using (RawFrameDataView v = ProfilerDriver.GetRawFrameDataView(nextFrame, 0))
+            {
+                if (v == null || !v.valid) continue;
+                int id = v.GetMarkerId("GC.Alloc");
+                for (int i = 0; i < v.sampleCount; i++)
+                    if (v.GetSampleMarkerId(i) == id && v.GetSampleMetadataCount(i) > 0) total += v.GetSampleMetadataAsLong(i, 0);
+            }
+            if (total >= BigFrameBytes) ReadFrame(nextFrame);
+            else framesRead++;
+        }
+    }
 
     void ReadFrames()
     {
@@ -146,6 +207,8 @@ public class PerfStressTests
         {
             if (v == null || !v.valid) return;
             framesRead++;
+            bigSamples.Clear();
+            BigFrame big = new BigFrame { ms = v.frameTimeMs };
             int gcId = v.GetMarkerId("GC.Alloc");
             stackIdx.Clear(); stackLeft.Clear(); stackChild.Clear(); stackName.Clear();
             int n = v.sampleCount;
@@ -166,6 +229,11 @@ public class PerfStressTests
                     for (int k = stackName.Count - 1; k >= 0; k--) if (IsScript(stackName[k])) { owner = stackName[k]; break; }
                     if (owner == null) owner = stackName.Count > 0 ? stackName[stackName.Count - 1] : "(root)";
                     Get(owner).gc += bytes;
+                    if (!owner.Contains("TestRunner"))
+                    {
+                        big.total += bytes;
+                        bigSamples.Add(new KeyValuePair<int, string>(i, owner));
+                    }
                 }
                 string name = v.GetSampleName(i);
                 stackIdx.Add(i);
@@ -174,6 +242,16 @@ public class PerfStressTests
                 stackName.Add(name);
             }
             while (stackLeft.Count > 0) Pop(v);
+            if (big.total < BigFrameBytes) return;
+            // 只有大分配的帧才解析调用栈（很慢）
+            foreach (KeyValuePair<int, string> kv in bigSamples)
+            {
+                string where = Where(v, kv.Key, kv.Value);
+                long had;
+                big.by.TryGetValue(where, out had);
+                big.by[where] = had + (v.GetSampleMetadataCount(kv.Key) > 0 ? v.GetSampleMetadataAsLong(kv.Key, 0) : 0);
+            }
+            bigFrames.Add(big);
         }
     }
 
@@ -224,6 +302,17 @@ public class PerfStressTests
             if (kv.Key.Contains("TestRunner")) continue;
             sb.AppendLine("| " + kv.Key.Replace("|", "/") + " | " + Bytes((double)kv.Value.gc / framesRead) + " |");
             if (++shown >= 20) break;
+        }
+        sb.AppendLine();
+        sb.AppendLine("### 大块分配的帧（一帧超过 " + BigFrameBytes / 1024 + " KB，共 " + bigFrames.Count + " 帧）");
+        sb.AppendLine();
+        bigFrames.Sort((x, y) => y.total.CompareTo(x.total));
+        for (int i = 0; i < bigFrames.Count && i < 10; i++)
+        {
+            sb.AppendLine("- " + Bytes(bigFrames[i].total) + "，帧时间 " + bigFrames[i].ms.ToString("0.0") + " ms（Profiler 开着）");
+            List<KeyValuePair<string, long>> by = new List<KeyValuePair<string, long>>(bigFrames[i].by);
+            by.Sort((x, y) => y.Value.CompareTo(x.Value));
+            for (int k = 0; k < by.Count && k < 12; k++) sb.AppendLine("  - " + Bytes(by[k].Value) + "：" + by[k].Key);
         }
         sb.AppendLine();
         sb.AppendLine("### 按自身耗时（不含子调用）");
