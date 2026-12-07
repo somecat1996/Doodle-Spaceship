@@ -88,6 +88,7 @@ public class RedPenGrader : PageBoss
     public float zeroWidth = 0.16f;
     [Tooltip("判定时在线宽之外再加的余量（约等于飞船半径）")] public float zeroHitMargin = 0.12f;
     [Tooltip("倒戈敌人撞红笔多少次露出弱点；0 = 不按次数")] public int allyRamsToExpose = 3;
+    [Tooltip("同一个倒戈敌人两次撞击至少隔多久才再算一次（秒）：一次冲刺同时扫到笔杆和部位只算一次")] public float ramCountGap = 0.5f;
     public float summonInterval = 8f;
     public float firstSummonDelay = 2f;
     public int summonCount = 2;
@@ -139,6 +140,8 @@ public class RedPenGrader : PageBoss
     readonly List<Vector2> checkPath = new List<Vector2>();
     float flashTimer;
     float shakeTimer;
+    BasicEnemy lastRammer;
+    float lastRamAt = -99f;
 
     RedPenCross cross;
     RedPenZero zero;
@@ -559,6 +562,10 @@ public class RedPenGrader : PageBoss
         if (hit.source != BossDamageSource.Ram || !PhaseTwo || IsDead || BodyHealth <= 0 || WeakPointBusy || hit.instigator == null) return;
         BasicEnemy e = hit.instigator.GetComponent<BasicEnemy>();
         if (e == null || !e.IsAlly) return;
+        // 一次冲刺会同时碰到笔杆和卡扣：只算一次（T32）
+        if (e == lastRammer && Time.time - lastRamAt < ramCountGap) return;
+        lastRammer = e;
+        lastRamAt = Time.time;
         AllyRams++;
         if (allyRamsToExpose <= 0 || AllyRams < allyRamsToExpose) return;
         AllyRams = 0;

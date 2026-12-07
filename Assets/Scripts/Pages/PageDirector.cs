@@ -529,6 +529,8 @@ public class PageDirector : MonoBehaviour
 
         foreach (BasicBullet b in FindObjectsByType<BasicBullet>(FindObjectsSortMode.None))
             if (b != null && b.isActiveAndEnabled) b.Die(); // 走 Die：池化的子弹回池
+        FakeBullets.ClearAll(); // 选择题的假子弹不是 BasicBullet，单独清（T32）
+        TapeTrail.ClearAll();
 
         ForceClearEnemies();
     }

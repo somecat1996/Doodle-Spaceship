@@ -243,8 +243,11 @@ public class Intermission : MonoBehaviour
         unblockAtFrame = -1;
         Block();
         if (clearBulletsOnOpen)
+        {
             foreach (BasicBullet b in FindObjectsByType<BasicBullet>(FindObjectsSortMode.None))
                 if (b != null && b.isActiveAndEnabled) b.Die();
+            FakeBullets.ClearAll();
+        }
     }
 
     void Close()

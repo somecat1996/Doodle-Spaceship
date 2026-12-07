@@ -209,6 +209,12 @@
   EditMode 把 `PlayMode` 换成 `EditMode`。结果看 xml 里 `<test-run ... passed= failed=>`，失败原因在 `<failure><message>`；`[Smoke]` 开头的日志是进度。本机一次：EditMode 约 10 秒、PlayMode 约 2 分钟（不含首次导入）。
 - 跑完 Unity 可能顺手改写 `ProjectSettings/TimeManager.asset`、`SceneTemplateSettings.json`（新版本的格式），不用提交。
 
+### 第 4 页新内容的开关 `Pages/Page4Options.cs`（T29、T30，默认全关）
+- `RedPenBoss`：第 4 页 Boss 换成 `Boss/RedPenGrader`，试卷上多红笔痕迹。`Enemies`：`TapeRacer`、`MultipleChoice` 加入第 4 页刷怪（进入第 4 页时生效）。
+- 在调试面板 Boss / Enemies 页勾选，退出 Play 恢复关闭。默认打开：把 `Page4Options` 里的 `DefaultXxx` 改成 true（`RedPenSwitch`、`Page4EnemySwitch` 两个测试检查"默认关"，要跟着改）。
+- 两种敌人总在 `enemyList` 里（调试面板能生成），靠 `SpawnSettings.DefaultRules` 里的权重 0 保证不刷出来，**不要删那两行**：查不到规则的敌人会用默认权重 1.5。
+- 选择题的假子弹是 `FakeBullets`（没有碰撞体，不是 `BasicBullet`），所有子弹系统都看不到它；需要清子弹的地方要另外调 `FakeBullets.ClearAll()`。
+
 ### 性能压力测试 `DebugTools/StressScenarios.cs`、`Tests/PlayMode/PerfStressTests.cs`（T28）
 - `PerfStressTests.Stress60` 标了 Explicit，**不进 Run All**。需要时在 Test Runner 里选中它单独跑（约 90 秒），或者命令行加 `-testFilter PerfStressTests`。
 - 场景内容：
@@ -270,6 +276,7 @@
 | T29 | `task/boss-redpen` | 第 4 页 Boss 红笔阅卷老师，`Page4Options.RedPenBoss` 默认关 | 第 5 次试玩脚本 |
 | T30 | `task/enemies-page4` | 第 4 页敌人：涂改带小车、选择题方框（`Enemy/Page4/`），`Page4Options.Enemies` 默认关 | 第 5 次试玩脚本 |
 | T31 | `task/perf-followup` | 偶发卡顿帧定位并修好，打击反馈特效上限 300；报告在仓库外 `_reports/perf-T31.md` | 不需要人工验收 |
+| T32 | `task/code-review-sweep-5` | 检查 T29–T31，修 2 处：倒戈敌人一次冲刺撞红笔可能算两次；翻页 / 课间时假子弹和涂改带没清掉。新增设计点 79–86 | PLAYTEST "第 5 次试玩脚本" |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 
