@@ -8,8 +8,10 @@ using UnityEngine;
 public static class Page4Options
 {
     static readonly bool DefaultRedPenBoss = false;
+    static readonly bool DefaultEnemies = false;
 
     static bool redPenBoss;
+    static bool enemies;
 
     /// <summary>第 4 页 Boss 换成红笔阅卷老师（T29），试卷背面多出红笔批改痕迹。</summary>
     public static bool RedPenBoss
@@ -22,6 +24,17 @@ public static class Page4Options
         }
     }
 
+    /// <summary>涂改带小车、选择题方框加入第 4 页的刷怪表（T30）。进入第 4 页时生效。</summary>
+    public static bool Enemies
+    {
+        get { return enemies || (PageDirector.Instance != null && PageDirector.Instance.usePage4Enemies); }
+        set
+        {
+            enemies = value;
+            if (PageDirector.Instance != null) PageDirector.Instance.usePage4Enemies = value;
+        }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { redPenBoss = DefaultRedPenBoss; }
+    static void ResetStatics() { redPenBoss = DefaultRedPenBoss; enemies = DefaultEnemies; }
 }

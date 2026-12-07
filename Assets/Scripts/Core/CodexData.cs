@@ -57,6 +57,8 @@ public static class CodexData
         {
             case Category.Enemies:
                 foreach (string k in EnemyKeys) list.Add(new Entry { category = c, key = k, boss = k.StartsWith("Boss:") });
+                foreach (string k in Page4Enemies.Names)
+                    if (Page4Options.Enemies || FindEnemy(k) != null) list.Add(new Entry { category = c, key = k });
                 if (ShowRedPen) list.Add(new Entry { category = c, key = "Boss:RedPenGrader", boss = true });
                 break;
             case Category.Mods:

@@ -674,5 +674,152 @@ public static class AcceptanceScenarios
         Check(GameObject.Find("RedPenMarks") == null && GameObject.Find("RedPenCap") == null, "T29 leftovers after death");
         Note("RedPenFight done");
     }
+
+
+    // ================= T30 第 4 页敌人 =================
+
+    /// <summary>T30：开关默认关，各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>
+    public static IEnumerator Page4EnemySwitch()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        Check(!Page4Options.Enemies, "T30 switch is on by default");
+        GameController gc = TargetService.GameController;
+        PageDirector pd = PageDirector.Instance;
+        for (int page = 0; page < pd.PageCount; page++)
+        {
+            PageConfig cfg = new PageConfig();
+            SpawnSettings off = cfg.BuildSpawnSettings(gc.spawnSettings, page);
+            Page4Options.Enemies = true;
+            SpawnSettings on = cfg.BuildSpawnSettings(gc.spawnSettings, page);
+            Page4Options.Enemies = false;
+            foreach (GameObject p in gc.enemyList)
+            {
+                if (p == null) continue;
+                bool isNew = Array.IndexOf(Page4Enemies.Names, p.name) >= 0;
+                EnemySpawnRule a = off.GetRule(p.name), b = on.GetRule(p.name);
+                if (isNew) Check(a.weight == 0f && (b.weight > 0f) == (page == 3), "T30 page " + (page + 1) + " " + p.name + " weight off " + a.weight + " on " + b.weight);
+                else Check(a.weight == b.weight && a.unlockTime == b.unlockTime, "T30 switch changes " + p.name + " on page " + (page + 1));
+            }
+        }
+        foreach (string n in Page4Enemies.Names)
+        {
+            Check(Prefab(n) != null, "T30 " + n + " not in the enemy list (debug panel)");
+            Check(Loc.Get("codex." + n + ".name", "") != "", "T30 no codex name for " + n);
+        }
+        Note("Page4EnemySwitch done");
+    }
+
+    static EnemyTapeRacer SpawnRacer(Vector2 at)
+    {
+        return SmokeScenarios.SpawnNoDrop(Prefab(Page4Enemies.RacerName), at).GetComponent<EnemyTapeRacer>();
+    }
+
+    /// <summary>T30：小车预警 → 直线开 → 留带子 → 倒戈掉头 → 被打死；选择题一真三假 → 倒戈四颗真 → 被打死；每种精英词缀都生成一次。</summary>
+    public static IEnumerator Page4EnemyFight()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        gc.SpawningEnabled = false;
+        yield return Wait(0.5f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) e.Vanish();
+        Rect area = EnemyDropIn.PlayArea();
+
+        EnemyTapeRacer r = SpawnRacer(new Vector2(area.xMin + 1f, area.yMax - 1f));
+        r.health = 50;
+        yield return Wait(0f, () => r.Telegraphing, 5f, "T30 racer telegraph");
+        Vector2 dir = r.RunDirection;
+        yield return Wait(0f, () => r.Driving, 5f, "T30 racer drives");
+        Check(r.RunDirection == dir, "T30 racer changed direction after the telegraph");
+        yield return Wait(0.5f);
+        Check(TapeTrail.Count > 0, "T30 no tape trail");
+        if (r.Driving)
+        {
+            dir = r.RunDirection;
+            EnemyFaction.Flip(r, 30f);
+            yield return null;
+            yield return null;
+            Check(Vector2.Dot(r.RunDirection, dir) < 0f, "T30 turned racer did not turn around");
+        }
+        else Fail("T30 racer already stopped");
+        yield return Wait(3f);
+        r.health = 1;
+        r.Hurt(1);
+        yield return Wait(0f, () => r == null, 3f, "T30 racer dies");
+
+        EnemyMultipleChoice m = SmokeScenarios.SpawnNoDrop(Prefab(Page4Enemies.ChoiceName), new Vector2(area.center.x, area.yMax - 1f)).GetComponent<EnemyMultipleChoice>();
+        m.health = 50;
+        yield return Wait(0f, () => m.Volleys == 1, 10f, "T30 first volley");
+        Check(FakeBullets.Flying == 3 && CountFrom(m.gameObject) == 1, "T30 volley: " + CountFrom(m.gameObject) + " real, " + FakeBullets.Flying + " fake");
+        yield return Wait(0f, () => FakeBullets.Flying == 0, 12f, "T30 fake bullets go away");
+        BasicEnemy target = SmokeScenarios.SpawnNoDrop(Prefab(Page4Enemies.ChoiceName), new Vector2(area.xMin + 1f, area.yMin + 1f)).GetComponent<BasicEnemy>();
+        target.health = 50;
+        EnemyFaction.Flip(m, 30f);
+        ((EnemyMultipleChoice)target).shootTime = 999f;
+        int v = m.Volleys;
+        yield return Wait(0f, () => m.Volleys > v, 10f, "T30 ally volley");
+        Check(CountFrom(m.gameObject) == 4, "T30 ally volley: " + CountFrom(m.gameObject) + " real");
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) { e.health = 1; e.Hurt(1); }
+        yield return Wait(0f, () => m == null && target == null, 3f, "T30 choices die");
+
+        // 墨线：假子弹碰到就散掉、线还在；涂改带碰到整笔擦掉
+        InkStroke stroke = null;
+        DebugSteer.Active = true;
+        try
+        {
+            DebugSteer.Target = area.center + new Vector2(-3f, -2f);
+            yield return Wait(1.5f);
+            DebugSteer.PenHeld = true;
+            DebugSteer.Target = area.center + new Vector2(2f, -2f);
+            yield return Wait(1f);
+            DebugSteer.PenHeld = false;
+            DebugSteer.Target = area.center + new Vector2(5f, 2f);
+            yield return Wait(0.3f);
+            foreach (InkStroke s in UnityEngine.Object.FindObjectsByType<InkStroke>(FindObjectsSortMode.None))
+                if (s.IsSolid && s.Points.Count > 4) stroke = s;
+            if (stroke == null) Fail("T30 could not draw a test stroke");
+            else
+            {
+                Vector2 mid = stroke.Points[stroke.Points.Count / 2];
+                FakeBullets.Fire(mid + Vector2.up * 0.8f, Vector2.down * 4f);
+                yield return Wait(0.35f);
+                Check(FakeBullets.Flying == 0 && stroke != null, "T30 fake bullet vs ink: flying " + FakeBullets.Flying + ", stroke alive " + (stroke != null));
+                TapeTrail.Add(mid, Vector2.up, 0.3f, 0.18f, 2f, true);
+                yield return Wait(0.2f);
+                Check(stroke != null, "T30 ally tape erased ink");
+                TapeTrail.Add(mid, Vector2.up, 0.3f, 0.18f, 2f, false);
+                yield return Wait(0.2f);
+                Check(stroke == null, "T30 tape did not erase ink");
+            }
+        }
+        finally { DebugSteer.Active = false; DebugSteer.PenHeld = false; }
+
+        // 四种精英词缀各一只，倒戈一下，打死（Layered 会分裂）
+        EnemyPageScaling sc = EnemyPageScaling.Instance;
+        foreach (EliteAffixType a in new[] { EliteAffixType.Bold, EliteAffixType.Sketchy, EliteAffixType.Layered, EliteAffixType.Crayon })
+        {
+            sc.forcedAffix = a;
+            SpawnRacer(area.center + Vector2.up);
+            SmokeScenarios.SpawnNoDrop(Prefab(Page4Enemies.ChoiceName), area.center + Vector2.left * 3f);
+            sc.forcedAffix = EliteAffixType.None;
+            yield return Wait(2f);
+            foreach (BasicEnemy e in SmokeScenarios.Enemies()) EnemyFaction.Flip(e, 1f);
+            yield return Wait(1.5f);
+            foreach (BasicEnemy e in SmokeScenarios.Enemies()) { e.health = 1; e.Hurt(1); }
+            yield return Wait(1f);
+            foreach (BasicEnemy e in SmokeScenarios.Enemies()) e.Vanish();
+        }
+        gc.SpawningEnabled = true;
+        Note("Page4EnemyFight done");
+    }
+
+    static int CountFrom(GameObject shooter)
+    {
+        int n = 0;
+        foreach (BasicBullet b in UnityEngine.Object.FindObjectsByType<BasicBullet>(FindObjectsSortMode.None))
+            if (b != null && b.isActiveAndEnabled && b.Shooter == shooter) n++;
+        return n;
+    }
 }
 #endif

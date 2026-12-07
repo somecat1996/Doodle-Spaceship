@@ -93,6 +93,10 @@ public static class LocTable
         A("codex.WhiteOut.name", "修正液怪", "White-Out");
         A("codex.WhiteOut.desc", "喷出一摊修正液：盖住的墨线被擦掉，里面也画不了线。", "Sprays correction fluid that erases ink and blocks drawing.");
         A("codex.GlueStick.name", "胶水怪", "Glue Stick");
+        A("codex.TapeRacer.name", "涂改带小车", "Correction Tape Racer");
+        A("codex.TapeRacer.desc", "直直地冲过去，留下的涂改带会擦掉碰到的墨线。", "Drives straight across. Its tape erases any ink line it touches.");
+        A("codex.MultipleChoice.name", "选择题", "Multiple Choice");
+        A("codex.MultipleChoice.desc", "一次射四颗，只有涂黑的那格是真的。虚线的不伤人，也弹不回去。", "Fires four, but only the filled box is real. Dashed ones can't hurt you or be bounced.");
         A("codex.GlueStick.desc", "一路涂胶水，粘住飞船，子弹经过也会变慢。", "Leaves a glue trail that slows your ship and any bullet passing through.");
         A("codex.Boss:EraserKing.desc", "冲刺撞墙后会发晕，背面是它的软肋。", "Gets dizzy after slamming into walls. Its back is the soft spot.");
         A("codex.Boss:Inkling.desc", "甩着墨水触手，触手露出弱点时记得圈住。", "Swings inky tentacles. Circle the weak points they expose.");
