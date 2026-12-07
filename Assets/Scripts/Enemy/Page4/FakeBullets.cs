@@ -52,6 +52,15 @@ public class FakeBullets : MonoBehaviour
         instance.Add(pos, velocity);
     }
 
+    /// <summary>全部清掉（翻页、课间、调试面板清子弹），返回清掉几颗。</summary>
+    public static int ClearAll()
+    {
+        if (instance == null) return 0;
+        int n = instance.items.Count;
+        while (instance.items.Count > 0) instance.Remove(instance.items.Count - 1);
+        return n;
+    }
+
     void OnEnable() { CombatEvents.OnLoopClosed += OnLoop; }
     void OnDisable() { CombatEvents.OnLoopClosed -= OnLoop; }
     void OnDestroy() { if (instance == this) instance = null; }

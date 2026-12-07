@@ -421,7 +421,7 @@ public class DebugPanel : MonoBehaviour
         {
             BasicBullet.CopyActive(bulletBuf);
             foreach (BasicBullet b in bulletBuf) if (b != null) b.Die();
-            Msg("Removed " + bulletBuf.Count + " bullets");
+            Msg("Removed " + (bulletBuf.Count + FakeBullets.ClearAll()) + " bullets");
         }
         GUILayout.EndHorizontal();
     }

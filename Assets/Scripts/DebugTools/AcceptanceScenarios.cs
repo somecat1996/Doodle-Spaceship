@@ -662,7 +662,15 @@ public static class AcceptanceScenarios
         EnemyFaction.Flip(dog, 60f);
         int need = rp.allyRamsToExpose;
         int start = rp.AllyRams;
-        for (int i = start; i < need && c.Current == BossWeakPointCycle.State.Present; i++) rp.TakeBossHit(ram);
+        for (int i = start; i < need && c.Current == BossWeakPointCycle.State.Present; i++)
+        {
+            rp.TakeBossHit(ram);
+            int counted = rp.AllyRams;
+            if (c.Current == BossWeakPointCycle.State.Present) rp.TakeBossHit(ram); // 同一次冲撞碰到第二个碰撞体：不重复计
+            Check(rp.AllyRams == counted, "T32 one ram counted twice");
+            yield return Wait(0.6f);
+            if (dog == null || rp == null) break;
+        }
         yield return RedPenWeakPoint(rp, c, "ally rams");
 
         // 击败

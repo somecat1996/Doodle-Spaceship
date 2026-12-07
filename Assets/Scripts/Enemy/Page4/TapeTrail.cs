@@ -48,6 +48,13 @@ public class TapeTrail : MonoBehaviour
         instance.AddPiece(pos, dir, length, halfWidth, life, ally);
     }
 
+    /// <summary>全部清掉（翻页）。</summary>
+    public static void ClearAll()
+    {
+        if (instance == null) return;
+        while (instance.pieces.Count > 0) instance.RemoveAt(instance.pieces.Count - 1);
+    }
+
     void OnDestroy() { if (instance == this) instance = null; }
 
     void AddPiece(Vector2 pos, Vector2 dir, float length, float halfWidth, float life, bool ally)
