@@ -100,6 +100,8 @@ public class PageDirector : MonoBehaviour
     [Header("第 4 页新内容（默认关闭，见 Page4Options）")]
     [Tooltip("第 4 页的 Boss 换成红笔阅卷老师（T29）")]
     public bool useRedPenBoss = false;
+    [Tooltip("涂改带小车、选择题方框加入第 4 页的刷怪表（T30）")]
+    public bool usePage4Enemies = false;
 
     [Header("老师")]
     [Tooltip("普通阶段剩余不到这么多秒时挂起老师巡视（不再开始新的张望，已排队的粉笔擦取消），直到 Boss 战结束翻页后恢复。0 = 清场阶段开始时才挂起")]

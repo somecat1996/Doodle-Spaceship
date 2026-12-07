@@ -374,6 +374,12 @@ public class DebugPanel : MonoBehaviour
         GameController gc = TargetService.GameController;
         if (gc == null || gc.enemyList == null || gc.enemyList.Length == 0) { GUILayout.Label("No GameController / enemy list."); return; }
 
+        bool p4 = GUILayout.Toggle(Page4Options.Enemies, "Page 4 spawns TapeRacer + MultipleChoice (applies when page 4 starts)");
+        if (p4 != Page4Options.Enemies)
+        {
+            Page4Options.Enemies = p4;
+            Msg("Page 4 enemies " + (p4 ? "ON" : "OFF") + " (until you quit)");
+        }
         GUILayout.Label("Type:");
         string[] names = new string[gc.enemyList.Length];
         for (int i = 0; i < names.Length; i++) names[i] = gc.enemyList[i] != null ? gc.enemyList[i].name : "(null)";

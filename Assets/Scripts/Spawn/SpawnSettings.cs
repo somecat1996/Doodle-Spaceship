@@ -59,6 +59,9 @@ public class SpawnSettings
         new EnemySpawnRule("Calculator",     30f, 2f),
         new EnemySpawnRule("WhiteOut",       50f, 1.8f),
         new EnemySpawnRule("GlueStick",      70f, 1.8f),
+        // 第 4 页敌人（T30，默认关闭）：这里权重必须是 0，开关打开时 PageConfig.BuildSpawnSettings 在第 4 页给权重
+        new EnemySpawnRule("TapeRacer",      30f, 0f),
+        new EnemySpawnRule("MultipleChoice", 50f, 0f),
     };
 
     /// <summary>

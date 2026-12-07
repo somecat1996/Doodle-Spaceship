@@ -83,6 +83,13 @@ public class PageConfig
                     rules[i] = new EnemySpawnRule(rules[i].name, rules[i].unlockTime, 0f);
             }
         }
+        // T30：第 4 页的新敌人，开关打开才给权重（默认表里是 0）
+        if (pageIndex + 1 >= Page4Enemies.minPage && Page4Options.Enemies)
+        {
+            for (int i = 0; i < rules.Count; i++)
+                if (System.Array.IndexOf(Page4Enemies.Names, rules[i].name) >= 0 && rules[i].weight <= 0f)
+                    rules[i] = new EnemySpawnRule(rules[i].name, rules[i].unlockTime, Page4Enemies.spawnWeight);
+        }
         s.ruleOverrides = rules.ToArray();
         s.defaultUnlockTime = b.defaultUnlockTime * u;
 

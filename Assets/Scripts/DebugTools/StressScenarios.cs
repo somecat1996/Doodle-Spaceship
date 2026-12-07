@@ -75,7 +75,7 @@ public static class StressScenarios
         enemyPrefabs.Clear();
         foreach (GameObject p in gc.enemyList)
         {
-            if (p == null) continue;
+            if (p == null || System.Array.IndexOf(Page4Enemies.Names, p.name) >= 0) continue; // 第 4 页新敌人默认关闭，不算进来（和 T28 的结果可比）
             enemyPrefabs.Add(p);
             BasicShooter s = p.GetComponent<BasicShooter>();
             if (s != null && s.bullet != null && !bulletPrefabs.Contains(s.bullet)) bulletPrefabs.Add(s.bullet);

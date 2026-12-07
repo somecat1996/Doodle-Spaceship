@@ -448,6 +448,124 @@ public static class DoodleArt
         });
     }
 
+    // ---------------- 第 4 页敌人（T30）----------------
+
+    /// <summary>涂改带小车（车头朝 +x）：圆头的涂改带盒，中间带卷，车尾拖出一截白带。</summary>
+    public static Sprite TapeRacer(float worldWidth)
+    {
+        return Cached("TapeRacer" + worldWidth, () =>
+        {
+            const int S = 128;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.52f, S * 0.54f);
+            Func<Vector2, float> strip = Box(new Vector2(S * 0.13f, S * 0.5f), new Vector2(S * 0.12f, S * 0.05f), 2f);
+            cv.Fill(strip, Color.white);
+            cv.Stroke(strip, 3f, InkBlack);
+            Func<Vector2, float> nose = Box(c + new Vector2(S * 0.16f, -S * 0.08f), new Vector2(S * 0.28f, S * 0.15f), S * 0.1f);
+            Func<Vector2, float> round = Circle(c, S * 0.31f);
+            Func<Vector2, float> body = p => Mathf.Min(nose(p), round(p));
+            cv.Fill(body, new Color(0.45f, 0.72f, 0.9f, 1f));
+            cv.Stroke(body, 4f, InkBlack);
+            Func<Vector2, float> roll = Circle(c + new Vector2(-S * 0.05f, S * 0.03f), S * 0.16f);
+            cv.Fill(roll, Color.white);
+            cv.Stroke(roll, 3f, InkBlack);
+            cv.Stroke(Circle(c + new Vector2(-S * 0.05f, S * 0.03f), S * 0.06f), 3f, InkBlack);
+            Vector2 eye = c + new Vector2(S * 0.26f, S * 0.0f);
+            cv.Fill(Circle(eye, S * 0.065f), Color.white);
+            cv.Stroke(Circle(eye, S * 0.065f), 2.5f, InkBlack);
+            cv.Fill(Circle(eye + new Vector2(S * 0.02f, 0f), S * 0.03f), InkBlack);
+            Line(cv, eye + new Vector2(-S * 0.08f, S * 0.11f), eye + new Vector2(S * 0.07f, S * 0.07f), 4f, InkBlack); // 凶眉毛
+            return cv.ToSprite("TapeRacer", worldWidth);
+        });
+    }
+
+    /// <summary>一段涂改带：白色长条，上下两道浅灰边（在白纸上也看得见）。1×0.5 世界单位，用的时候缩放。</summary>
+    public static Sprite TapePiece()
+    {
+        return Cached("TapePiece", () =>
+        {
+            const int W = 32, H = 16;
+            Canvas cv = new Canvas(W, H);
+            cv.Fill(p => -1f, Color.white);
+            cv.Fill(p => p.y - 2.2f, new Color(0.45f, 0.48f, 0.55f, 1f));
+            cv.Fill(p => (H - 2.2f) - p.y, new Color(0.45f, 0.48f, 0.55f, 1f));
+            return cv.ToSprite("TapePiece", 1f);
+        });
+    }
+
+    /// <summary>选择题：A/B/C/D 四个方框从上到下一列。</summary>
+    public static Sprite MultipleChoice(float worldHeight)
+    {
+        return Cached("MultipleChoice" + worldHeight, () =>
+        {
+            const int W = 64, H = 256;
+            Canvas cv = new Canvas(W, H);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 c = new Vector2(32f, H - 32f - i * 64f);
+                Func<Vector2, float> box = Box(c, new Vector2(26f, 26f), 5f);
+                cv.Fill(box, PaperFill);
+                cv.Stroke(box, 5f, InkBlack);
+                const float th = 5f;
+                if (i == 0)
+                {
+                    Line(cv, c + new Vector2(-11f, -14f), c + new Vector2(0f, 15f), th, InkBlack);
+                    Line(cv, c + new Vector2(11f, -14f), c + new Vector2(0f, 15f), th, InkBlack);
+                    Line(cv, c + new Vector2(-7f, -4f), c + new Vector2(7f, -4f), th, InkBlack);
+                }
+                else if (i == 1)
+                {
+                    cv.Stroke(Box(c + new Vector2(0f, 7.5f), new Vector2(9f, 7.5f), 5f), th, InkBlack);
+                    cv.Stroke(Box(c + new Vector2(0f, -7.5f), new Vector2(10f, 7.5f), 5f), th, InkBlack);
+                }
+                else if (i == 2)
+                {
+                    Func<Vector2, float> ring = Circle(c, 13f);
+                    cv.Fill(p => Mathf.Max(Mathf.Abs(ring(p)) - th * 0.5f, (p.x - c.x) - 7f), InkBlack);
+                }
+                else
+                {
+                    Line(cv, c + new Vector2(-9f, -13f), c + new Vector2(-9f, 13f), th, InkBlack);
+                    Func<Vector2, float> bow = Circle(c + new Vector2(-6f, 0f), 13.5f);
+                    cv.Fill(p => Mathf.Max(Mathf.Abs(bow(p)) - th * 0.5f, (c.x - 9f) - p.x), InkBlack);
+                }
+            }
+            return cv.ToSprite("MultipleChoice", worldHeight * W / H);
+        });
+    }
+
+    /// <summary>选择题涂黑的那一格：黑方块，留一点铅笔涂抹的斜纹。</summary>
+    public static Sprite ChoiceMark(float worldWidth)
+    {
+        return Cached("ChoiceMark" + worldWidth, () =>
+        {
+            const int S = 48;
+            Canvas cv = new Canvas(S, S);
+            cv.Fill(Box(new Vector2(24f, 24f), new Vector2(20f, 20f), 4f), InkBlack);
+            for (int i = 0; i < 4; i++)
+                Line(cv, new Vector2(8f, 12f + i * 8f), new Vector2(16f + i * 6f, 6f + i * 9f), 1.2f, new Color(0.4f, 0.4f, 0.45f, 1f));
+            return cv.ToSprite("ChoiceMark", worldWidth);
+        });
+    }
+
+    /// <summary>假子弹：虚线空心圆圈，没有实心核心。</summary>
+    public static Sprite FakeBullet(float worldWidth)
+    {
+        return Cached("FakeBullet" + worldWidth, () =>
+        {
+            const int S = 64;
+            Canvas cv = new Canvas(S, S);
+            Vector2 c = new Vector2(S * 0.5f, S * 0.5f);
+            Func<Vector2, float> ring = Circle(c, S * 0.4f);
+            cv.Fill(p =>
+            {
+                float a = Mathf.Repeat(Mathf.Atan2(p.y - c.y, p.x - c.x) / (2f * Mathf.PI) * 8f, 1f);
+                return a < 0.6f ? Mathf.Abs(ring(p)) - 3f : 10f;
+            }, InkBlack);
+            return cv.ToSprite("FakeBullet", worldWidth);
+        });
+    }
+
     /// <summary>纸团碎屑：一小段弯折的线条（variant 0~2 三种形状）。</summary>
     public static Sprite PaperShard(float worldWidth, int variant)
     {
