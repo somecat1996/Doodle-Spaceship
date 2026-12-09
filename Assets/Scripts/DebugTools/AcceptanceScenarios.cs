@@ -684,6 +684,88 @@ public static class AcceptanceScenarios
     }
 
 
+    // ================= §44 Boss 被自己打中：晕住再退场（T33） =================
+
+    /// <summary>
+    /// §44：铅笔母舰的直尺激光被反射回去打中本体 → ①这发激光照常播完（不被 Cancel）②晕住 selfHitStunDuration 秒，期间 IsAway = false、本体能受伤
+    /// ③之后依次 LeaveWarning → Away。红笔老师的叉被反射回去打中笔杆同理。另查：晕住期间新的露出请求被忽略；时长设 0 时立即离场（可单独关掉）。
+    /// </summary>
+    public static IEnumerator SelfHitStun()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        yield return ToBoss(2);
+        PencilCarrier pc = PageDirector.Instance.CurrentBoss as PencilCarrier;
+        if (pc == null) { Fail("§44 page 3 boss is not PencilCarrier"); yield break; }
+        BossWeakPointCycle c = pc.GetComponent<BossWeakPointCycle>();
+        pc.weakPoint.forceExposeInterval = 0f; // 测试自己控制露出
+        pc.turretShootInterval = 999f;
+        yield return Wait(0f, () => pc.DebugFireLaser(), 15f, "§44 pencil laser ready");
+        yield return Wait(0f, () => pc.Laser.Firing, 10f, "§44 pencil laser firing");
+        pc.OnLaserHitBody(pc.transform.position, Vector2.up);
+        yield return SelfHitFlow(pc, c, () => pc.Laser.Firing, pc.laserBeamDuration, "pencil");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "§44 pencil back");
+
+        // 关掉晕住（0）：立即进离场预警，和 T33 之前一样
+        pc.weakPoint.selfHitStunDuration = 0f;
+        yield return Wait(1.5f);
+        pc.OnLaserHitBody(pc.transform.position, Vector2.up);
+        Check(c.Current == BossWeakPointCycle.State.LeaveWarning, "§44 stun off: expected LeaveWarning right away, got " + c.Current);
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "§44 pencil back (stun off)");
+
+        // 红笔老师：反射的叉打中笔杆
+        PageDirector pd = PageDirector.Instance;
+        pc.DebugSetBodyHealth(0);
+        yield return Wait(0f, () => pd.Phase == PageDirector.PagePhase.Normal, 40f, "§44 next page");
+        Check(pd.DebugSpawnBoss(BossRegistry.RedPenGraderId), "§44 DebugSpawnBoss(RedPen) failed");
+        RedPenGrader rp = pd.CurrentBoss as RedPenGrader;
+        if (rp == null) { Fail("§44 boss is not RedPenGrader"); yield break; }
+        c = rp.GetComponent<BossWeakPointCycle>();
+        rp.weakPoint.forceExposeInterval = 0f;
+        yield return Wait(2.5f);
+        rp.crossInterval = rp.checkInterval = rp.zeroInterval = rp.summonInterval = 0f;
+        yield return Wait(0f, () => !rp.Cross.Busy && !rp.Checking, 15f, "§44 red pen idle");
+        Check(rp.DebugCross(), "§44 DebugCross refused");
+        yield return Wait(0f, () => rp.Cross.Inked, 5f, "§44 cross inked");
+        rp.OnReflectedInk(rp, rp.transform.position, Vector2.up);
+        yield return SelfHitFlow(rp, c, () => rp.Cross.Inked, rp.crossDuration, "red pen");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 25f, "§44 red pen back");
+        Note("SelfHitStun done");
+    }
+
+    static IEnumerator SelfHitFlow(PageBoss b, BossWeakPointCycle c, Func<bool> attackRunning, float attackDuration, string what)
+    {
+        float stun = b.weakPoint.selfHitStunDuration;
+        Check(stun > 0f, "§44 selfHitStunDuration should default > 0 (" + stun + ")");
+        Check(c.Current == BossWeakPointCycle.State.SelfHitStun, "§44 " + what + ": expected SelfHitStun right after the self-hit, got " + c.Current);
+        Check(b.WeakPointBusy && b.SelfHitStunned && !b.IsAway, "§44 " + what + ": stun flags busy=" + b.WeakPointBusy + " stunned=" + b.SelfHitStunned + " away=" + b.IsAway);
+        float t0 = Time.time;
+        // ① 正在放的这一发照常播完：attackDuration 的大半时间里一直还在
+        bool cancelled = false;
+        yield return Wait(0f, () =>
+        {
+            if (Time.time - t0 >= attackDuration * 0.6f) return true;
+            if (!attackRunning()) { cancelled = true; return true; }
+            return false;
+        }, 10f, "§44 " + what + " attack window");
+        Check(!cancelled, "§44 " + what + ": attack ended " + (Time.time - t0).ToString("0.00") + "s after the self-hit (duration " + attackDuration + ")");
+        // ② 晕住期间：不离场，本体照常受伤；新的露出请求忽略
+        Check(c.Current == BossWeakPointCycle.State.SelfHitStun && !b.IsAway && b.CanBeHit, "§44 " + what + ": not hittable during stun (" + c.Current + ", away " + b.IsAway + ")");
+        int hp = b.BodyHealth;
+        int got = b.TakeBossHit(Hit(5, BossDamageSource.Bullet, b.transform.position));
+        Check(got > 0 && b.BodyHealth == hp - got, "§44 " + what + ": body hit during stun applied " + got);
+        c.DebugExpose();
+        Check(c.Current == BossWeakPointCycle.State.SelfHitStun, "§44 " + what + ": expose request during stun was not ignored (" + c.Current + ")");
+        // ③ 晕完 → LeaveWarning → Away
+        yield return Wait(0f, () => c.Current != BossWeakPointCycle.State.SelfHitStun, 15f, "§44 " + what + " stun ends");
+        float stunned = Time.time - t0;
+        Check(stunned >= stun * 0.9f, "§44 " + what + ": stun lasted only " + stunned.ToString("0.00") + "s (want " + stun + ")");
+        Check(c.Current == BossWeakPointCycle.State.LeaveWarning, "§44 " + what + ": after stun expected LeaveWarning, got " + c.Current);
+        Check(!b.SelfHitStunned && GameObject.Find("BossSelfHitStars") == null, "§44 " + what + ": stun flag / stars left after the stun");
+        yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 10f, "§44 " + what + " away");
+        Check(b.IsAway, "§44 " + what + ": IsAway false while Away");
+    }
+
     // ================= T30 第 4 页敌人 =================
 
     /// <summary>T30：开关默认关，各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>

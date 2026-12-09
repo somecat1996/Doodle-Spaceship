@@ -6,6 +6,9 @@ using UnityEngine;
 ///
 ///   Present（正常战斗）
 ///     ↓ 露出请求（部位被打掉 / 背面命中 / 撞墙发晕 / Dog 撞瓶身 / 激光反射 / 兜底计时 / 调试键）
+///   SelfHitStun（T33，只有 PageBoss.SelfHitStunFor(原因) > 0 时，默认只有 LaserReflected）：被自己的激光 / 墨痕打中，
+///         原地轻晃、头顶转星星、横幅"打到自己了！"。WeakPointBusy = true（不移动、不开始新攻击），但 IsAway = false（照常挨打），
+///         已经在放的激光 / 叉照常播完。期间新的露出请求忽略；晕完直接进 LeaveWarning（不看 cooldown）。
 ///   LeaveWarning：Boss 原地发抖、横幅"要溜了"（Boss 的攻击、召唤、移动全部暂停，本体和部位仍能打）
 ///   Leaving：Boss 飞出画面上方（碰撞体关闭，本体和部位不能被打）
 ///   Away：场上只留弱点（原地不动、不攻击、无接触伤害），倒计时 weakPointDuration 秒。
@@ -36,7 +39,8 @@ public class BossWeakPointCycle : MonoBehaviour
         if (PhaseChanged != null) PhaseChanged(b, s, hit);
     }
 
-    public enum State { Present, LeaveWarning, Leaving, Away, Result, ReturnWarning, Returning }
+    /// <summary>流程上 SelfHitStun 在 Present 和 LeaveWarning 之间（T33）；放在枚举末尾是为了不改已有值。</summary>
+    public enum State { Present, LeaveWarning, Leaving, Away, Result, ReturnWarning, Returning, SelfHitStun }
 
     public State Current { get { return state; } }
 
@@ -48,6 +52,11 @@ public class BossWeakPointCycle : MonoBehaviour
     float cooldown;
     bool queued;
     BossExposeReason queuedReason;
+    bool queuedSkipStun;          // 晕完但暂时不能离场（例如铅笔正在转身）而排队的：之后直接离场，不再晕一次
+    float stunDuration;
+    BossExposeReason stunReason;
+    Transform stunStars;          // 头顶转圈的小星星（代码生成，晕完销毁）
+    float stunStarHeight;
     bool lastEnraged;
 
     Vector3 homePosition;
@@ -81,6 +90,7 @@ public class BossWeakPointCycle : MonoBehaviour
         weakPoint = null;
         if (returnMarker != null) Destroy(returnMarker.gameObject);
         returnMarker = null;
+        DestroyStunStars();
     }
 
     // ---------------- 露出请求 ----------------
@@ -97,14 +107,121 @@ public class BossWeakPointCycle : MonoBehaviour
         {
             queued = true; // 排队一次（多次请求合并）
             queuedReason = reason;
+            queuedSkipStun = false;
             return;
         }
-        BeginLeave(reason);
+        StartExpose(reason, false);
     }
+
+    /// <summary>开始露出：需要先晕住的（T33）进 SelfHitStun，否则直接离场。</summary>
+    void StartExpose(BossExposeReason reason, bool skipStun)
+    {
+        float stun = skipStun ? 0f : boss.SelfHitStunFor(reason);
+        if (stun > 0f) BeginSelfHitStun(reason, stun);
+        else BeginLeave(reason);
+    }
+
+    // ---------------- 被自己打中：晕住（T33） ----------------
+
+    void BeginSelfHitStun(BossExposeReason reason, float duration)
+    {
+        queued = false;
+        forceTimer = 0f;
+        state = State.SelfHitStun;
+        timer = 0f;
+        stunDuration = duration;
+        stunReason = reason;
+        homePosition = boss.transform.position;
+        boss.WeakPointBusy = true;   // 三个 Boss 的 Update 停止移动、新攻击和计时
+        boss.SelfHitStunned = true;  // 但已经在放的激光 / 叉继续推进；IsAway 仍为 false，照常挨打
+        boss.OnSelfHitStunStart();
+        CreateStunStars();
+        Banner(Loc.Get("boss.wp.selfhit"), duration);
+        RaisePhase(boss, State.SelfHitStun, false);
+        if (boss.logWeakPointEvents) Debug.Log("[Boss] " + boss.DisplayName + " self-hit stun " + duration.ToString("0.0") + "s (" + reason + ")");
+    }
+
+    void UpdateSelfHitStun(float dt)
+    {
+        timer += dt;
+        Shake(homePosition, cfg.selfHitStunShake);
+        UpdateStunStars();
+        if (timer < stunDuration) return;
+        EndSelfHitStun();
+    }
+
+    void EndSelfHitStun()
+    {
+        DestroyStunStars();
+        boss.transform.position = homePosition;
+        boss.SelfHitStunned = false;
+        if (!boss.CanLeavePage)
+        {
+            // 晕住期间进了过场（例如激光扫掉最后一个炮台，铅笔要转身）：先回到正常状态让过场走完，再排队离场（不再晕）
+            state = State.Present;
+            boss.WeakPointBusy = false;
+            queued = true;
+            queuedReason = stunReason;
+            queuedSkipStun = true;
+            return;
+        }
+        BeginLeave(stunReason); // 不再检查 cooldown
+    }
+
+    void CreateStunStars()
+    {
+        DestroyStunStars();
+        int n = Mathf.Max(0, cfg.selfHitStunStars);
+        if (n == 0) return;
+        GameObject root = new GameObject("BossSelfHitStars");
+        stunStars = root.transform;
+        stunStarHeight = Mathf.Clamp(BossSize() * 0.35f, 0.6f, 2f);
+        int layer = SortingLayer.NameToID("Gameobject");
+        if (!SortingLayer.IsValid(layer)) layer = 0;
+        for (int i = 0; i < n; i++)
+        {
+            GameObject g = new GameObject("Star" + i);
+            g.transform.SetParent(stunStars, false);
+            g.transform.localScale = new Vector3(0.35f, 0.35f, 1f);
+            SpriteRenderer sr = g.AddComponent<SpriteRenderer>();
+            sr.sprite = AllyVisualPiece.StarSprite();
+            sr.color = cfg.selfHitStarColor;
+            sr.sortingLayerID = layer;
+            sr.sortingOrder = 40;
+        }
+        UpdateStunStars();
+    }
+
+    void UpdateStunStars()
+    {
+        if (stunStars == null) return;
+        Transform aim = boss.AimTransform;
+        Vector2 c = aim != null ? (Vector2)aim.position : (Vector2)boss.transform.position;
+        stunStars.position = new Vector3(c.x, c.y + stunStarHeight, 0f);
+        int n = stunStars.childCount;
+        float t = timer * 4f;
+        for (int i = 0; i < n; i++)
+        {
+            // 扁椭圆轨道，看起来像绕着头顶转
+            float a = t + i * Mathf.PI * 2f / Mathf.Max(1, n);
+            Transform s = stunStars.GetChild(i);
+            s.localPosition = new Vector3(Mathf.Cos(a) * 0.55f, Mathf.Sin(a) * 0.18f, 0f);
+            s.localRotation = Quaternion.Euler(0f, 0f, -a * Mathf.Rad2Deg);
+        }
+    }
+
+    void DestroyStunStars()
+    {
+        if (stunStars != null) Destroy(stunStars.gameObject);
+        stunStars = null;
+    }
+
+    // ---------------- 离场 ----------------
 
     void BeginLeave(BossExposeReason reason)
     {
         queued = false;
+        queuedSkipStun = false;
         forceTimer = 0f;
         state = State.LeaveWarning;
         timer = 0f;
@@ -131,6 +248,7 @@ public class BossWeakPointCycle : MonoBehaviour
         if (boss.IsDead)
         {
             CleanupWorldObjects();
+            boss.SelfHitStunned = false;
             enabled = false;
             return;
         }
@@ -143,9 +261,10 @@ public class BossWeakPointCycle : MonoBehaviour
         switch (state)
         {
             case State.Present: UpdatePresent(dt); break;
+            case State.SelfHitStun: UpdateSelfHitStun(dt); break;
             case State.LeaveWarning:
                 timer += dt;
-                Shake(homePosition);
+                Shake(homePosition, cfg.warningShake);
                 if (timer >= Mathf.Max(0f, cfg.leaveWarning)) StartLeaving();
                 break;
             case State.Leaving:
@@ -186,6 +305,12 @@ public class BossWeakPointCycle : MonoBehaviour
     /// <summary>调试面板（T19）：立即请求露出弱点（和 F10 相同）。</summary>
     public void DebugExpose() { OnExposeRequested(boss, BossExposeReason.Forced); }
 
+    /// <summary>调试面板（T33）：模拟被自己的激光打中（以 LaserReflected 原因请求露出，会先晕住）。</summary>
+    public void DebugSelfHit() { OnExposeRequested(boss, BossExposeReason.LaserReflected); }
+
+    /// <summary>当前这次晕住还剩多少秒（不在晕住时 0）。</summary>
+    public float SelfHitStunLeft { get { return state == State.SelfHitStun ? Mathf.Max(0f, stunDuration - timer) : 0f; } }
+
     void UpdatePresent(float dt)
     {
         if (cooldown > 0f) cooldown -= dt;
@@ -200,7 +325,7 @@ public class BossWeakPointCycle : MonoBehaviour
 
         if (queued && cooldown <= 0f)
         {
-            BeginLeave(queuedReason);
+            StartExpose(queuedReason, queuedSkipStun);
             return;
         }
         if (cfg.forceExposeInterval > 0f && boss.AllowForcedExpose)
@@ -210,9 +335,9 @@ public class BossWeakPointCycle : MonoBehaviour
         }
     }
 
-    void Shake(Vector3 center)
+    void Shake(Vector3 center, float amplitude)
     {
-        Vector2 s = Random.insideUnitCircle * GameSettings.Shake(Mathf.Max(0f, cfg.warningShake));
+        Vector2 s = Random.insideUnitCircle * GameSettings.Shake(Mathf.Max(0f, amplitude));
         boss.transform.position = center + new Vector3(s.x, s.y, 0f);
     }
 

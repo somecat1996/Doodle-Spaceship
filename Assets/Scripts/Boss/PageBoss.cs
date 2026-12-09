@@ -42,6 +42,25 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     /// <summary>弱点流程进行中（含离场 / 回场预警）：子类的 Update 应直接返回，攻击、召唤、移动计时都暂停。</summary>
     public bool WeakPointBusy { get; internal set; }
 
+    /// <summary>
+    /// 被自己的攻击打中、正在晕住（T33，BossWeakPointCycle.State.SelfHitStun）。此时 WeakPointBusy 也为 true，
+    /// 但 IsAway 为 false：本体和部位照常能挨打；子类只推进"已经在放的"攻击（激光、叉），不开始新的。
+    /// </summary>
+    public bool SelfHitStunned { get; internal set; }
+
+    /// <summary>
+    /// 这次露出前要先晕住多久（T33）。默认：只有 LaserReflected（被反射回来的自己的激光 / 墨痕打中）晕 weakPoint.selfHitStunDuration 秒，
+    /// 其他原因 0（立即离场）。子类可以重写，给别的原因也加晕住。
+    /// </summary>
+    public virtual float SelfHitStunFor(BossExposeReason reason)
+    {
+        if (reason != BossExposeReason.LaserReflected || weakPoint == null) return 0f;
+        return Mathf.Max(0f, weakPoint.selfHitStunDuration);
+    }
+
+    /// <summary>开始晕住时调用（T33）：子类停掉还没真正开始的攻击预警（扇面预警、画勾等），已经在放的激光 / 叉不要取消。</summary>
+    public virtual void OnSelfHitStunStart() { }
+
     /// <summary>当前能否离场（入场中、转身等过场时返回 false，露出请求会排队）。</summary>
     public virtual bool CanLeavePage { get { return !IsDead; } }
 
