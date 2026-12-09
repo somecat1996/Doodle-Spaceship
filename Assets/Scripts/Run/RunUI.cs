@@ -30,7 +30,7 @@ public class RunUI : MonoBehaviour
     RectTransform xpFill;
     Text levelText;
     Text xpText;
-    Text loadoutText;       // 经验条下方：本局的笔 / 文具 / 飞船特性
+    Text loadoutText;       // 经验条下方：本局的笔 / 技能 / 飞机
     string loadoutShown;
     string subtitleOverride; // 装备槽卡片的副标题（null = 普通模组）
     GameObject choiceRoot;
@@ -315,6 +315,9 @@ public class RunUI : MonoBehaviour
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
     }
+
+    /// <summary>当前显示的这组卡片（没在选卡时 null；测试用）。</summary>
+    public IList<RunMod> CurrentChoices { get { return currentChoices; } }
 
     public void PickIndex(int i)
     {

@@ -403,7 +403,7 @@ public class RunLogger : MonoBehaviour
         }
     }
 
-    /// <summary>局内装备槽（笔、文具、飞船特性）：一局结束时从 RunManager.Stats 读取。</summary>
+    /// <summary>笔（局内选）、技能和飞机（T34 起都是主菜单选的）：一局结束时读取。</summary>
     void CollectLoadout()
     {
         RunManager run = RunManager.Instance;
@@ -411,8 +411,9 @@ public class RunLogger : MonoBehaviour
         if (st == null) return;
         rec.pen = st.pen.ToString();
         rec.penChosen = st.penChosen;
-        rec.tool = st.toolSkill ?? "";
-        rec.hullTrait = string.IsNullOrEmpty(st.hullTrait) ? "" : RunLoadout.HullName(st.hullTrait);
+        SaveData data = SaveSystem.Data;
+        rec.tool = data != null ? data.activeSkill ?? "" : "";
+        rec.hullTrait = st.hullTrait ?? "";
     }
 
     // ---------------- 写文件 ----------------

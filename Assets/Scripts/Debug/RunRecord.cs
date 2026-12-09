@@ -21,8 +21,8 @@ public class RunRecord
     // ---- 局内装备槽（结束时读取 RunManager.Stats；没选的槽为空）----
     public string pen = "";             // 结束时的笔（F5 切换过就记最后一支）
     public bool penChosen;              // 是否在 Pen 槽正式选过笔（false = 一直是默认 Pencil）
-    public string tool = "";            // 局内选的文具（技能名，覆盖菜单技能）
-    public string hullTrait = "";       // 飞船特性显示名，例如 "Paper Plane"
+    public string tool = "";            // 本局的技能（T34 起 = 菜单选的技能；之前是局内选的文具）
+    public string hullTrait = "";       // 本局的飞机（T34 起 = 菜单选的飞机名，例如 "UFO"；之前是局内机身特性）
 
     // ---- 时长与页数 ----
     public float durationSeconds;       // 游戏时间
