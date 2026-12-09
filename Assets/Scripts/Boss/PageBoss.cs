@@ -61,6 +61,47 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     /// <summary>开始晕住时调用（T33）：子类停掉还没真正开始的攻击预警（扇面预警、画勾等），已经在放的激光 / 叉不要取消。</summary>
     public virtual void OnSelfHitStunStart() { }
 
+    // ---------------- 移动方式轮换（T38） ----------------
+
+    [Tooltip("移动方式轮换（T38）：多久换一次、原来的方式占多大权重；各种方式自己的开关和参数在各 Boss 的 \"移动方式\" 里")]
+    public BossMoveVariety moveVariety = new BossMoveVariety();
+
+    /// <summary>移动方式轮换的运行时状态（子类在正常移动的那一帧调 TickMoveMode）。</summary>
+    protected readonly BossMoveSwitcher moveSwitcher = new BossMoveSwitcher();
+
+    /// <summary>当前移动方式（0 = 原来的那种）。</summary>
+    public int MoveMode { get { return moveSwitcher.Mode; } }
+    /// <summary>本场移动方式切换过几次。</summary>
+    public int MoveModeSwitches { get { return moveSwitcher.Switches; } }
+    /// <summary>当前移动方式还剩多久（秒；还没开始计时时为负）。</summary>
+    public float MoveModeTimeLeft { get { return moveSwitcher.TimeLeft; } }
+    /// <summary>当前移动方式的名字（调试面板、日志用，英文）。</summary>
+    public virtual string MoveModeName { get { return MoveMode.ToString(); } }
+
+    /// <summary>各移动方式的权重（下标 = 方式，0 号的权重用 moveVariety.originalWeight；0 = 关掉）。null = 这个 Boss 没有别的方式。</summary>
+    protected virtual float[] MoveModeWeights { get { return null; } }
+
+    /// <summary>正常移动的那一帧调用：计时并在到点时换方式（换了返回 true，并已调过 OnMoveModeChanged）。</summary>
+    protected bool TickMoveMode(float dt)
+    {
+        if (!moveSwitcher.Tick(moveVariety, dt, MoveModeWeights)) return false;
+        OnMoveModeChanged();
+        return true;
+    }
+
+    /// <summary>换了移动方式时调用：子类在这里重建路线等。</summary>
+    protected virtual void OnMoveModeChanged() { }
+
+    /// <summary>调试：立刻换到下一种移动方式（不管现在能不能切换；真正生效要等 Boss 恢复正常移动）。</summary>
+    public void DebugNextMoveMode()
+    {
+        float[] w = MoveModeWeights;
+        if (w == null) return;
+        int before = MoveMode;
+        moveSwitcher.ForceNext(moveVariety, w);
+        if (MoveMode != before) OnMoveModeChanged();
+    }
+
     /// <summary>当前能否离场（入场中、转身等过场时返回 false，露出请求会排队）。</summary>
     public virtual bool CanLeavePage { get { return !IsDead; } }
 

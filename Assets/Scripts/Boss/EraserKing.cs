@@ -47,6 +47,20 @@ public class EraserKing : PageBoss
     [Tooltip("擦线时的左右摇摆角度（度，纯表现）")]
     public float wobbleAngle = 5f;
 
+    [Header("移动方式（T38，轮换节奏见 moveVariety）")]
+    [Tooltip("斜线穿行：在最上一行和最下一行之间走之字形（W 形）来回")]
+    public bool zigzagEnabled = true;
+    [Tooltip("斜线穿行被抽到的权重")]
+    public float zigzagWeight = 1f;
+    [Tooltip("斜线穿行：从左到右折几段（>= 2）")]
+    public int zigzagSegments = 4;
+    [Tooltip("追行：只在离玩家最近的那一行左右来回（每到一端重新挑行），行和原来的横扫行相同")]
+    public bool chaseRowEnabled = true;
+    [Tooltip("追行被抽到的权重")]
+    public float chaseRowWeight = 1f;
+    [Tooltip("追行时的速度倍数")]
+    public float chaseRowSpeedMultiplier = 1f;
+
     [Header("狂暴")]
     [Tooltip("血量比例低于此值进入狂暴")]
     public float enrageThreshold = 0.5f;
@@ -265,9 +279,34 @@ public class EraserKing : PageBoss
         if (showBackMarker) CreateMarkers();
     }
 
+    /// <summary>移动方式（T38）：0 = 三行来回（原来的），1 = 斜线穿行，2 = 追着玩家所在的行。</summary>
+    public enum MoveStyle { Rows, Zigzag, ChaseRow }
+
+    readonly float[] moveWeights = new float[3];
+    protected override float[] MoveModeWeights
+    {
+        get
+        {
+            moveWeights[0] = 1f;
+            moveWeights[1] = zigzagEnabled ? zigzagWeight : 0f;
+            moveWeights[2] = chaseRowEnabled && sweepRows > 1 ? chaseRowWeight : 0f;
+            return moveWeights;
+        }
+    }
+    public override string MoveModeName { get { return ((MoveStyle)MoveMode).ToString(); } }
+
+    protected override void OnMoveModeChanged()
+    {
+        BuildWaypoints();
+        SnapToNearestWaypoint();
+    }
+
+    /// <summary>按当前移动方式生成路点（都在横扫区域 sweepArea 里）。</summary>
     void BuildWaypoints()
     {
         waypoints.Clear();
+        if (MoveMode == (int)MoveStyle.Zigzag) { BuildZigzag(); return; }
+        if (MoveMode == (int)MoveStyle.ChaseRow) { BuildChaseRow(); return; }
         int rows = Mathf.Max(1, sweepRows);
         float xMin = sweepArea.xMin, xMax = sweepArea.xMax;
         if (rows == 1)
@@ -288,6 +327,59 @@ public class EraserKing : PageBoss
             waypoints.Add(new Vector2(fromLeft ? xMin : xMax, y));
             waypoints.Add(new Vector2(fromLeft ? xMax : xMin, y));
         }
+    }
+
+    /// <summary>斜线穿行：最上一行和最下一行之间的 W 形，正着走完再倒着走回来（循环无缝）。</summary>
+    void BuildZigzag()
+    {
+        int seg = Mathf.Max(2, zigzagSegments);
+        List<Vector2> pts = new List<Vector2>();
+        for (int i = 0; i <= seg; i++)
+        {
+            float x = Mathf.Lerp(sweepArea.xMin, sweepArea.xMax, (float)i / seg);
+            pts.Add(new Vector2(x, i % 2 == 0 ? sweepArea.yMax : sweepArea.yMin));
+        }
+        for (int i = 0; i < pts.Count; i++) waypoints.Add(pts[i]);
+        for (int i = pts.Count - 2; i >= 1; i--) waypoints.Add(pts[i]);
+    }
+
+    /// <summary>追行：离玩家最近的那一行的两端（行的高度和原来的横扫行相同）。</summary>
+    void BuildChaseRow()
+    {
+        float y = RowNearestPlayer();
+        waypoints.Add(new Vector2(sweepArea.xMin, y));
+        waypoints.Add(new Vector2(sweepArea.xMax, y));
+    }
+
+    float RowNearestPlayer()
+    {
+        int rows = Mathf.Max(1, sweepRows);
+        if (rows == 1) return sweepArea.center.y;
+        Transform p = TargetService.PlayerTransform;
+        float py = p != null ? p.position.y : sweepArea.center.y;
+        float best = sweepArea.yMax, bestD = float.PositiveInfinity;
+        for (int i = 0; i < rows; i++)
+        {
+            float y = Mathf.Lerp(sweepArea.yMax, sweepArea.yMin, (float)i / (rows - 1));
+            float d = Mathf.Abs(y - py);
+            if (d < bestD) { bestD = d; best = y; }
+        }
+        return best;
+    }
+
+    /// <summary>下一个路点改成离当前位置最近的那个（换方式、冲刺结束时用）。</summary>
+    void SnapToNearestWaypoint()
+    {
+        if (waypoints.Count == 0) return;
+        Vector2 pos = transform.position;
+        int best = 0;
+        float bestD = float.PositiveInfinity;
+        for (int i = 0; i < waypoints.Count; i++)
+        {
+            float d = (waypoints[i] - pos).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        waypointIndex = best;
     }
 
     void Update()
@@ -334,12 +426,22 @@ public class EraserKing : PageBoss
         float dist = to.magnitude;
 
         float speed = entering ? entrySpeed : moveSpeed * (Enraged ? enrageSpeedMultiplier : 1f);
+        if (!entering && MoveMode == (int)MoveStyle.ChaseRow) speed *= Mathf.Max(0.1f, chaseRowSpeedMultiplier);
         if (dist <= Mathf.Max(0.01f, waypointReachDistance))
         {
+            bool wasEntering = entering;
             entering = false;
+            if (!wasEntering && MoveMode == (int)MoveStyle.ChaseRow)
+            {
+                // 追行：每到一端重新挑离玩家最近的行，朝另一端走
+                BuildWaypoints();
+                waypointIndex = Mathf.Abs(pos.x - sweepArea.xMin) < Mathf.Abs(pos.x - sweepArea.xMax) ? 1 : 0;
+                return;
+            }
             waypointIndex = (waypointIndex + 1) % waypoints.Count;
             return;
         }
+        if (!entering && TickMoveMode(dt)) return; // 正常横扫时才计时换方式（冲刺、发晕、弱点流程期间不走 Move）
 
         Vector2 dir = to / dist;
         transform.position = (Vector3)(pos + dir * Mathf.Min(dist, speed * dt)) + new Vector3(0f, 0f, transform.position.z);
@@ -468,16 +570,8 @@ public class EraserKing : PageBoss
         dashState = DashState.None;
         dashTimer = 0f;
         HitsSinceDash = 0;
-        if (waypoints.Count == 0) return;
-        Vector2 pos = transform.position;
-        int best = 0;
-        float bestD = float.PositiveInfinity;
-        for (int i = 0; i < waypoints.Count; i++)
-        {
-            float d = (waypoints[i] - pos).sqrMagnitude;
-            if (d < bestD) { bestD = d; best = i; }
-        }
-        waypointIndex = best;
+        if (MoveMode == (int)MoveStyle.ChaseRow) BuildWaypoints(); // 追行：重新挑行
+        SnapToNearestWaypoint();
     }
 
     // ===================== 擦除 =====================

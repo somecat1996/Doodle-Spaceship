@@ -526,6 +526,14 @@ public class DebugPanel : MonoBehaviour
         if (GUILayout.Button("Self-hit stun") && cycle != null) { cycle.DebugSelfHit(); Msg("Self-hit (LaserReflected) requested"); }
         GUILayout.EndHorizontal();
 
+        // T38：移动方式轮换
+        GUILayout.BeginHorizontal();
+        float moveLeft = boss.MoveModeTimeLeft;
+        GUILayout.Label("Move: " + boss.MoveModeName + (moveLeft >= 0f ? " (" + moveLeft.ToString("0.0") + "s)" : "") + "   switches " + boss.MoveModeSwitches);
+        if (boss.moveVariety != null) boss.moveVariety.enabled = GUILayout.Toggle(boss.moveVariety.enabled, "Vary", GUILayout.Width(55f));
+        if (GUILayout.Button("Next move", GUILayout.Width(90f))) { boss.DebugNextMoveMode(); Msg("Move mode -> " + boss.MoveModeName); }
+        GUILayout.EndHorizontal();
+
         GUILayout.BeginHorizontal();
         GUILayout.Label("Body HP", GUILayout.Width(55f));
         bossHpText = GUILayout.TextField(bossHpText ?? "", GUILayout.Width(60f));

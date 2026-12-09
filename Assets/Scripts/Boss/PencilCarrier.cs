@@ -57,6 +57,30 @@ public class PencilCarrier : PageBoss
     [Tooltip("画圈判定：沿笔杆取几个采样点（任一个被圈住就算圈到本体）")]
     public int loopSamplePoints = 5;
 
+    [Header("移动方式（T38，轮换节奏见 moveVariety）")]
+    [Tooltip("下压：一边左右移动，一边压低到 dipHeight，停一会儿再升回去（只在第一阶段；第二阶段竖起来不下压）")]
+    public bool dipEnabled = true;
+    [Tooltip("下压被抽到的权重")]
+    public float dipWeight = 1f;
+    [Tooltip("下压到的高度：活动范围从下(0)到上(1)的比例（第一阶段平时在 bodyHeight 0.85）")]
+    [Range(0.5f, 1f)] public float dipHeight = 0.65f;
+    [Tooltip("上下移动速度（世界单位/秒）")]
+    public float dipSpeed = 1f;
+    [Tooltip("压低后停留多久（秒）")]
+    public float dipHoldTime = 2f;
+    [Tooltip("升回去后隔多久再压（秒）")]
+    public float dipRestTime = 1.5f;
+    [Tooltip("变速：左右移动忽快忽慢，偶尔掉头（两个阶段都有）")]
+    public bool surgeEnabled = true;
+    [Tooltip("变速被抽到的权重")]
+    public float surgeWeight = 1f;
+    [Tooltip("速度在 moveSpeed × (1 ± 这个值) 之间变化")]
+    [Range(0f, 0.9f)] public float surgeAmplitude = 0.6f;
+    [Tooltip("快慢一个来回的时间（秒）")]
+    public float surgePeriod = 3f;
+    [Tooltip("每个快慢来回结束时掉头的概率")]
+    [Range(0f, 1f)] public float surgeReverseChance = 0.35f;
+
     [Header("炮台（卷笔刀）")]
     public int turretCount = 4;
     [Tooltip("炮台沿铅笔的位置（相对铅笔中心的 x，世界单位，笔尖在 -bodyLength/2）；个数少于 turretCount 时均匀补齐")]
@@ -407,20 +431,86 @@ public class PencilCarrier : PageBoss
         transform.position = new Vector3(p.x, p.y, transform.position.z);
     }
 
-    /// <summary>左右往返：横躺时按半个笔长留边，竖起来后按半个粗细留边。</summary>
+    /// <summary>移动方式（T38）：0 = 左右往返（原来的），1 = 下压，2 = 变速。</summary>
+    public enum MoveStyle { Patrol, Dip, Surge }
+
+    readonly float[] moveWeights = new float[3];
+    protected override float[] MoveModeWeights
+    {
+        get
+        {
+            moveWeights[0] = 1f;
+            moveWeights[1] = dipEnabled && !PhaseTwo ? dipWeight : 0f;
+            moveWeights[2] = surgeEnabled ? surgeWeight : 0f;
+            return moveWeights;
+        }
+    }
+    public override string MoveModeName { get { return ((MoveStyle)MoveMode).ToString(); } }
+
+    int dipStage;      // 0 下压中，1 压低停留，2 升回中，3 升回后停留
+    float dipTimer;
+    float surgeTimer;
+
+    protected override void OnMoveModeChanged()
+    {
+        dipStage = 0;
+        dipTimer = 0f;
+        surgeTimer = 0f;
+    }
+
+    /// <summary>平时所在高度：第一阶段 restY，第二阶段转完后的高度。</summary>
+    float BaseY { get { return PhaseTwo ? Mathf.Lerp(area.yMin, area.yMax, phaseTwoHeight) : restY; } }
+
+    /// <summary>这一帧想到的高度（下压方式按阶段推进；其他方式回到 BaseY）。</summary>
+    float TargetY(float y, float dt)
+    {
+        float baseY = BaseY;
+        if (MoveMode != (int)MoveStyle.Dip || PhaseTwo) return baseY;
+        float lowY = Mathf.Min(baseY, Mathf.Lerp(area.yMin, area.yMax, dipHeight));
+        switch (dipStage)
+        {
+            case 0:
+                if (Mathf.Abs(y - lowY) < 0.01f) { dipStage = 1; dipTimer = 0f; }
+                return lowY;
+            case 1:
+                dipTimer += dt;
+                if (dipTimer >= dipHoldTime) dipStage = 2;
+                return lowY;
+            case 2:
+                if (Mathf.Abs(y - baseY) < 0.01f) { dipStage = 3; dipTimer = 0f; }
+                return baseY;
+            default:
+                dipTimer += dt;
+                if (dipTimer >= dipRestTime) dipStage = 0;
+                return baseY;
+        }
+    }
+
+    /// <summary>左右往返：横躺时按半个笔长留边，竖起来后按半个粗细留边。T38：按移动方式下压 / 变速。</summary>
     void Move(float dt)
     {
+        TickMoveMode(dt); // 只有正常移动时计时（入场、转身、激光预警 / 发射、弱点流程都不走这里）
+        float speed = moveSpeed;
+        if (MoveMode == (int)MoveStyle.Surge)
+        {
+            float period = Mathf.Max(0.5f, surgePeriod);
+            float before = surgeTimer;
+            surgeTimer += dt;
+            speed *= 1f + Mathf.Clamp(surgeAmplitude, 0f, 0.9f) * Mathf.Sin(surgeTimer / period * Mathf.PI * 2f);
+            if (Mathf.Floor(before / period) != Mathf.Floor(surgeTimer / period) && Random.value < surgeReverseChance) moveDir = -moveDir;
+        }
         float half = PhaseTwo ? bodyLength * PencilDoodle.PencilAspect * phaseTwoScale * 0.5f : bodyLength * 0.5f;
         float minX = area.xMin + half + edgeMargin;
         float maxX = area.xMax - half - edgeMargin;
         Vector2 p = transform.position;
+        p.y = Mathf.MoveTowards(p.y, TargetY(p.y, dt), Mathf.Max(0.05f, dipSpeed) * dt);
         if (minX >= maxX)
         {
-            p.x = Mathf.MoveTowards(p.x, area.center.x, moveSpeed * dt);
+            p.x = Mathf.MoveTowards(p.x, area.center.x, speed * dt);
         }
         else
         {
-            p.x += moveDir * moveSpeed * dt;
+            p.x += moveDir * speed * dt;
             if (p.x >= maxX) { p.x = maxX; moveDir = -1f; }
             else if (p.x <= minX) { p.x = minX; moveDir = 1f; }
         }

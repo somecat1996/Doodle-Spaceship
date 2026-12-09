@@ -42,6 +42,24 @@ public class RedPenGrader : PageBoss
     public Color bodyHitFlashColor = new Color(1f, 0.6f, 0.6f, 1f);
     public float flashTime = 0.15f;
 
+    [Header("移动方式（T38，轮换节奏见 moveVariety）")]
+    [Tooltip("弧线：左右移动时走一条往下弯的弧（中间最低，两端回到原来的高度）")]
+    public bool arcEnabled = true;
+    [Tooltip("弧线被抽到的权重")]
+    public float arcWeight = 1f;
+    [Tooltip("弧线中间比平时低多少（世界单位）")]
+    public float arcDepth = 1.2f;
+    [Tooltip("停顿换位：移到一个随机的横向位置，停一下，再换下一个")]
+    public bool hopEnabled = true;
+    [Tooltip("停顿换位被抽到的权重")]
+    public float hopWeight = 1f;
+    [Tooltip("换位时的速度倍数（相对 moveSpeed）")]
+    public float hopSpeedMultiplier = 1.8f;
+    [Tooltip("每次换位后停多久（秒）")]
+    public float hopPause = 1.2f;
+    [Tooltip("新位置离当前位置至少多远")]
+    public float hopMinDistance = 3f;
+
     [Header("红墨痕外观")]
     public Color inkColor = new Color(0.86f, 0.12f, 0.15f, 1f);
     [Tooltip("虚线预警的粗细")] public float dashWidth = 0.07f;
@@ -340,14 +358,74 @@ public class RedPenGrader : PageBoss
         return lo < hi ? Mathf.Clamp(x, lo, hi) : area.center.x;
     }
 
+    /// <summary>移动方式（T38）：0 = 左右往返（原来的），1 = 弧线，2 = 停顿换位。</summary>
+    public enum MoveStyle { Patrol, Arc, Hop }
+
+    readonly float[] moveWeights = new float[3];
+    protected override float[] MoveModeWeights
+    {
+        get
+        {
+            moveWeights[0] = 1f;
+            moveWeights[1] = arcEnabled ? arcWeight : 0f;
+            moveWeights[2] = hopEnabled ? hopWeight : 0f;
+            return moveWeights;
+        }
+    }
+    public override string MoveModeName { get { return ((MoveStyle)MoveMode).ToString(); } }
+
+    float hopTargetX;
+    float hopTimer;
+    bool hopMoving;
+
+    protected override void OnMoveModeChanged()
+    {
+        hopMoving = false;
+        hopTimer = 0f;
+    }
+
+    /// <summary>平时的高度：弧线方式按横向位置往下弯（中间最低 restY − arcDepth），其他方式 restY。</summary>
+    float PatrolY(float x)
+    {
+        if (MoveMode != (int)MoveStyle.Arc) return restY;
+        float lo = ClampX(float.NegativeInfinity), hi = ClampX(float.PositiveInfinity);
+        if (hi - lo < 1e-3f) return restY;
+        float u = Mathf.Clamp01((x - lo) / (hi - lo));
+        return restY - Mathf.Max(0f, arcDepth) * Mathf.Sin(u * Mathf.PI);
+    }
+
     void Move(float dt)
     {
+        TickMoveMode(dt); // 只在正常移动时计时（入场、弱点流程、叉 / 零分圈 / 画勾期间不走这里）
         Vector2 p = transform.position;
-        float want = p.x + moveDir * moveSpeed * dt;
-        float cx = ClampX(want);
-        if (Mathf.Abs(cx - want) > 1e-4f) moveDir = cx < want ? -1f : 1f;
-        p.x = Mathf.MoveTowards(p.x, cx, moveSpeed * dt);
-        p.y = Mathf.MoveTowards(p.y, restY, moveSpeed * 2f * dt);
+        if (MoveMode == (int)MoveStyle.Hop)
+        {
+            if (!hopMoving)
+            {
+                hopTimer -= dt;
+                if (hopTimer <= 0f)
+                {
+                    float lo = ClampX(float.NegativeInfinity), hi = ClampX(float.PositiveInfinity);
+                    hopTargetX = Random.Range(lo, hi);
+                    for (int i = 0; i < 6 && Mathf.Abs(hopTargetX - p.x) < hopMinDistance; i++) hopTargetX = Random.Range(lo, hi);
+                    hopMoving = true;
+                }
+            }
+            else
+            {
+                p.x = Mathf.MoveTowards(p.x, ClampX(hopTargetX), moveSpeed * Mathf.Max(0.1f, hopSpeedMultiplier) * dt);
+                if (Mathf.Abs(p.x - ClampX(hopTargetX)) < 1e-3f) { hopMoving = false; hopTimer = Mathf.Max(0f, hopPause); }
+            }
+            moveDir = hopTargetX >= p.x ? 1f : -1f; // 切回往返时沿原来的方向走
+        }
+        else
+        {
+            float want = p.x + moveDir * moveSpeed * dt;
+            float cx = ClampX(want);
+            if (Mathf.Abs(cx - want) > 1e-4f) moveDir = cx < want ? -1f : 1f;
+            p.x = Mathf.MoveTowards(p.x, cx, moveSpeed * dt);
+        }
+        p.y = Mathf.MoveTowards(p.y, PatrolY(p.x), moveSpeed * 2f * dt);
         SetPosition(p);
     }
 
@@ -634,7 +712,9 @@ public class RedPenGrader : PageBoss
         zeroTimer = Mathf.Min(zeroTimer, zeroInterval - grace);
         dotTimer = 0f;
         Vector2 p = transform.position;
-        check = Mathf.Abs(p.y - restY) > 0.1f || Mathf.Abs(ClampX(p.x) - p.x) > 0.1f ? CheckState.Return : CheckState.None;
+        // T38：弧线方式本来就比 restY 低，差得不比弧线深就不算"画勾途中离场"
+        float slack = MoveMode == (int)MoveStyle.Arc ? Mathf.Max(0f, arcDepth) : 0f;
+        check = Mathf.Abs(p.y - restY) > 0.1f + slack || Mathf.Abs(ClampX(p.x) - p.x) > 0.1f ? CheckState.Return : CheckState.None;
     }
 
     void CancelAttacks()
