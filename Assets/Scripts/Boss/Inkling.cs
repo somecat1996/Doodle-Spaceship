@@ -77,6 +77,29 @@ public class Inkling : PageBoss
     public Color bodyHitFlashColor = new Color(1f, 0.6f, 0.6f, 1f);
     public float flashTime = 0.15f;
 
+    [Header("移动方式（T38，轮换节奏见 moveVariety）")]
+    [Tooltip("漂移：在上半区慢慢飘向随机的点，到了再换一个")]
+    public bool driftEnabled = true;
+    [Tooltip("漂移被抽到的权重")]
+    public float driftWeight = 1f;
+    [Tooltip("漂移速度（世界单位/秒）")]
+    public float driftSpeed = 0.5f;
+    [Tooltip("换位：滑到上半区另一个位置，停在那里（像原来一样不动）")]
+    public bool relocateEnabled = true;
+    [Tooltip("换位被抽到的权重")]
+    public float relocateWeight = 1f;
+    [Tooltip("换位滑过去用的时间（秒）")]
+    public float relocateDuration = 1.8f;
+    [Tooltip("漂移 / 换位的范围：高度在活动范围从下(0)到上(1)的这两个比例之间")]
+    [Range(0.5f, 1f)] public float roamMinHeight = 0.65f;
+    [Range(0.5f, 1f)] public float roamMaxHeight = 0.85f;
+    [Tooltip("漂移 / 换位的范围：离活动范围左右边缘至少多远（触手会伸出去）")]
+    public float roamSideMargin = 2.5f;
+    [Tooltip("换位：新位置离当前位置至少多远")]
+    public float relocateMinDistance = 2.5f;
+    [Tooltip("回到原来的方式时，滑回最初位置的速度（世界单位/秒）")]
+    public float homeSpeed = 1f;
+
     [Header("触手")]
     public int tentacleCount = 4;
     [Tooltip("触手长度（世界单位）")]
@@ -446,14 +469,97 @@ public class Inkling : PageBoss
                 shakeTimer -= dt;
                 shake = Random.insideUnitCircle * GameSettings.Shake(phaseShakeAmount) * Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, phaseShakeTime));
             }
+            // T38：按移动方式移动锚点（anchor），原来的方式是固定在 restPosition
+            UpdateRoam(dt);
             // 轻微上下浮动，看起来是"活的"
             Vector2 bob = new Vector2(0f, Mathf.Sin(Time.time * 1.4f) * 0.05f);
-            SetPosition(restPosition + bob + shake);
+            SetPosition(anchor + bob + shake);
         }
 
         if (!entering) UpdateBodyVolley(dt);
         if (PhaseTwo) UpdatePhaseTwo(dt);
         if (flashTimer > 0f) flashTimer -= dt;
+    }
+
+    // ===================== 移动方式（T38） =====================
+
+    /// <summary>移动方式：0 = 固定不动（原来的），1 = 漂移，2 = 换位。</summary>
+    public enum MoveStyle { Hold, Drift, Relocate }
+
+    Vector2 anchor;          // 当前锚点（不含浮动和抖动）；入场结束时 = restPosition
+    bool anchorSet;
+    Vector2 roamFrom, roamTo;
+    float roamTimer;
+
+    readonly float[] moveWeights = new float[3];
+    protected override float[] MoveModeWeights
+    {
+        get
+        {
+            moveWeights[0] = 1f;
+            bool roam = area.width > 0f && area.height > 0f; // 没走 Spawn（手动放进场景）时没有活动范围：只固定不动
+            moveWeights[1] = roam && driftEnabled ? driftWeight : 0f;
+            moveWeights[2] = roam && relocateEnabled ? relocateWeight : 0f;
+            return moveWeights;
+        }
+    }
+    public override string MoveModeName { get { return ((MoveStyle)MoveMode).ToString(); } }
+
+    /// <summary>漂移 / 换位允许的范围（上半区，左右留边）。</summary>
+    Rect RoamArea()
+    {
+        Rect a = area;
+        float lo = Mathf.Lerp(a.yMin, a.yMax, Mathf.Min(roamMinHeight, roamMaxHeight));
+        float hi = Mathf.Lerp(a.yMin, a.yMax, Mathf.Max(roamMinHeight, roamMaxHeight));
+        float m = Mathf.Min(Mathf.Max(0f, roamSideMargin), a.width * 0.5f - 0.01f);
+        return Rect.MinMaxRect(a.xMin + m, lo, a.xMax - m, hi);
+    }
+
+    Vector2 RandomRoamPoint(Vector2 from, float minDist)
+    {
+        Rect r = RoamArea();
+        Vector2 best = r.center;
+        float bestD = -1f;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 c = new Vector2(Random.Range(r.xMin, r.xMax), Random.Range(r.yMin, r.yMax));
+            float d = Vector2.Distance(c, from);
+            if (d >= minDist) return c;
+            if (d > bestD) { bestD = d; best = c; }
+        }
+        return best;
+    }
+
+    protected override void OnMoveModeChanged()
+    {
+        if (!anchorSet) { anchor = restPosition; anchorSet = true; }
+        roamFrom = anchor;
+        roamTimer = 0f;
+        if (MoveMode == (int)MoveStyle.Relocate) roamTo = RandomRoamPoint(anchor, relocateMinDistance);
+        else if (MoveMode == (int)MoveStyle.Drift) roamTo = RandomRoamPoint(anchor, 1f);
+    }
+
+    void UpdateRoam(float dt)
+    {
+        if (!anchorSet) { anchor = restPosition; anchorSet = true; }
+        TickMoveMode(dt); // 只在正常状态计时（入场、弱点流程期间 Update 不走到这里）
+        switch ((MoveStyle)MoveMode)
+        {
+            case MoveStyle.Drift:
+                anchor = Vector2.MoveTowards(anchor, roamTo, Mathf.Max(0.05f, driftSpeed) * dt);
+                if ((anchor - roamTo).sqrMagnitude < 0.0004f) roamTo = RandomRoamPoint(anchor, 1f);
+                break;
+            case MoveStyle.Relocate:
+            {
+                roamTimer += dt;
+                float k = Mathf.Clamp01(roamTimer / Mathf.Max(0.1f, relocateDuration));
+                anchor = Vector2.Lerp(roamFrom, roamTo, k * k * (3f - 2f * k));
+                break;
+            }
+            default:
+                anchor = Vector2.MoveTowards(anchor, restPosition, Mathf.Max(0.05f, homeSpeed) * dt); // 回到最初的位置固定不动
+                break;
+        }
     }
 
     // ===================== 瓶身喷射（T22，断触手后出现） =====================

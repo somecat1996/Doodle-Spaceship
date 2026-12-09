@@ -1024,6 +1024,70 @@ public static class AcceptanceScenarios
         Note("SpawnMargin: " + seen.Count + " spawns checked, worst random " + worst.ToString("0.00") + ", bad " + bad);
     }
 
+    // ================= §48 Boss 移动方式轮换 =================
+
+    /// <summary>§48：四个 Boss 各跑一段（轮换间隔调短）：位置始终在活动范围内（墨水瓶、铅笔在上半区），移动方式至少换过一次，弱点流程照常走完。</summary>
+    public static IEnumerator BossMoveVariety()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        PageDirector pd = PageDirector.Instance;
+        if (gc == null || pd == null) { Fail("§48 no GameController / PageDirector"); yield break; }
+        gc.SpawningEnabled = false;
+        if (TeacherPatrol.Instance != null) TeacherPatrol.Instance.SetEnabled(false);
+        yield return Wait(0f, () => pd.Phase == PageDirector.PagePhase.Normal, 30f, "§48 normal phase");
+        Rect area = EnemyDropIn.RawArea();
+        string[] ids = { BossRegistry.EraserKingId, BossRegistry.InklingId, BossRegistry.PencilCarrierId, BossRegistry.RedPenGraderId };
+        foreach (string id in ids)
+        {
+            if (!pd.DebugSpawnBoss(id)) { Fail("§48 cannot spawn " + id); continue; }
+            PageBoss b = pd.CurrentBoss;
+            BossWeakPointCycle c = b != null ? b.GetComponent<BossWeakPointCycle>() : null;
+            if (b == null || c == null) { Fail("§48 " + id + " has no boss / weak point cycle"); continue; }
+            yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 20f, "§48 " + id + " present");
+            yield return Wait(2.5f); // 入场
+            if (b == null) { Fail("§48 " + id + " gone after entry"); continue; }
+            b.moveVariety.enabled = true;
+            b.moveVariety.minDuration = 1.5f;
+            b.moveVariety.maxDuration = 2.5f;
+            bool upperHalf = id == BossRegistry.InklingId || id == BossRegistry.PencilCarrierId;
+            float worstOut = 0f, lowest = float.MaxValue;
+            float until = Time.time + 16f;
+            float realEnd = Time.realtimeSinceStartup + 40f;
+            while (b != null && !b.IsDead && Time.time < until && Time.realtimeSinceStartup < realEnd)
+            {
+                if (c.Current == BossWeakPointCycle.State.Present)
+                {
+                    Vector2 p = b.transform.position;
+                    float outX = Mathf.Max(area.xMin - p.x, p.x - area.xMax, 0f);
+                    float outY = Mathf.Max(area.yMin - p.y, p.y - area.yMax, 0f);
+                    worstOut = Mathf.Max(worstOut, Mathf.Max(outX, outY));
+                    lowest = Mathf.Min(lowest, p.y);
+                }
+                yield return null;
+            }
+            if (b == null || b.IsDead) { Fail("§48 " + id + " died / vanished while moving"); continue; }
+            Check(worstOut <= 0.05f, "§48 " + id + " left the play area by " + worstOut.ToString("0.00"));
+            if (upperHalf) Check(lowest >= area.center.y, "§48 " + id + " went down to y " + lowest.ToString("0.00") + " (below the middle " + area.center.y + ")");
+            Check(b.MoveModeSwitches >= 1, "§48 " + id + " never switched move mode (now " + b.MoveModeName + ")");
+            Note(id + ": switches " + b.MoveModeSwitches + ", mode " + b.MoveModeName + ", lowest y " + lowest.ToString("0.00"));
+
+            // 弱点流程照常走完：露出 → 离场 → 超时 → 回场 → Present
+            c.DebugExpose();
+            yield return Wait(0f, () => c.Current != BossWeakPointCycle.State.Present, 15f, "§48 " + id + " starts leaving");
+            yield return Wait(0f, () => b == null || c.Current == BossWeakPointCycle.State.Present, 60f, "§48 " + id + " weak point flow finishes");
+            if (b == null) { Fail("§48 " + id + " vanished in the weak point flow"); continue; }
+            Vector2 back = b.transform.position;
+            Check(area.Contains(back), "§48 " + id + " returned outside the play area at " + back);
+            int before = b.MoveModeSwitches;
+            yield return Wait(8f);
+            Check(b != null && b.MoveModeSwitches > before, "§48 " + id + " move mode stopped switching after the weak point flow");
+        }
+        gc.SpawningEnabled = true;
+        Note("BossMoveVariety done");
+    }
+
     // ================= T30 第 4 页敌人 =================
 
     /// <summary>T30：开关默认关，各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>
