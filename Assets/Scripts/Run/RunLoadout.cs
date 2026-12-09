@@ -66,6 +66,7 @@ public static class RunLoadout
         list.Add(PenCard(PenType.Fountain));
         list.Add(PenCard(PenType.Highlighter));
         list.Add(PenCard(PenType.CorrectionTape));
+        list.Add(PenCard(PenType.SpicyStrip));
         return list;
     }
 
@@ -122,6 +123,7 @@ public static class RunLoadout
             case PenType.Fountain: return "Fountain Pen";
             case PenType.Highlighter: return "Highlighter";
             case PenType.CorrectionTape: return "Correction Tape";
+            case PenType.SpicyStrip: return "Spicy Strip";
             default: return "Pencil";
         }
     }
@@ -133,6 +135,7 @@ public static class RunLoadout
             case PenType.Fountain: return "No bounce. Enemies touching the ink take 1 damage.";
             case PenType.Highlighter: return "Bullets slide along the line and fly out its end.";
             case PenType.CorrectionTape: return "Wall: stops enemies and bullets. Lasts longer, costs more ink.";
+            case PenType.SpicyStrip: return "No bounce. Enemies in a loop switch sides instead of taking damage.";
             default: return "Ink lines bounce bullets.";
         }
     }

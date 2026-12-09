@@ -278,7 +278,8 @@ public static class AcceptanceScenarios
         RunManager rm = RunManager.Instance;
         if (gc == null || rm == null) { Fail("No GameController / RunManager"); yield break; }
         gc.SpawningEnabled = false;
-        foreach (string id in new[] { RunModLibrary.LoopPractice, RunModLibrary.GraffitiTurn })
+        rm.Stats.pen = PenType.SpicyStrip; // T35：倒戈由辣条触发（原来是 Graffiti Turn 模组）
+        foreach (string id in new[] { RunModLibrary.LoopPractice })
         {
             RunMod m = rm.DebugFindMod(id);
             if (m == null) Fail("Mod not found: " + id); else rm.DebugApplyMod(m);
@@ -827,6 +828,133 @@ public static class AcceptanceScenarios
         Check(rm != null && Mathf.Abs(rm.HitboxApplied - 1f) < 1e-4f, "§45 Rocket hitbox applied " + (rm != null ? rm.HitboxApplied : 0f));
         SmokeScenarios.autoPick = true;
         Note("LoadoutPenOnly done");
+    }
+
+    // ================= §46 辣条 =================
+
+    static List<Vector2> Square(Vector2 c, float half)
+    {
+        return new List<Vector2> { c + new Vector2(-half, -half), c + new Vector2(half, -half), c + new Vector2(half, half), c + new Vector2(-half, half) };
+    }
+
+    /// <summary>§46：辣条不反弹子弹；圈住的敌人倒戈且不掉血、不给钱；超出名额的照常扣血；Boss 部位照常掉血；倒戈模组需要辣条。</summary>
+    public static IEnumerator SpicyStrip()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        RunManager rm = RunManager.Instance;
+        InkSystem ink = InkSystem.Instance;
+        if (gc == null || rm == null || ink == null) { Fail("§46 no GameController / RunManager / InkSystem"); yield break; }
+        gc.SpawningEnabled = false;
+        if (TeacherPatrol.Instance != null) TeacherPatrol.Instance.SetEnabled(false);
+        rm.Stats.pen = PenType.SpicyStrip;
+        yield return SmokeScenarios.WaitReal(0.3f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+        Rect a = EnemyDropIn.PlayArea();
+        Vector2 mid = a.center;
+
+        // ① 墨线不反弹子弹
+        InkStroke s = InkStroke.Create(ink, new Vector2(a.xMin + 0.5f, mid.y));
+        s.AddPoint(new Vector2(mid.x, mid.y));
+        s.AddPoint(new Vector2(a.xMax - 0.5f, mid.y));
+        s.Finish(10f, 0.5f);
+        Check(s.GetComponent<SpicyStripPenEffect>() != null, "§46 stroke has no SpicyStripPenEffect");
+        Check(!s.ReflectsRaycasts, "§46 spicy stroke reflects raycasts");
+        GameObject shooter = Prefab("BallShooter") ?? gc.enemyList[0];
+        BasicShooter bs = shooter != null ? shooter.GetComponent<BasicShooter>() : null;
+        if (bs == null || bs.bullet == null) Fail("§46 no shooter bullet prefab");
+        else
+        {
+            GameObject bgo = ObjectPool.Spawn(bs.bullet, new Vector3(mid.x, mid.y + 1.2f, 0f), Quaternion.identity);
+            BasicBullet b = bgo != null ? bgo.GetComponent<BasicBullet>() : null;
+            if (b == null) Fail("§46 bullet has no BasicBullet");
+            else
+            {
+                b.LaunchStraight(Vector2.down, 1f);
+                bool reflected = false;
+                yield return Wait(0f, () => { if (b.IsReflected) reflected = true; return reflected || !b.gameObject.activeInHierarchy || b.transform.position.y < mid.y - 0.5f; }, 5f, "§46 bullet crosses the spicy line");
+                Check(!reflected, "§46 bullet bounced off the spicy line");
+                if (b.gameObject.activeInHierarchy) b.Die();
+            }
+        }
+        if (s != null) UnityEngine.Object.Destroy(s.gameObject);
+        yield return null;
+
+        GameObject prefab = Prefab("BallShooter") ?? gc.enemyList[0];
+        // ② 一个 3 血敌人：倒戈、血量不变
+        GameObject go1 = SmokeScenarios.SpawnNoDrop(prefab, mid);
+        BasicEnemy e1 = go1 != null ? go1.GetComponent<BasicEnemy>() : null;
+        if (e1 == null) { Fail("§46 spawn failed"); yield break; }
+        e1.health = 3;
+        yield return Wait(0.3f);
+        ink.DebugResolveLoop(Square(e1.transform.position, 0.8f));
+        yield return null;
+        Check(e1 != null && e1.IsAlly, "§46 a looped enemy did not turn");
+        Check(e1 != null && e1.health == 3, "§46 turned enemy lost HP: " + (e1 != null ? e1.health : -1));
+        if (e1 != null) UnityEngine.Object.Destroy(e1.gameObject);
+        yield return null;
+
+        // ③ 上限 4，圈住 6 个：4 个倒戈不掉血，2 个掉 loopDamage，只有这 2 个给钱
+        rm.Stats.flipCap = 4;
+        List<BasicEnemy> six = new List<BasicEnemy>();
+        for (int i = 0; i < 6; i++)
+        {
+            Vector2 p = new Vector2(Mathf.Lerp(a.xMin + 0.8f, a.xMax - 0.8f, (i + 0.5f) / 6f), a.yMax - 0.8f);
+            GameObject go = SmokeScenarios.SpawnNoDrop(prefab, p);
+            BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+            if (e != null) { e.health = 10; six.Add(e); }
+        }
+        yield return Wait(0.3f);
+        if (six.Count != 6) Fail("§46 spawned " + six.Count + " of 6");
+        int moneyOfHurt = 0;
+        int wallet = gc.Wallet;
+        ink.DebugResolveLoop(new List<Vector2> { new Vector2(a.xMin, a.yMin), new Vector2(a.xMax, a.yMin), new Vector2(a.xMax, a.yMax), new Vector2(a.xMin, a.yMax) });
+        int turned = 0, hurt = 0;
+        foreach (BasicEnemy e in six)
+        {
+            if (e == null) continue;
+            if (e.IsAlly) { turned++; Check(e.health == 10, "§46 turned enemy lost HP: " + e.health); }
+            else { hurt++; moneyOfHurt += e.money; Check(e.health == 10 - ink.loopDamage, "§46 non-turned enemy HP " + e.health + " (want " + (10 - ink.loopDamage) + ")"); }
+        }
+        Check(turned == 4 && hurt == 2, "§46 cap 4 with 6 looped: turned " + turned + ", hurt " + hurt);
+        Check(gc.Wallet - wallet == moneyOfHurt, "§46 loop money " + (gc.Wallet - wallet) + " (want " + moneyOfHurt + ", turned ones give none)");
+        foreach (BasicEnemy e in six) if (e != null) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+
+        // ⑤ 倒戈模组需要辣条
+        string[] allyMods = { RunModLibrary.RedInk, RunModLibrary.WholeClass, RunModLibrary.Overtime, RunModLibrary.StudyGroup, RunModLibrary.LeakyPen };
+        RunStats plain = new RunStats();
+        plain.pen = PenType.Pencil;
+        List<RunMod> draw = RunModLibrary.Draw(plain, 999, new System.Random(1));
+        foreach (RunMod m in draw) Check(Array.IndexOf(allyMods, m.id) < 0, "§46 ally mod " + m.id + " drawable without Spicy Strip");
+        RunStats spicy = new RunStats();
+        spicy.pen = PenType.SpicyStrip;
+        draw = RunModLibrary.Draw(spicy, 999, new System.Random(1));
+        foreach (string id in allyMods)
+        {
+            bool found = false;
+            foreach (RunMod m in draw) if (m.id == id) { found = true; break; }
+            Check(found, "§46 ally mod " + id + " not drawable with Spicy Strip");
+        }
+#pragma warning disable 618
+        Check(RunModLibrary.Get(RunModLibrary.GraffitiTurn) == null, "§46 Graffiti Turn mod still exists");
+#pragma warning restore 618
+        Check(RunLoadout.Options(LoadoutSlot.Pen, rm.loadout).Count == 4, "§46 pen slot should offer 4 cards");
+
+        // ④ Boss 部位被圈照常掉血
+        yield return ToBoss(1);
+        Inkling boss = PageDirector.Instance.CurrentBoss as Inkling;
+        if (boss == null) { Fail("§46 page 2 boss is not Inkling"); yield break; }
+        InklingTentacle t = null;
+        foreach (InklingTentacle x in boss.Tentacles) if (x != null && x.CanBeHit) { t = x; break; }
+        if (t == null) { Fail("§46 no hittable tentacle"); yield break; }
+        int before = t.Health;
+        ink.DebugResolveLoop(Square(t.AimTransform.position, 0.6f));
+        Check(t.Health < before, "§46 looped tentacle took no damage (" + before + " -> " + t.Health + ")");
+        gc.SpawningEnabled = true;
+        Note("SpicyStrip done");
     }
 
     // ================= T30 第 4 页敌人 =================

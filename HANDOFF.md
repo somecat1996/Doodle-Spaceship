@@ -74,7 +74,7 @@
   - 公开属性和方法：`Ink`、`IsDrawing`（当前正在画一笔）、`WaitingForRelease`、`LineMaterial`、`InkMaterial`、`SetInkStats(...)`、`AddInk(...)`、`RaycastInk(origin, dir, maxDist, out hitDist, out normal)`。
   - 可调参数：`maxInk` 12、`inkRegenPerSecond` 4、`strokeLifetime` 4、`lineWidth` 0.08、`loopDamage` 2、`autoCloseDistance` 1.2、`enemyLoopMargin` 0.5、`loopInkRefundRatio` 0.5、`loopInkRefundPerEnemy` 2 等。
   - 画圈结算后发 `CombatEvents.OnLoopClosed`（圈的顶点、圈内敌人）。
-- `InkStroke`：单笔墨线，负责显示、碰撞和反射（`TryReflect`，拐角处混合法线）。创建时按 `InkSystem.CurrentPen`（= `RunStats.pen`）取外观（`InkPens` 里的 `PenStyle`：颜色、线宽/碰撞/留存/耗墨倍率）并挂上笔的效果组件 `InkPenEffect`：`PencilPenEffect`（反弹）、`FountainPenEffect`（敌人碰线受伤，不反弹、不挡激光和 Dog）、`HighlighterPenEffect`（子弹沿线滑到一端再沿切线飞出，发 `OnBulletReflected`）、`CorrectionTapePenEffect`（白墙：子弹消失、敌人被挡）。画圈逻辑在 InkSystem 里，不受笔影响。
+- `InkStroke`：单笔墨线，负责显示、碰撞和反射（`TryReflect`，拐角处混合法线）。创建时按 `InkSystem.CurrentPen`（= `RunStats.pen`）取外观（`InkPens` 里的 `PenStyle`：颜色、线宽/碰撞/留存/耗墨倍率）并挂上笔的效果组件 `InkPenEffect`：`PencilPenEffect`（反弹）、`FountainPenEffect`（敌人碰线受伤，不反弹、不挡激光和 Dog）、`HighlighterPenEffect`（子弹沿线滑到一端再沿切线飞出，发 `OnBulletReflected`）、`CorrectionTapePenEffect`（白墙：子弹消失、敌人被挡）、`SpicyStripPenEffect`（辣条，T35：不反弹、不反射激光和 Dog、不伤敌，红油色 + 描边 + 高光，参数 `InkPens.spicyXxx`）。画圈逻辑在 InkSystem 里；只有辣条会改画圈结算（先挑倒戈名额，见下面"倒戈"）。
 - `InkGeometry`：几何工具（耳切三角化、多边形中心等）。
 - `InkHud`：运行时创建的 uGUI 墨水条（Screen Space Overlay，参考分辨率 1920×1080）。
 - `InkTexture`、`InkLoopEffect`、`InkCameraShake`：笔迹纹理、画圈特效、不依赖 Cinemachine 的震屏。
@@ -119,19 +119,19 @@
 - **兜底奖励卡**（`RunFallbackCards`，T6）：普通模组抽不满一组（包括全部拿满）时，`RunManager.NextChoices` 用兜底卡补齐：Snack Break 回血、Lunch Money 金币、Spare Cartridge 墨水上限倍率，浅蓝色便利贴，可无限次选，不进 `RunModLibrary`、不出现在结算 MODS 列表。数值在 `RunManager.fallbackCards`（`FallbackCardTuning`：enabled、healAmount 1、coins 20、inkCapacityBonus 0.1）。
 - `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、名字和描述（走本地化表 mod.<id>.name/.desc）、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
-  - 第二批（倒戈）：Loop Practice → Graffiti Turn → Red Ink / Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
+  - 第二批（倒戈，T35 起都要先选辣条笔）：辣条 → 加辣（Red Ink）/ Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
   - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
-- **倒戈（T10）**：画圈没圈死的敌人挂 `EnemyFaction`（Graffiti Turn；One-Stroke Art 的 `LoopZone` 不受上限限制）。时长 `RunStats.flipDuration`（6 秒）、同时上限 `flipCap`（默认 4）；其余参数都在 `RunManager.ally`（`AllySettings`，`AllySettings.Current` 读取）。
+- **倒戈（T10；T35 改由辣条触发）**：用辣条画圈时，`InkSystem.ResolveLoop` 先调 `RunManager.FlipEnemiesInLoop` 挑名额（离圈心近的优先，名额 = `flipCap` − 现有倒戈数，再受 `maxFlipsPerLoop` 限制），被选中的挂 `EnemyFaction`、这次不掉血不给钱，其余照常扣血；然后设 `LoopFlipsResolved`，随后的 `OnLoopClosed` 不再重复处理。`RunStats.flipOnLoop`（调试开关）= 旧规则（先扣血，活下来的倒戈）。Graffiti Turn 模组已删（常量 `RunModLibrary.GraffitiTurn` 标了 Obsolete）。One-Stroke Art 的 `LoopZone` 不看笔、不受上限限制。时长 `RunStats.flipDuration`（6 秒）、同时上限 `flipCap`（默认 4）；其余参数都在 `RunManager.ally`（`AllySettings`，`AllySettings.Current` 读取）。
   - 统一标记：染蓝（`allyColor` / `tintStrength`）+ 身后放大剪影描边 + 头顶小星星（`AllyVisualPiece`，主人倒戈结束或被复制出来时自毁），最后 `blinkTime` 秒闪烁。
   - 结束时 `burstOnEnd`（默认开）：`AllyInkBurst.Explode` 对半径内原阵营敌人 `HurtByAlly`、对 Boss 本体/部位走 `TakeBossHit`（来源 Other，弱点不吃），特效 `AllyInkBurstFx`（对象池），然后 `BasicEnemy.Vanish()`（不算击杀，照常掉铅笔屑）。关掉 = 变回敌人。
   - 伤害归属约定：倒戈敌人的子弹设 `BasicBullet.Shooter`；敌人的受击回调用 `HurtFrom(d, collider)`（是倒戈子弹就走 `HurtByAlly`）；冲撞 / 激光 / 爆开直接 `HurtByAlly(d, ally)`；打 Boss 时自己发 `CombatEvents.RaiseAllyDamage`。新敌人照这个写，倒戈统计才完整。
   - 各敌人：射手类朝最近敌人/Boss 部位开火；Dog 反复冲撞（`dogDashTime` 后停下重找目标）；墨渍冲撞；课本骑士 = 飞船旁的移动护盾（`knightBlocks` 发后碎掉提前爆开）；图钉怪在敌人最密处加速布雷；橡皮怪追着擦敌方子弹（没子弹时开火）。
-  - 模组：Overtime 拖堂（时长 +2）、Study Group 学习小组（上限 +1）、Leaky Pen 漏墨钢笔（爆开伤害 +1、半径 ×1.25，`RunStats.allyBurstDamageBonus` / `allyBurstRadiusMult`），都要 Graffiti Turn，各 2 层。
+  - 模组：Overtime 拖堂（时长 +2）、Study Group 学习小组（上限 +1）、Leaky Pen 漏墨钢笔（爆开伤害 +1、半径 ×1.25，`RunStats.allyBurstDamageBonus` / `allyBurstRadiusMult`），都要辣条，各 2 层。
 - **超级模组**（`Run/Batch3/RunSuperMods.cs` + `SuperModRunner.cs`）：升到 `RunManager.superModLevels`（默认 10/20/30）级时那次升级改为粉色便利贴三选一（`RunStats.pendingSuperPicks`，**F6** 直接给一次）；每个只能选一次。Doodle Master（子弹 1 秒后变友方，`BasicBullet.TurnFriendly`；刷怪间隔走 `GameController.ModSpawnIntervalMultiplier`）、One-Stroke Art（画圈留下 `LoopZone` 倒戈区）、Ruler & Compass（`InkStroke.Straighten`，直线反弹伤害翻倍）、Carbon Copy（`CarbonCopyClone` 镜像分身 + 镜像墨线；子弹用 `TargetService.GetAimTarget(from, seed)` 在玩家和分身间二选一）、Passed Note Network（前置 Passing Notes，在 ThemeMods 里）。
   - 子弹新钩子：`BasicBullet.CopyActive(list)`（激活子弹登记表，代替 FindObjectsByType）、`Age`、`AimSeed`、`Slow(factor, duration)`、`TurnFriendly(homing, tint)`；`InkSystem.CurrentStroke`；`HealthManager.Shield`。
 - 结算面板显示 "LEVEL n   PEN / SKILL / SHIP"（`run.loadout`：笔、菜单技能、菜单飞机，T34）和 "MODS: ..."；Restart 后清空。
 - **装备槽**（`RunLoadout.cs`，task/loadout-pens；**T34 起局内只剩 Pen**）：第 1 次升级选笔（`RunStats.loadoutStep`，`RunLoadout.Order` = { Pen }），之后抽普通模组。卡片复用 `RunMod`，带 `slotLabel`（"PEN"），不在 `RunModLibrary` 里。数值在 `RunManager.loadout`（`LoadoutTuning`）。
-  - Pen → `RunStats.pen`。**技能和飞机只在主菜单选**：技能 = 存档 `activeSkill`（局内不再覆盖，`RunStats.toolSkill` 已删除）；`RunStats.hullTrait` 开局写成存档 `activeShip`（飞机名）。
+  - Pen → `RunStats.pen`（四支：钢笔 / 荧光笔 / 修正带 / 辣条 `PenType.SpicyStrip` = 4，T35）。**技能和飞机只在主菜单选**：技能 = 存档 `activeSkill`（局内不再覆盖，`RunStats.toolSkill` 已删除）；`RunStats.hullTrait` 开局写成存档 `activeShip`（飞机名）。
   - 飞机自带的特点在 `RunManager.shipTraits`（`ShipTraitTuning`）：UFO 开局 `RunStats.hitboxScale` = `ufoHitboxScale`（0.6），`RunManager.ApplyHitbox` 缩放受击碰撞体（`HitboxApplied` 是已应用的值）。菜单 UFO 属性面板下多一行「受击判定更小」（`Menu/ShipTraitNote.cs`，`RunLoadout.ShipTraitText`，代码生成）。旧的 Paper Plane / Pencil Tank 已删除；图鉴旧存档里的 `tool_` / `hull_` 键留着不读。
   - RunMod 前置条件"需要某支笔"：在 prerequisites 里写 `RunModLibrary.PenReq(PenType.Highlighter)`（即 `"pen:highlighter"`，`RunStats.Has` 按当前笔判断）。
 
@@ -185,7 +185,7 @@
 
 ### 操作和调试键
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
-- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F8` 模拟被老师抓（扔粉笔擦）；`F9` 调参面板；`F10` 当前 Boss 立即露出弱点。课间：`1/2/3` 选、`Backspace` 返回。
+- 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔（含辣条）；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F8` 模拟被老师抓（扔粉笔擦）；`F9` 调参面板；`F10` 当前 Boss 立即露出弱点。课间：`1/2/3` 选、`Backspace` 返回。
 - **调试面板（T19）：**按 `` ` `` 或 `F12` 打开 / 关闭（`DebugTools/DebugPanel.cs`，只在编辑器和 Development Build 里自动生成，英文界面）。打开时屏蔽画线和技能，默认暂停游戏（"Pause on open" 可关）。页签：
   - **Mods**：搜索 / 筛选（普通、超级、装备）全部模组，`+` 获得或叠层、`-` 移除一层（用新 RunStats 重放其余模组）；"Max all normal mods" 一键拿满普通模组；"Pen: next" 切笔，笔卡也在列表里（筛选 "Pens"）；状态行 Pen / Skill / Ship（T34）。
   - **Enemies**：选任意敌人（含第二、三批），在随机落点生成或切到 "Spawn" 后在游戏画面里点哪生成哪；可选是否播放降落、强制精英词缀；"Ally" 模式点敌人让它倒戈，"Turn ALL to allies" 全部倒戈（无视上限）；"Kill" 模式点哪个移除哪个；清敌人 / 清子弹。
@@ -280,6 +280,7 @@
 | T32 | `task/code-review-sweep-5` | 检查 T29–T31，修 2 处：倒戈敌人一次冲刺撞红笔可能算两次；翻页 / 课间时假子弹和涂改带没清掉。新增设计点 79–86 | PLAYTEST "第 5 次试玩脚本" |
 | T33 | `task/boss-selfhit-stun` | 铅笔母舰 / 红笔老师被自己反射回来的激光 / 叉打中：激光照常播完，先晕 2.5 秒（星星 + 横幅）再离场；调试面板 "Self-hit stun" | 第 44 节，自动 S44_SelfHitStun |
 | T34 | `task/loadout-menu-only` | 局内只选笔：去掉 Tool / Hull 槽；技能用菜单的，UFO 飞机自带受击判定 ×0.6（菜单面板有说明）；结算"笔 / 技能 / 飞机" | 第 45 节，自动 S45_LoadoutPenOnly |
+| T35 | `task/spicy-strip-pen` | 新笔辣条：不反弹，画圈圈住的敌人不受伤、倒戈；删 Graffiti Turn，倒戈模组改要辣条；Red Ink 改名加辣 | 第 46 节，自动 S46_SpicyStrip |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

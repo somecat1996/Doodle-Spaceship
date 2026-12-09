@@ -27,6 +27,7 @@ public abstract class InkPenEffect : MonoBehaviour
             case PenType.Fountain: e = stroke.gameObject.AddComponent<FountainPenEffect>(); break;
             case PenType.Highlighter: e = stroke.gameObject.AddComponent<HighlighterPenEffect>(); break;
             case PenType.CorrectionTape: e = stroke.gameObject.AddComponent<CorrectionTapePenEffect>(); break;
+            case PenType.SpicyStrip: e = stroke.gameObject.AddComponent<SpicyStripPenEffect>(); break;
             default: e = stroke.gameObject.AddComponent<PencilPenEffect>(); break;
         }
         e.stroke = stroke;

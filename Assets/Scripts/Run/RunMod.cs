@@ -86,6 +86,8 @@ public static class RunModLibrary
     public const string Blackout = "blackout";
     public const string PaperArmor = "paper_armor";
     // 第二批
+    /// <summary>已废弃（T35）：涂鸦策反模组已删除，倒戈改由辣条（PenType.SpicyStrip）触发。只留常量，旧存档 / 记录里可能还有这个 id。</summary>
+    [System.Obsolete("T35：Graffiti Turn 已删除，倒戈由辣条触发（RunStats.pen == PenType.SpicyStrip）")]
     public const string GraffitiTurn = "graffiti_turn";
     public const string RedInk = "red_ink";
     public const string WholeClass = "whole_class";
@@ -151,28 +153,25 @@ public static class RunModLibrary
             new RunMod(PaperArmor, "Paper Armor", "Max health +1 and heal 1.",
                 T("defense"), null, 3, s => { s.maxHealthBonus += 1; s.pendingHeal += 1; }),
 
-            // ---- 第二批：涂鸦策反流派 ----
-            new RunMod(GraffitiTurn, "Graffiti Turn", "Enemies surviving a loop switch sides for 6s, then burst into ink.",
-                T("loop", "ally"), T(LoopPractice), 1, s => s.flipOnLoop = true),
-
-            new RunMod(RedInk, "Red Ink", "Turned enemies' bullets seek enemies.",
-                T("ally"), T(GraffitiTurn), 1, s => s.allyBulletsHome = true),
+            // ---- 第二批：倒戈流派（T35 起要先拿辣条；原来要 Graffiti Turn） ----
+            new RunMod(RedInk, "Extra Spicy", "Turned enemies' bullets seek enemies.",
+                T("ally"), T(PenReq(PenType.SpicyStrip)), 1, s => s.allyBulletsHome = true),
 
             new RunMod(WholeClass, "Whole Class", "Turn time +3s. Turn 2 more enemies at once.",
-                T("ally"), T(GraffitiTurn), 1, s => { s.flipDuration += 3f; s.flipCap += 2; }),
+                T("ally"), T(PenReq(PenType.SpicyStrip)), 1, s => { s.flipDuration += 3f; s.flipCap += 2; }),
 
             new RunMod(Yearbook, "Yearbook", "Turned enemies drop 2x shavings on death.",
                 T("ally", "xp"), T(WholeClass), 1, s => s.allyXpMult *= 2f),
 
             // ---- T10：倒戈扩充（时长、上限、结束时的墨水爆开） ----
             new RunMod(Overtime, "Overtime", "Turned enemies stay turned 2s longer.",
-                T("ally"), T(GraffitiTurn), 2, s => s.flipDuration += 2f),
+                T("ally"), T(PenReq(PenType.SpicyStrip)), 2, s => s.flipDuration += 2f),
 
             new RunMod(StudyGroup, "Study Group", "Turn 1 more enemy at once.",
-                T("ally"), T(GraffitiTurn), 2, s => s.flipCap += 1),
+                T("ally"), T(PenReq(PenType.SpicyStrip)), 2, s => s.flipCap += 1),
 
             new RunMod(LeakyPen, "Leaky Pen", "Turned enemies' final ink burst: +1 damage, +25% radius.",
-                T("ally"), T(GraffitiTurn), 2, s => { s.allyBurstDamageBonus += 1; s.allyBurstRadiusMult *= 1.25f; }),
+                T("ally"), T(PenReq(PenType.SpicyStrip)), 2, s => { s.allyBurstDamageBonus += 1; s.allyBurstRadiusMult *= 1.25f; }),
 
             // ---- 第二批：误伤 / 生存 ----
             new RunMod(HeavyInk, "Heavy Ink", "Bullets deal +1 damage to enemies.",

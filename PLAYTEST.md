@@ -544,7 +544,7 @@
 - **只试 Boss：** Boss 页点 "Spawn Red Pen Teacher"。任意一页都能生成。
 - **只试敌人：** Enemies 页选 `TapeRacer`（涂改带小车）或 `MultipleChoice`（选择题），再点 "Spawn at random point"。
 - **按正常流程试第 4 页：** Enemies 页勾 "Page 4 spawns TapeRacer + MultipleChoice"，Boss 页勾 "Page 4 boss = Red Pen Teacher"，然后 Timing 页点 "Turn page (skip break)" 直到第 4 页（从第 1 页起点 3 次，每次等翻页结束）。敌人开关要在进入第 4 页之前勾。
-- 怕死可以在 Player 页勾 Invincible；想拿倒戈，Mods 页搜 `graffiti` 点 `+`。
+- 怕死可以在 Player 页勾 Invincible；想试倒戈，按 `F5` 切到辣条再画圈（T35 起 Graffiti Turn 模组已删除）。
 
 ### A. 红笔阅卷老师
 打法：打掉两个笔帽卡扣进第二阶段。打掉任何部位、用墨线把红叉弹回去打中笔杆、第二阶段让倒戈敌人撞它 3 次，都会露出弱点。Boss 页有 Cross / Check / Dots / Zero / Phase two 按钮，可以单独触发每一招。

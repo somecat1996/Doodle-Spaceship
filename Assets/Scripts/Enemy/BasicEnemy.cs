@@ -35,10 +35,10 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
 
     public GameObject smoke;
 
-    [Tooltip("能否被涂鸦策反（局内模组 Graffiti Turn）；Boss 等应设为 false")]
+    [Tooltip("能否被辣条圈住倒戈（T35）；Boss 等应设为 false")]
     public bool canFlip = true;
 
-    /// <summary>阵营（局内模组：涂鸦策反）。由 Run/EnemyFaction 设置，默认 Enemy。</summary>
+    /// <summary>阵营（辣条倒戈）。由 Run/EnemyFaction 设置，默认 Enemy。</summary>
     public Faction Faction { get; set; }
     public bool IsAlly { get { return Faction == Faction.Ally; } }
 

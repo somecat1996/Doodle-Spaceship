@@ -9,7 +9,7 @@ public enum Faction
 }
 
 /// <summary>
-/// 策反状态（第二批模组：Graffiti Turn；T10 扩充）。由 RunManager / LoopZone 在画圈时按需挂到敌人身上。
+/// 策反状态（T35 起由辣条画圈触发，原第二批模组 Graffiti Turn；T10 扩充）。由 RunManager / LoopZone 在画圈时按需挂到敌人身上。
 /// 负责：剩余时间倒计时、统一的倒戈标记（身体染蓝墨水色 + 蓝色描边 + 头顶小星星，快结束时闪烁）、
 /// 到时结束：默认"墨水爆开"（AllyInkBurst：伤害周围原阵营敌人和 Boss，然后消失）；
 /// AllySettings.burstOnEnd 关掉时恢复成 Enemy 阵营和原颜色（旧行为）。
