@@ -430,6 +430,7 @@ public class Sfx : MonoBehaviour
         if (state == BossWeakPointCycle.State.LeaveWarning) Play(BossLeave, pos);
         else if (state == BossWeakPointCycle.State.ReturnWarning) Play(BossReturn, pos);
         else if (state == BossWeakPointCycle.State.Result && hit) Play(WeakPointHit, pos);
+        else if (state == BossWeakPointCycle.State.SelfHitStun) Play(EraserLand, pos); // T33：被自己打中晕住，借用板擦落地的"咚"
     }
 
     // ---------------- 默认音色 ----------------

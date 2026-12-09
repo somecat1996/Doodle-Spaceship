@@ -514,10 +514,12 @@ public class DebugPanel : MonoBehaviour
         GUILayout.Label(boss.DisplayName + "   Body " + boss.BodyHealth + "/" + boss.MaxBodyHealth +
                         (boss.Enraged ? "   ENRAGED" : "") + (boss.IsAway ? "   (away)" : ""));
         BossWeakPointCycle cycle = boss.GetComponent<BossWeakPointCycle>();
-        GUILayout.Label("Weak point: " + (cycle != null ? cycle.Current.ToString() : "-"));
+        GUILayout.Label("Weak point: " + (cycle != null ? cycle.Current.ToString() +
+                        (cycle.Current == BossWeakPointCycle.State.SelfHitStun ? " " + cycle.SelfHitStunLeft.ToString("0.0") + "s" : "") : "-"));
 
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Expose weak point now") && cycle != null) { cycle.DebugExpose(); Msg("Expose requested"); }
+        if (GUILayout.Button("Self-hit stun") && cycle != null) { cycle.DebugSelfHit(); Msg("Self-hit (LaserReflected) requested"); }
         GUILayout.EndHorizontal();
 
         GUILayout.BeginHorizontal();

@@ -386,6 +386,16 @@ public class PencilCarrier : PageBoss
         if (fanWarn != null) fanWarn.Hide();
     }
 
+    /// <summary>
+    /// 被反射回来的激光打中自己、开始晕住（T33）：这发激光不取消（RulerLaser 自己的 LateUpdate 推进，照常播完），
+    /// 扇面停掉（进行中的连射也停），炮台因为 TurretsActive 为 false 自动停火并收起预警。
+    /// </summary>
+    public override void OnSelfHitStunStart()
+    {
+        fanRemaining = 0;
+        if (fanWarn != null) fanWarn.Hide();
+    }
+
     /// <summary>回场后激光重新计时，不会一落地就开火。</summary>
     public override void OnReturnedToPage()
     {
@@ -456,6 +466,17 @@ public class PencilCarrier : PageBoss
             Vector2 dir = target != null ? (Vector2)target.position - from : (PhaseTwo ? Vector2.down : Vector2.left + Vector2.down);
             laser.Begin(from, dir);
         }
+    }
+
+    /// <summary>直尺激光（测试 / 调试用）。</summary>
+    public RulerLaser Laser { get { return laser; } }
+
+    /// <summary>调试 / 测试（T33）：下一帧立即开始一次激光预警（入场、转身、弱点流程中、上一发没打完时拒绝）。</summary>
+    public bool DebugFireLaser()
+    {
+        if (IsDead || entering || turning || WeakPointBusy || laser == null || laser.Busy) return false;
+        laserTimer = Mathf.Max(laserTimer, PhaseTwo ? laserIntervalPhaseTwo : laserInterval);
+        return true;
     }
 
     public void OnLaserHitTurret(PencilTurret t)

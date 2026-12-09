@@ -296,7 +296,16 @@ public class RedPenGrader : PageBoss
         if (dt <= 0f) return; // 暂停 / 选卡
         if (flashTimer > 0f) flashTimer -= dt;
         if (shakeTimer > 0f) shakeTimer -= dt;
-        if (WeakPointBusy) return; // 弱点流程期间攻击、移动、召唤全部暂停
+        if (WeakPointBusy)
+        {
+            // 弱点流程期间攻击、移动、召唤全部暂停。T33：被自己的墨痕打中晕住时，已经开始的叉 / 零分圈照常播完（不开始新的）
+            if (SelfHitStunned)
+            {
+                cross.Tick(dt);
+                if (!IsDead) zero.Tick(dt);
+            }
+            return;
+        }
 
         if (entering)
         {
@@ -603,6 +612,18 @@ public class RedPenGrader : PageBoss
     public override WeakPointLook WeakPointLookFor(BossExposeReason reason) { return WeakPointLook.RedPenTip; }
 
     public override void OnLeavingPage() { CancelAttacks(); }
+
+    /// <summary>
+    /// 被反射的叉打中自己、开始晕住（T33）：叉和零分圈不取消（Update 里继续推进到结束）；
+    /// 红墨点预警收起；画勾预警直接取消，正在冲的勾立即停下（之后从回场位置飘回上方，同离场时的处理）。
+    /// </summary>
+    public override void OnSelfHitStunStart()
+    {
+        if (dotWarn != null) dotWarn.Hide();
+        if (checkLine != null) checkLine.enabled = false;
+        if (check == CheckState.Warning) check = CheckState.None;
+        else if (check == CheckState.Dash) check = CheckState.Return;
+    }
 
     /// <summary>回场后重新攒一小会儿，不会一落地就攻击；画勾途中离场的从回场位置飘回上方。</summary>
     public override void OnReturnedToPage()

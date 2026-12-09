@@ -140,6 +140,7 @@ public static class LocTable
         A("boss.wp.miss", "圈空了……", "MISSED...");
         A("boss.wp.timeout", "弱点溜走了……", "TOO SLOW...");
         A("boss.wp.returning", "它回来了！", "IT'S BACK!");
+        A("boss.wp.selfhit", "打到自己了！", "Self-hit!");
 
         // ================= 墨水 HUD =================
         A("ink.off", "墨线 关     F1 打开", "INK  OFF     F1  turn on");

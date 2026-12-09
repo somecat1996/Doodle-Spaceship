@@ -42,6 +42,16 @@ public class WeakPointTuning
     [Tooltip("回场后这么久内的露出请求先排队，到时再露出（避免刚回来又走）")]
     public float requestCooldownAfterReturn = 1f;
 
+    [Header("被自己的攻击打中：先晕住再离场（T33）")]
+    [Tooltip("露出原因是 LaserReflected（铅笔的直尺激光 / 红笔的叉被墨线反射回去打中自己）时，先原地晕住这么久再开始离场预警；" +
+             "晕住期间本体和部位照常能挨打，已经在放的激光 / 叉照常播完，不开始新的攻击。0 = 关（立即离场，T33 之前的行为）")]
+    public float selfHitStunDuration = 2.5f;
+    [Tooltip("晕住时 Boss 原地摇晃的幅度（比离场预警的 warningShake 小）")]
+    public float selfHitStunShake = 0.05f;
+    [Tooltip("晕住时头顶转圈的小星星个数")]
+    public int selfHitStunStars = 3;
+    public Color selfHitStarColor = new Color(1f, 0.85f, 0.2f, 1f);
+
     [Header("弱点")]
     [Tooltip("弱点大小（世界单位，和普通敌人差不多）")]
     public float weakPointSize = 0.9f;
