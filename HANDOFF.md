@@ -285,6 +285,7 @@
 | T36 | `task/code-review-sweep-6` | 检查 T33–T35，修 1 处：调试面板移除模组时笔退回铅笔（F5 切的辣条丢失）。新增设计点 94–95 | PLAYTEST "第 6 次试玩脚本" |
 | T37 | `task/spawn-margin` | 敌人出生点离可玩区域边缘至少 1.2（`DropInSettings.spawnEdgeMargin`），刷怪 / Boss 召唤 / 调试随机落点都走它；Batch3 敌人和图钉怪游走边距 0.4 / 0.3 → 0.8 | 第 47 节，自动 S47_SpawnMargin |
 | T38 | `task/boss-movement-variety` | 四个 Boss 各加 2 种移动方式并轮换（橡皮王斜线穿行 / 追行，铅笔下压 / 变速，墨水瓶漂移 / 换位，红笔弧线 / 停顿换位）；攻击、血量、弱点规则不变 | 第 48 节，自动 S48_BossMoveVariety |
+| T39 | `task/code-review-sweep-7` | 检查 T37–T38，修 3 处：S47 永远找不到降落中的敌人（必定失败）、S48 轮换间隔设晚了可能误报、铅笔进第二阶段时还挂着下压方式；第 6 次试玩脚本补 T37–T38 看点和设计点 55–61 | PLAYTEST "第 6 次试玩脚本" D、E 节 |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 
