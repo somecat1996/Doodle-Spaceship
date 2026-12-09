@@ -281,6 +281,7 @@
 | T33 | `task/boss-selfhit-stun` | 铅笔母舰 / 红笔老师被自己反射回来的激光 / 叉打中：激光照常播完，先晕 2.5 秒（星星 + 横幅）再离场；调试面板 "Self-hit stun" | 第 44 节，自动 S44_SelfHitStun |
 | T34 | `task/loadout-menu-only` | 局内只选笔：去掉 Tool / Hull 槽；技能用菜单的，UFO 飞机自带受击判定 ×0.6（菜单面板有说明）；结算"笔 / 技能 / 飞机" | 第 45 节，自动 S45_LoadoutPenOnly |
 | T35 | `task/spicy-strip-pen` | 新笔辣条：不反弹，画圈圈住的敌人不受伤、倒戈；删 Graffiti Turn，倒戈模组改要辣条；Red Ink 改名加辣 | 第 46 节，自动 S46_SpicyStrip |
+| T36 | `task/code-review-sweep-6` | 检查 T33–T35，修 1 处：调试面板移除模组时笔退回铅笔（F5 切的辣条丢失）。新增设计点 94–95 | PLAYTEST "第 6 次试玩脚本" |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

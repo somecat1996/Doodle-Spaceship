@@ -568,6 +568,14 @@ public class RunManager : MonoBehaviour
         s.pendingHeal = 0;
         s.pendingSuperPicks = old.pendingSuperPicks;
         s.loadoutStep = old.loadoutStep;
+        // 笔不一定来自卡片（F5 / 调试面板切笔，T36）：除非移除的就是笔卡，否则保留当前的笔，
+        // 不然用 F5 切到辣条后移除任何模组都会退回铅笔（倒戈模组还在，画圈却不倒戈了）
+        if (!id.StartsWith("pen_"))
+        {
+            s.pen = old.pen;
+            s.penChosen = old.penChosen;
+        }
+        s.flipOnLoop = old.flipOnLoop; // 调试开关，不是模组
         ApplyShipTraits(s); // 飞机自带的特点不是模组，重放时补上（T34）
         Stats = s;
         ApplyInkStats();
