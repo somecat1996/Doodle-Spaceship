@@ -81,7 +81,7 @@ public class RunManager : MonoBehaviour
     [Tooltip("分裂出的子弹忽略墨线的时间（秒）")]
     public float splitReflectLock = 0.15f;
 
-    [Header("涂鸦策反（Graffiti Turn）")]
+    [Header("倒戈名额（T35 起由辣条触发；原 Graffiti Turn）")]
     [Tooltip("一次画圈最多新策反几个（实际还受 RunStats.flipCap 同时上限限制）；0 = 不限")]
     public int maxFlipsPerLoop = 0;
 
@@ -721,11 +721,25 @@ public class RunManager : MonoBehaviour
 
     readonly List<BasicEnemy> flipCandidates = new List<BasicEnemy>();
 
-    /// <summary>Graffiti Turn：画圈结算后，圈内没被擦掉的敌人被策反；已策反的刷新时间。</summary>
-    void HandleLoopClosed(List<Vector2> poly, List<BasicEnemy> inside)
+    /// <summary>本局画圈会不会让圈住的敌人倒戈：拿着辣条（T35），或者调试开关 RunStats.flipOnLoop。</summary>
+    public bool LoopFlipsEnemies { get { return Stats != null && (Stats.pen == PenType.SpicyStrip || Stats.flipOnLoop); } }
+
+    /// <summary>
+    /// 这次画圈的倒戈已经在 InkSystem.ResolveLoop 里（扣血之前）处理过了：随后的 OnLoopClosed 不再处理，避免同一个敌人被处理两次。
+    /// 只在 ResolveLoop 结算这一个圈的期间为 true。
+    /// </summary>
+    public bool LoopFlipsResolved { get; set; }
+
+    /// <summary>
+    /// 挑倒戈名额并倒戈（T35 从 HandleLoopClosed 抽出来）：圈内能倒戈（canFlip）的普通敌人里，已倒戈的只刷新时间、不占名额；
+    /// 其余按"离圈心近的优先"占名额，名额 = 同时上限 flipCap − 现有倒戈数，再受 maxFlipsPerLoop 限制。
+    /// 跳过已死（含本帧刚死的 IsDead）和降落中的敌人。newlyFlipped 不为 null 时把本次新倒戈的敌人加进去（不含只刷新时间的）。
+    /// 不检查笔：调用方决定这次画圈要不要倒戈（见 LoopFlipsEnemies）。
+    /// </summary>
+    public void FlipEnemiesInLoop(List<Vector2> poly, List<BasicEnemy> inside, List<BasicEnemy> newlyFlipped)
     {
         RunStats s = Stats;
-        if (!s.flipOnLoop || inside == null || inside.Count == 0) return;
+        if (s == null || inside == null || inside.Count == 0) return;
 
         Vector2 center = Vector2.zero;
         if (poly != null && poly.Count > 0)
@@ -737,24 +751,38 @@ public class RunManager : MonoBehaviour
         flipCandidates.Clear();
         foreach (BasicEnemy e in inside)
         {
-            if (e == null || e.health <= 0 || !e.canFlip) continue;
+            if (e == null || e.health <= 0 || e.IsDead || e.IsDropping || !e.canFlip) continue;
             if (e.IsAlly)
                 EnemyFaction.Flip(e, s.flipDuration); // 已策反：刷新时间，不占新名额
-            else
+            else if (!flipCandidates.Contains(e))
                 flipCandidates.Add(e);
         }
         if (flipCandidates.Count == 0) return;
 
         int slots = Mathf.Max(0, s.flipCap) - CountAllies();
         if (maxFlipsPerLoop > 0) slots = Mathf.Min(slots, maxFlipsPerLoop);
-        if (slots <= 0) return;
+        if (slots <= 0) { flipCandidates.Clear(); return; }
 
         // 名额不够时优先策反离圈中心近的
         flipCandidates.Sort((a, b) =>
             ((Vector2)a.transform.position - center).sqrMagnitude.CompareTo(((Vector2)b.transform.position - center).sqrMagnitude));
         for (int i = 0; i < flipCandidates.Count && i < slots; i++)
-            EnemyFaction.Flip(flipCandidates[i], s.flipDuration);
+        {
+            BasicEnemy e = flipCandidates[i];
+            if (EnemyFaction.Flip(e, s.flipDuration) != null && newlyFlipped != null) newlyFlipped.Add(e);
+        }
         flipCandidates.Clear();
+    }
+
+    /// <summary>
+    /// 画圈结算之后（CombatEvents.OnLoopClosed）：拿着辣条或开了 flipOnLoop 时，圈内活着的敌人倒戈。
+    /// 正常画圈时辣条的倒戈已经在 ResolveLoop 里先做了（LoopFlipsResolved），这里跳过；
+    /// 走到这里的是别处直接发的 OnLoopClosed（测试、调试），或只开了 flipOnLoop 调试开关（旧规则：先扣血，活下来的倒戈）。
+    /// </summary>
+    void HandleLoopClosed(List<Vector2> poly, List<BasicEnemy> inside)
+    {
+        if (LoopFlipsResolved || !LoopFlipsEnemies) return;
+        FlipEnemiesInLoop(poly, inside, null);
     }
 
     static int CountAllies()

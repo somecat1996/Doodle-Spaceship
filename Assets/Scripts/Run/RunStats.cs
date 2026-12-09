@@ -33,8 +33,8 @@ public class RunStats
     // ---- 擦弹回墨（第二批） ----
     public bool grazeRefill = false;       // Graze Refill
 
-    // ---- 涂鸦策反（第二批） ----
-    public bool flipOnLoop = false;        // 画圈后圈内存活的敌人被策反（Graffiti Turn）
+    // ---- 倒戈（第二批；T35 起由辣条触发） ----
+    public bool flipOnLoop = false;        // 调试开关：不拿辣条也让画圈倒戈（先扣血，活下来的倒戈，旧 Graffiti Turn 规则）；T35 起没有模组会打开它
     public float flipDuration = 6f;        // 策反时长（秒）
     public int flipCap = 4;                // 同时策反的敌人上限（T10：默认 2 → 4）
     public int allyBurstDamageBonus = 0;   // 倒戈结束墨水爆开的额外伤害（Leaky Pen）

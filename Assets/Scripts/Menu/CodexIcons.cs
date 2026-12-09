@@ -92,7 +92,7 @@ public static class CodexIcons
                 return true;
 
             // ---- 第二批：倒戈 / 子弹 ----
-            case "graffiti_turn": // 涂鸦策反：两个首尾相接的弯箭头
+            case "graffiti_turn": // 旧涂鸦策反（T35 已删，图标留着无害）：两个首尾相接的弯箭头
                 if (d == null) return true;
                 d.ArcArrow(0.5f, 0.5f, 0.3f, 20f, 160f);
                 d.ArcArrow(0.5f, 0.5f, 0.3f, 200f, 340f);
@@ -245,6 +245,29 @@ public static class CodexIcons
                 d.Circle(0.4f, 0.53f, 0.12f);
                 d.Line(0.8f, 0.5f, 0.9f, 0.44f);
                 d.Rect(0.1f, 0.1f, 0.9f, 0.18f);
+                return true;
+            case "pen_spicystrip": // 辣条（T35）：一根斜放的波纹长条 + 几粒辣椒籽
+                if (d == null) return true;
+                {
+                    const int n = 9;
+                    float[] top = new float[(n + 1) * 2];
+                    float[] bottom = new float[(n + 1) * 2];
+                    for (int i = 0; i <= n; i++)
+                    {
+                        float k = (float)i / n;
+                        float x = Mathf.Lerp(0.14f, 0.86f, k), y = Mathf.Lerp(0.18f, 0.82f, k);
+                        float w = 0.035f * Mathf.Sin(k * Mathf.PI * 6f); // 波纹
+                        top[i * 2] = x - 0.08f + w; top[i * 2 + 1] = y + 0.08f + w;
+                        bottom[i * 2] = x + 0.08f + w; bottom[i * 2 + 1] = y - 0.08f + w;
+                    }
+                    d.Line(top);
+                    d.Line(bottom);
+                    d.Line(top[0], top[1], bottom[0], bottom[1]);
+                    d.Line(top[n * 2], top[n * 2 + 1], bottom[n * 2], bottom[n * 2 + 1]);
+                    d.Dot(0.38f, 0.42f, 0.02f);
+                    d.Dot(0.52f, 0.5f, 0.02f);
+                    d.Dot(0.64f, 0.66f, 0.02f);
+                }
                 return true;
 
             // ---- 装备：文具（技能） ----

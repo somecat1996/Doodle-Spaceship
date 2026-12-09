@@ -238,7 +238,8 @@ public static class SmokeScenarios
         RunManager rm = RunManager.Instance;
         if (gc == null || rm == null) { Fail("No GameController / RunManager"); yield break; }
         gc.SpawningEnabled = false;
-        foreach (string id in new[] { RunModLibrary.LoopPractice, RunModLibrary.GraffitiTurn, RunModLibrary.RedInk, RunModLibrary.Overtime, RunModLibrary.StudyGroup, RunModLibrary.LeakyPen })
+        rm.Stats.pen = PenType.SpicyStrip; // T35：倒戈由辣条触发（原来是 Graffiti Turn 模组），倒戈模组都要先拿辣条
+        foreach (string id in new[] { RunModLibrary.LoopPractice, RunModLibrary.RedInk, RunModLibrary.Overtime, RunModLibrary.StudyGroup, RunModLibrary.LeakyPen })
         {
             RunMod m = rm.DebugFindMod(id);
             if (m == null) Fail("Mod not found: " + id);

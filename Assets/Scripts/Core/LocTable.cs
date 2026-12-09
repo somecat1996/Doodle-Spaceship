@@ -114,7 +114,7 @@ public static class LocTable
         A("tut.skill", "右键放技能（菜单里买的文具）。", "RIGHT click to use your skill (bought in the menu).");
         A("tut.teacher", "小心老师张望！看到预警时别动、别画线，不然会被抓。", "Watch out for the teacher! When warned, don't move or draw.");
         A("tut.weak_point", "Boss 溜了！圈住它的弱点（只有一次机会）。", "The boss slipped away! Circle its weak point (one chance only).");
-        A("tut.ally", "被圈住没死的敌人倒戈了！它会帮你打一会儿，最后墨水爆开。", "That enemy survived your loop and switched sides! It fights for you, then bursts into ink.");
+        A("tut.ally", "被辣条圈住的敌人倒戈了！它会帮你打一会儿，最后墨水爆开。", "Enemies caught in a Spicy Strip loop switched sides! They fight for you, then burst into ink.");
         A("settings.lang_in_game", "部分文字回到菜单后才会换语言", "Some text switches after returning to the menu");
 
         // ================= 纸页 HUD =================
@@ -195,8 +195,8 @@ public static class LocTable
         Mod("blackout", "涂黑", "画圈伤害 +1。", "Blackout", "Loop damage +1.");
         Mod("paper_armor", "纸板盔甲", "生命上限 +1，并回复 1 点。", "Paper Armor", "Max health +1 and heal 1.");
         // ---- 第二批模组 ----
-        Mod("graffiti_turn", "涂鸦策反", "画圈没圈死的敌人倒戈 6 秒，结束时墨水爆开。", "Graffiti Turn", "Enemies surviving a loop switch sides for 6s, then burst into ink.");
-        Mod("red_ink", "红墨水", "倒戈敌人的子弹会追着敌人飞。", "Red Ink", "Turned enemies' bullets seek enemies.");
+        // T35：涂鸦策反（graffiti_turn）已删除，倒戈改由辣条触发；倒戈模组都要先拿辣条
+        Mod("red_ink", "加辣", "倒戈敌人的子弹会追着敌人飞。", "Extra Spicy", "Turned enemies' bullets seek enemies.");
         Mod("whole_class", "全班起立", "倒戈时间 +3 秒，同时多策反 2 个敌人。", "Whole Class", "Turn time +3s. Turn 2 more enemies at once.");
         Mod("yearbook", "毕业纪念册", "倒戈敌人死后掉双倍铅笔屑。", "Yearbook", "Turned enemies drop 2x shavings on death.");
         Mod("overtime", "拖堂", "倒戈的敌人多帮你 2 秒。", "Overtime", "Turned enemies stay turned 2s longer.");
@@ -221,6 +221,7 @@ public static class LocTable
         Mod("pen_fountain", "钢笔", "不反弹。碰到墨线的敌人受 1 点伤害。", "Fountain Pen", "No bounce. Enemies touching the ink take 1 damage.");
         Mod("pen_highlighter", "荧光笔", "子弹沿着线滑到一端再飞出去。", "Highlighter", "Bullets slide along the line and fly out its end.");
         Mod("pen_correctiontape", "修正带", "白墙：挡住敌人和子弹。留得更久，更费墨。", "Correction Tape", "Wall: stops enemies and bullets. Lasts longer, costs more ink.");
+        Mod("pen_spicystrip", "辣条", "不反弹。圈住的敌人不受伤，倒戈帮你打。", "Spicy Strip", "No bounce. Enemies in a loop switch sides instead of taking damage.");
         // ---- 菜单技能 / 飞机的显示名（T34：结算和 HUD 的"笔 / 技能 / 飞机"一行；原局内文具 / 机身卡已删除） ----
         A("skill.Bait.name", "纸团", "Paper Ball");
         A("skill.Shield.name", "胶带护盾", "Tape Shield");

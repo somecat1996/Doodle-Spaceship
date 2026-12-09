@@ -488,6 +488,7 @@ public class InkSystem : MonoBehaviour
     }
 
     readonly List<BasicEnemy> loopEnemies = new List<BasicEnemy>(); // 画圈结算时的圈内敌人（复用）
+    readonly List<BasicEnemy> loopFlipped = new List<BasicEnemy>(); // 辣条：这次画圈新倒戈的敌人（复用）
     readonly List<IBossTarget> loopBossTargets = new List<IBossTarget>(); // 画圈结算时遍历 Boss 目标（复用）
 
     /// <summary>开/关墨线系统。关闭时清空场上所有墨线。</summary>
@@ -652,6 +653,13 @@ public class InkSystem : MonoBehaviour
         return roundness >= autoCloseMinRoundness;
     }
 
+    /// <summary>调试 / 自动验收用：直接按给定多边形结算一次画圈（不扣墨水、不检查圆度）。</summary>
+    public void DebugResolveLoop(List<Vector2> poly)
+    {
+        if (poly == null || poly.Count < 3) return;
+        ResolveLoop(poly);
+    }
+
     /// <summary>圈内子弹销毁，圈内敌人受伤并给钱。</summary>
     void ResolveLoop(List<Vector2> poly)
     {
@@ -672,13 +680,28 @@ public class InkSystem : MonoBehaviour
         BasicEnemy[] enemies = FindObjectsByType<BasicEnemy>(FindObjectsSortMode.None);
         foreach (BasicEnemy e in enemies)
         {
-            if (e == null || e.health <= 0 || e.IsDropping) continue; // 本帧已死的、降落中的跳过
+            if (e == null || e.health <= 0 || e.IsDead || e.IsDropping) continue; // 本帧已死的、降落中的跳过
             Vector2 ep = e.transform.position;
             bool inside = InkGeometry.PointInPolygon(ep, poly)
                           || (enemyLoopMargin > 0f && InkGeometry.DistanceToPolygonEdge(ep, poly) <= enemyLoopMargin);
-            if (!inside) continue;
-            loopEnemies.Add(e);
-            if (e.IsAlly) continue; // 策反中的敌人是自己人：画圈不伤害（只刷新策反时间，见 CombatEvents.OnLoopClosed）
+            if (inside) loopEnemies.Add(e);
+        }
+
+        // 辣条（T35）：先挑倒戈名额（扣血之前），被选中的敌人这次不受画圈伤害、不给画圈金币；没轮到名额的照常扣血
+        RunManager run = RunManager.Instance;
+        loopFlipped.Clear();
+        bool flipFirst = CurrentPen == PenType.SpicyStrip && run != null;
+        if (flipFirst)
+        {
+            run.FlipEnemiesInLoop(poly, loopEnemies, loopFlipped);
+            run.LoopFlipsResolved = true; // 随后的 OnLoopClosed 不再处理倒戈
+            enemiesHit += loopFlipped.Count; // 墨水返还：倒戈的也算圈到的敌人
+        }
+
+        foreach (BasicEnemy e in loopEnemies)
+        {
+            if (e == null || e.health <= 0 || e.IsDead) continue; // 圈里别的敌人死时连带打死的
+            if (e.IsAlly) continue; // 策反中的敌人（含刚被辣条倒戈的）是自己人：画圈不伤害（只刷新策反时间）
             int money = e.money;
             e.Hurt(loopDamage);
             enemiesHit++;
@@ -704,8 +727,16 @@ public class InkSystem : MonoBehaviour
         float refund = InkGeometry.PolygonPerimeter(poly) * loopInkRefundRatio + loopInkRefundPerEnemy * enemiesHit;
         ink = Mathf.Min(maxInk, ink + Mathf.Max(0f, refund));
 
-        // 局内模组钩子：圈内敌人列表（含本次被画圈打死的，订阅方自行按 health 过滤）
-        CombatEvents.RaiseLoopClosed(poly, loopEnemies);
+        // 局内模组钩子：圈内敌人列表（含本次被画圈打死的、被辣条倒戈的，订阅方自行按 health / IsAlly 过滤）
+        try
+        {
+            CombatEvents.RaiseLoopClosed(poly, loopEnemies);
+        }
+        finally
+        {
+            if (flipFirst) run.LoopFlipsResolved = false;
+            loopFlipped.Clear();
+        }
 
         // 屏幕震动：圈到的敌人越多越强
         if (shake != null && loopShakeAmplitude > 0f)
