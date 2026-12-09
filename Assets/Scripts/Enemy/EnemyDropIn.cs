@@ -68,6 +68,9 @@ public class DropInSettings
     public float areaInset = 0.3f;
     [Tooltip("随机落点时最多重抽几次来满足最短距离")]
     public int landingTries = 12;
+    [Tooltip("出生点（落点）离可玩区域（GameController.endRange）边缘至少多远（世界单位，T37）。刷怪、Boss 召唤、调试面板随机落点都走它；" +
+             "取它和 areaInset 中较大的那个。0 = 只用 areaInset（旧行为）")]
+    public float spawnEdgeMargin = 1.2f;
 }
 
 /// <summary>
@@ -120,7 +123,7 @@ public class EnemyDropIn : MonoBehaviour
         {
             GameObject old = Instantiate(prefab, legacyFrom, Quaternion.identity);
             Enemy e = old.GetComponent<Enemy>();
-            if (e != null) e.SetPosition(landing);
+            if (e != null) e.SetPosition(Clamp(landing, SpawnArea())); // 不降落时也不让就位点贴边（T37）
             return old;
         }
         Vector2 land = PickLanding(landing);
@@ -144,7 +147,22 @@ public class EnemyDropIn : MonoBehaviour
     /// <summary>可玩区域（GameController.endRange，向内缩 areaInset）。</summary>
     public static Rect PlayArea()
     {
+        return Inset(RawArea(), Settings.areaInset);
+    }
+
+    /// <summary>
+    /// 出生区域（T37）：可玩区域向内缩 max(areaInset, spawnEdgeMargin)，敌人中心不会生成在贴边的位置。
+    /// 区域太小缩不下时，每个方向最多缩到中线（不会变成负宽度）。
+    /// </summary>
+    public static Rect SpawnArea()
+    {
         DropInSettings s = Settings;
+        return Inset(RawArea(), Mathf.Max(s.areaInset, s.spawnEdgeMargin));
+    }
+
+    /// <summary>GameController.endRange 的矩形（没有时用默认矩形）。</summary>
+    public static Rect RawArea()
+    {
         Rect r = Rect.MinMaxRect(-8f, -4f, 8f, 4f);
         GameController gc = TargetService.GameController;
         if (gc != null && gc.endRange != null && gc.endRange.Length >= 2)
@@ -152,20 +170,25 @@ public class EnemyDropIn : MonoBehaviour
             Vector2 a = gc.endRange[0], b = gc.endRange[1];
             r = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
         }
-        float inset = Mathf.Max(0f, s.areaInset);
-        if (r.width > inset * 2f && r.height > inset * 2f)
-            r = Rect.MinMaxRect(r.xMin + inset, r.yMin + inset, r.xMax - inset, r.yMax - inset);
         return r;
     }
 
+    static Rect Inset(Rect r, float inset)
+    {
+        inset = Mathf.Max(0f, inset);
+        float ix = Mathf.Min(inset, r.width * 0.5f);
+        float iy = Mathf.Min(inset, r.height * 0.5f);
+        return Rect.MinMaxRect(r.xMin + ix, r.yMin + iy, r.xMax - ix, r.yMax - iy);
+    }
+
     /// <summary>
-    /// 挑落点：preferred 为 null 时在可玩区域内随机；否则先夹到区域内，离玩家太近时沿"玩家 → 落点"方向推开，
+    /// 挑落点（都在出生区域 SpawnArea 内，T37）：preferred 为 null 时在区域内随机；否则先夹到区域内，离玩家太近时沿"玩家 → 落点"方向推开，
     /// 推开后仍不够远（比如被区域边挡住）就改用随机点。都满足不了时返回离玩家最远的一次尝试。
     /// </summary>
     public static Vector2 PickLanding(Vector2? preferred)
     {
         DropInSettings s = Settings;
-        Rect area = PlayArea();
+        Rect area = SpawnArea();
         Transform p = TargetService.PlayerTransform;
         float minD = Mathf.Max(0f, s.minPlayerDistance);
 

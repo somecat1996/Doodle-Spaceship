@@ -957,6 +957,73 @@ public static class AcceptanceScenarios
         Note("SpicyStrip done");
     }
 
+    // ================= §47 出生点离边缘留白 =================
+
+    static float EdgeDistance(Rect raw, Vector2 p)
+    {
+        return Mathf.Min(Mathf.Min(p.x - raw.xMin, raw.xMax - p.x), Mathf.Min(p.y - raw.yMin, raw.yMax - p.y));
+    }
+
+    /// <summary>§47：随机落点、Boss 召唤（贴角的首选落点）、正常刷怪的出生点都离可玩区域边缘至少 spawnEdgeMargin。</summary>
+    public static IEnumerator SpawnMargin()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        if (gc == null) { Fail("§47 no GameController"); yield break; }
+        if (TeacherPatrol.Instance != null) TeacherPatrol.Instance.SetEnabled(false);
+        DropInSettings s = EnemyDropIn.Settings;
+        float margin = Mathf.Max(s.areaInset, s.spawnEdgeMargin) - 1e-3f;
+        Check(s.spawnEdgeMargin >= 1.2f - 1e-4f, "§47 spawnEdgeMargin default " + s.spawnEdgeMargin);
+        Rect raw = EnemyDropIn.RawArea();
+
+        // ① 随机落点
+        float worst = float.MaxValue;
+        for (int i = 0; i < 500; i++) worst = Mathf.Min(worst, EdgeDistance(raw, EnemyDropIn.PickLanding(null)));
+        Check(worst >= margin, "§47 random landing " + worst.ToString("0.00") + " from the edge (want >= " + margin.ToString("0.00") + ")");
+
+        // ② 首选落点贴边 / 在外面（Boss 召唤、旧落点）：修正到留白之内
+        gc.SpawningEnabled = false;
+        yield return SmokeScenarios.WaitReal(0.3f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+        GameObject prefab = Prefab("Dog") ?? gc.enemyList[0];
+        Vector2[] prefs =
+        {
+            new Vector2(raw.xMin, raw.yMax), new Vector2(raw.xMax, raw.yMax), new Vector2(raw.xMin, raw.yMin), new Vector2(raw.xMax, raw.yMin),
+            new Vector2(raw.xMin - 3f, raw.center.y), new Vector2(raw.center.x, raw.yMax + 3f), new Vector2(raw.xMax - 0.1f, raw.center.y),
+        };
+        foreach (Vector2 p in prefs)
+        {
+            GameObject go = EnemyDropIn.Spawn(prefab, p, p);
+            if (go == null) { Fail("§47 spawn failed at " + p); continue; }
+            float d = EdgeDistance(raw, go.transform.position);
+            Check(d >= margin, "§47 preferred landing " + p + " -> " + (Vector2)go.transform.position + " is " + d.ToString("0.00") + " from the edge");
+        }
+        yield return Wait(1.5f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+
+        // ③ 正常刷怪：记下每只敌人降落时的位置
+        HashSet<int> seen = new HashSet<int>();
+        int bad = 0;
+        gc.SpawningEnabled = true;
+        float until = Time.time + 25f;
+        float realEnd = Time.realtimeSinceStartup + 40f;
+        while (Time.time < until && Time.realtimeSinceStartup < realEnd && seen.Count < 40)
+        {
+            foreach (BasicEnemy e in SmokeScenarios.Enemies())
+            {
+                if (e == null || !e.IsDropping || !seen.Add(e.GetInstanceID())) continue;
+                float d = EdgeDistance(raw, e.transform.position);
+                if (d < margin) { bad++; Fail("§47 " + e.name + " spawned " + d.ToString("0.00") + " from the edge at " + (Vector2)e.transform.position); }
+            }
+            yield return null;
+        }
+        Check(seen.Count >= 5, "§47 only " + seen.Count + " enemies spawned in 25s");
+        Note("SpawnMargin: " + seen.Count + " spawns checked, worst random " + worst.ToString("0.00") + ", bad " + bad);
+    }
+
     // ================= T30 第 4 页敌人 =================
 
     /// <summary>T30：开关默认关，各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>

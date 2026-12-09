@@ -15,8 +15,8 @@ public class EnemyThumbtackMiner : BasicEnemy
     public float wanderSpeed = 1.6f;
     [Tooltip("最长多久换一个游走目标（秒）")]
     public float wanderRetarget = 3f;
-    [Tooltip("游走区域向内收缩的边距（世界单位），区域来自 GameController.endRange")]
-    public float wanderMargin = 0.3f;
+    [Tooltip("游走区域向内收缩的边距（世界单位），区域来自 GameController.endRange。T37：0.3 → 0.8，少贴边")]
+    public float wanderMargin = 0.8f;
     [Tooltip("倒戈时，游走目标在原阵营敌人周围的随机半径")]
     public float allyTargetJitter = 1f;
 

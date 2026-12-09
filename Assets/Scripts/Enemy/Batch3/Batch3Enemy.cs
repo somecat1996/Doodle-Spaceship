@@ -16,8 +16,8 @@ public abstract class Batch3Enemy : BasicEnemy
     public float wanderSpeed = 1.2f;
     [Tooltip("最长多久换一个游走目标（秒）")]
     public float wanderRetarget = 3f;
-    [Tooltip("游走区域向内收缩的边距（世界单位）")]
-    public float wanderMargin = 0.4f;
+    [Tooltip("游走区域向内收缩的边距（世界单位）；涂改带小车开到这条线停下。T37：0.4 → 0.8，少贴边")]
+    public float wanderMargin = 0.8f;
 
     [Header("表现")]
     public Color hitFlashColor = new Color(1f, 0.35f, 0.35f, 1f);
