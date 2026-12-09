@@ -84,7 +84,7 @@
 - `BasicEnemy`：飞到 `endPosition` 就位，之后朝向 Bait 或玩家。**死亡的统一入口是 `BasicEnemy.Die()`**（protected，生成烟雾并销毁自身），血量走 `Hurt(int)`。
 - 倒戈敌人找目标用 `TargetService.NearestHostileTarget`（返回 Transform，同时考虑原阵营普通敌人和 Boss 本体 / 部位）；`NearestHostileEnemy` 仍只返回 BasicEnemy。
 - 子类：`BasicShooter` → `EnemyBallShooter`、`EnemyPrism`、`EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）、`EnemyDog`（不射击，进入约 3 单位感应范围后蓄力冲刺，优先冲诱饵；冲刺撞敌人造成友伤；碰到墨线按法线反射，有冷却防抖；用 `SensorCollider` 感应）。
-- **降落入场（T4，`Enemy/EnemyDropIn.cs`）**：刷怪（`GameController.GenerateOneEnemy`）和 Boss 召唤（Inkling / EraserKing）都调 `EnemyDropIn.Spawn(prefab, 旧出生点, 落点)`。落点由 `EnemyDropIn.PickLanding` 限制在 `endRange` 内、离玩家至少 `minPlayerDistance`。T21 起默认 `style = FadeScale`：敌人就在落点，`appearDuration`（1 秒）内由 `appearStartScale`（1.8）缩到 1、所有 SpriteRenderer / LineRenderer 透明度 0 → 1，脚下淡阴影（`appearShadow`）；`style = Fall` 是旧方式：落点先出现阴影由小变大（`shadowDuration` 0.9 秒），最后 0.3 秒敌人从上方落下。结束时扬灰 + 轻微震屏（`shakeCooldown` 内只震一次）。降落期间敌人脚本被禁用（不在 TargetService 里）、所有 Collider2D 关闭、`BasicEnemy.IsDropping = true`；落地后 `BasicEnemy.FinishDropIn()` 原地就位。参数在 `GameController.dropIn`（`DropInSettings`，`enabled` 关掉恢复旧的飞入）。遍历全部敌人的代码（`FindObjectsByType<BasicEnemy>` 会找到禁用的脚本）要跳过 `IsDropping`。分裂出的小墨渍 / Layered 分身仍用 `SetPosition` 弹开，不降落。
+- **降落入场（T4，`Enemy/EnemyDropIn.cs`）**：刷怪（`GameController.GenerateOneEnemy`）和 Boss 召唤（Inkling / EraserKing）都调 `EnemyDropIn.Spawn(prefab, 旧出生点, 落点)`。落点由 `EnemyDropIn.PickLanding` 限制在出生区域 `EnemyDropIn.SpawnArea()` 内（T37：`endRange` 向内缩 `spawnEdgeMargin` 1.2，不贴边；关掉降落时的就位点、调试面板随机落点也走它；调试面板"点哪生成哪"只夹到 `PlayArea`），离玩家至少 `minPlayerDistance`。T21 起默认 `style = FadeScale`：敌人就在落点，`appearDuration`（1 秒）内由 `appearStartScale`（1.8）缩到 1、所有 SpriteRenderer / LineRenderer 透明度 0 → 1，脚下淡阴影（`appearShadow`）；`style = Fall` 是旧方式：落点先出现阴影由小变大（`shadowDuration` 0.9 秒），最后 0.3 秒敌人从上方落下。结束时扬灰 + 轻微震屏（`shakeCooldown` 内只震一次）。降落期间敌人脚本被禁用（不在 TargetService 里）、所有 Collider2D 关闭、`BasicEnemy.IsDropping = true`；落地后 `BasicEnemy.FinishDropIn()` 原地就位。参数在 `GameController.dropIn`（`DropInSettings`，`enabled` 关掉恢复旧的飞入）。遍历全部敌人的代码（`FindObjectsByType<BasicEnemy>` 会找到禁用的脚本）要跳过 `IsDropping`。分裂出的小墨渍 / Layered 分身仍用 `SetPosition` 弹开，不降落。
 - 敌人在 `OnEnable/OnDisable` 向 `TargetService` 注册；被击杀时发 `CombatEvents.OnEnemyKilled`（飞出范围和清场不发）。
 - 阵营：`BasicEnemy.Faction`（`Enemy` / `Ally`）。倒戈由 `EnemyFaction.Flip(enemy, duration)` 挂组件实现（染红、到时恢复）；子弹和碰撞是否伤玩家统一问 `CombatRules`（`IsFriendlyToPlayer`、`IgnoreHitOn`、`BulletBonusVsEnemy`、`BulletPierce`、`AllyBulletsHome`）。
 - 预制体：`Assets/Prefabs/Enemy/` 下有 BallShooter、Prism、SpreadShooter、LaserShooter、Eraser、InkShield、Dog（以及测试用的 TestShooter）。
@@ -282,6 +282,7 @@
 | T34 | `task/loadout-menu-only` | 局内只选笔：去掉 Tool / Hull 槽；技能用菜单的，UFO 飞机自带受击判定 ×0.6（菜单面板有说明）；结算"笔 / 技能 / 飞机" | 第 45 节，自动 S45_LoadoutPenOnly |
 | T35 | `task/spicy-strip-pen` | 新笔辣条：不反弹，画圈圈住的敌人不受伤、倒戈；删 Graffiti Turn，倒戈模组改要辣条；Red Ink 改名加辣 | 第 46 节，自动 S46_SpicyStrip |
 | T36 | `task/code-review-sweep-6` | 检查 T33–T35，修 1 处：调试面板移除模组时笔退回铅笔（F5 切的辣条丢失）。新增设计点 94–95 | PLAYTEST "第 6 次试玩脚本" |
+| T37 | `task/spawn-margin` | 敌人出生点离可玩区域边缘至少 1.2（`DropInSettings.spawnEdgeMargin`），刷怪 / Boss 召唤 / 调试随机落点都走它；Batch3 敌人和图钉怪游走边距 0.4 / 0.3 → 0.8 | 第 47 节，自动 S47_SpawnMargin |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 

@@ -440,7 +440,7 @@ public class DebugPanel : MonoBehaviour
         Vector2 land;
         if (at.HasValue)
         {
-            Rect r = EnemyDropIn.PlayArea();
+            Rect r = EnemyDropIn.PlayArea(); // 点哪生成哪：尊重点击位置，只夹到可玩区域（随机落点才走出生区域留边）
             land = new Vector2(Mathf.Clamp(at.Value.x, r.xMin, r.xMax), Mathf.Clamp(at.Value.y, r.yMin, r.yMax));
         }
         else land = EnemyDropIn.PickLanding(null);

@@ -264,7 +264,7 @@ public class GameController : MonoBehaviour
             tmp = Instantiate(enemyList[index], birth.position, birth.rotation);
             Enemy enemy = tmp.GetComponent<Enemy>();
             if (enemy != null)
-                enemy.SetPosition(new Vector3(endRange[0].x + (endRange[1].x-endRange[0].x) * Random.value, endRange[0].y + (endRange[1].y - endRange[0].y) * Random.value, 0));
+                enemy.SetPosition(EnemyDropIn.PickLanding(null)); // T37：出生区域留边（EnemyDropIn.SpawnArea）
         }
         if (tmp != null) aliveEnemies.Add(tmp);
     }
