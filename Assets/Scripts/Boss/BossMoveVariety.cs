@@ -43,7 +43,7 @@ public class BossMoveSwitcher
             Switches++;
             return true;
         }
-        if (timeLeft < 0f) timeLeft = Duration(cfg); // 第一次：从原来的方式开始计时
+        if (timeLeft < 0f || timeLeft > Mathf.Max(0.5f, cfg.maxDuration)) timeLeft = Duration(cfg); // 第一次计时；运行中把 maxDuration 调小也立刻生效
         timeLeft -= dt;
         if (timeLeft > 0f) return false;
         timeLeft = Duration(cfg);
@@ -51,6 +51,16 @@ public class BossMoveSwitcher
         if (next == Mode) return false;
         Mode = next;
         Switches++;
+        return true;
+    }
+
+    /// <summary>直接切到某种方式（例如当前方式在新阶段不能用了），重新计时。和当前相同时什么都不做，返回 false。</summary>
+    public bool SetMode(BossMoveVariety cfg, int mode)
+    {
+        if (mode == Mode) return false;
+        Mode = mode;
+        Switches++;
+        if (cfg != null) timeLeft = Duration(cfg);
         return true;
     }
 

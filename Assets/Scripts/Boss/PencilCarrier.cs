@@ -637,6 +637,7 @@ public class PencilCarrier : PageBoss
         turnToY = Mathf.Lerp(area.yMin, area.yMax, phaseTwoHeight);
         shakeTimer = phaseShakeTime;
         fanRemaining = 0;
+        if (MoveMode == (int)MoveStyle.Dip) ForceMoveMode((int)MoveStyle.Patrol); // 第二阶段不下压（T39）
     }
 
     void UpdateTurn(float dt)
