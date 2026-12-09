@@ -1007,6 +1007,7 @@ public static class AcceptanceScenarios
         // ③ 正常刷怪：记下每只敌人降落时的位置
         HashSet<int> seen = new HashSet<int>();
         int bad = 0;
+        gc.SpawnIntervalMultiplier = 0.15f; // 刷快一点，25 秒内看足够多的出生点
         gc.SpawningEnabled = true;
         float until = Time.time + 25f;
         float realEnd = Time.realtimeSinceStartup + 40f;
@@ -1014,12 +1015,19 @@ public static class AcceptanceScenarios
         {
             foreach (BasicEnemy e in SmokeScenarios.Enemies())
             {
-                if (e == null || !e.IsDropping || !seen.Add(e.GetInstanceID())) continue;
+                if (e == null) continue;
+                if (!e.IsDropping)
+                {
+                    if (seen.Contains(e.GetInstanceID())) UnityEngine.Object.Destroy(e.gameObject); // 看过的落地就移除，免得场上敌人上限挡住刷怪
+                    continue;
+                }
+                if (!seen.Add(e.GetInstanceID())) continue;
                 float d = EdgeDistance(raw, e.transform.position);
                 if (d < margin) { bad++; Fail("§47 " + e.name + " spawned " + d.ToString("0.00") + " from the edge at " + (Vector2)e.transform.position); }
             }
             yield return null;
         }
+        gc.SpawnIntervalMultiplier = 1f;
         Check(seen.Count >= 5, "§47 only " + seen.Count + " enemies spawned in 25s");
         Note("SpawnMargin: " + seen.Count + " spawns checked, worst random " + worst.ToString("0.00") + ", bad " + bad);
     }
