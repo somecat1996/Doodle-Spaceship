@@ -103,8 +103,10 @@ public class RunManager : MonoBehaviour
     [Header("兜底奖励卡（模组池耗尽时补满三选一）")]
     public FallbackCardTuning fallbackCards = new FallbackCardTuning();
 
-    [Header("装备槽（第 1/2/3 次升级依次选 Pen / Tool / Hull）")]
+    [Header("装备槽（T34 起只剩 Pen：第 1 次升级选笔；技能和飞机在主菜单选）")]
     public LoadoutTuning loadout = new LoadoutTuning();
+    [Tooltip("局外飞机自带的特点（T34：UFO 受击判定缩小）")]
+    public ShipTraitTuning shipTraits = new ShipTraitTuning();
 
     [Header("超级模组（第三批）")]
     [Tooltip("升到这些等级时，这次升级改为从超级模组里三选一")]
@@ -178,6 +180,8 @@ public class RunManager : MonoBehaviour
     float skillSearchTimer;
     Transform hitboxAppliedTo;      // 已按 hitboxScale 缩放过碰撞体的飞船
     float hitboxApplied = 1f;       // 已应用的缩放
+    /// <summary>已经应用到当前飞船受击碰撞体上的缩放（测试用，T34）。</summary>
+    public float HitboxApplied { get { return hitboxApplied; } }
     /// <summary>当前这组卡片属于哪个装备槽（null = 普通模组）。</summary>
     public LoadoutSlot? CurrentSlot { get; private set; }
 
@@ -194,6 +198,7 @@ public class RunManager : MonoBehaviour
     {
         Instance = this;
         Stats = new RunStats();
+        ApplyShipTraits(Stats);
         Level = Mathf.Max(1, startLevel);
         rng = new System.Random(System.Environment.TickCount);
 
@@ -398,7 +403,7 @@ public class RunManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 下一组卡片：装备槽还没选完时给当前槽的候选（没有候选的槽跳过，例如没有解锁任何技能时跳过 Tool），
+    /// 下一组卡片：装备槽（T34 起只有 Pen）还没选完时给当前槽的候选（没有候选的槽跳过），
     /// 否则抽普通模组。slot 为 null 表示普通模组。
     /// </summary>
     List<RunMod> NextChoices(out LoadoutSlot? slot)
@@ -419,7 +424,7 @@ public class RunManager : MonoBehaviour
         while (loadout.enabled && Stats.loadoutStep < RunLoadout.Order.Length)
         {
             LoadoutSlot s = RunLoadout.Order[Stats.loadoutStep];
-            List<RunMod> options = RunLoadout.Options(s, loadout, s == LoadoutSlot.Tool ? UnlockedTools() : null);
+            List<RunMod> options = RunLoadout.Options(s, loadout);
             if (options.Count > 0)
             {
                 slot = s;
@@ -431,22 +436,6 @@ public class RunManager : MonoBehaviour
         List<RunMod> mods = RunModLibrary.Draw(Stats, Mathf.Max(1, choicesPerLevel), rng);
         RunFallbackCards.FillUp(mods, Mathf.Max(1, choicesPerLevel), fallbackCards);
         return mods;
-    }
-
-    /// <summary>Tool 槽的候选：存档里已解锁、且场景的 SkillManager 里配置了的技能。</summary>
-    List<string> UnlockedTools()
-    {
-        List<string> list = new List<string>();
-        SkillManager sm = FindSkillManager();
-        SaveData data = SaveSystem.Data;
-        if (data == null || data.skills == null) return list;
-        foreach (SkillSave sk in data.skills)
-        {
-            if (sk == null || !sk.unlocked || string.IsNullOrEmpty(sk.name) || list.Contains(sk.name)) continue;
-            if (sm != null && !sm.HasSkill(sk.name)) continue;
-            list.Add(sk.name);
-        }
-        return list;
     }
 
     SkillManager FindSkillManager()
@@ -579,6 +568,7 @@ public class RunManager : MonoBehaviour
         s.pendingHeal = 0;
         s.pendingSuperPicks = old.pendingSuperPicks;
         s.loadoutStep = old.loadoutStep;
+        ApplyShipTraits(s); // 飞机自带的特点不是模组，重放时补上（T34）
         Stats = s;
         ApplyInkStats();
         ApplyHealth();
@@ -592,7 +582,7 @@ public class RunManager : MonoBehaviour
         return null;
     }
 
-    /// <summary>调试面板列出的全部模组：普通、超级、笔、文具、机身。</summary>
+    /// <summary>调试面板列出的全部模组：普通、超级、笔。</summary>
     public List<RunMod> DebugAllMods()
     {
         List<RunMod> list = new List<RunMod>();
@@ -600,9 +590,7 @@ public class RunManager : MonoBehaviour
         list.AddRange(RunSuperMods.All);
         LoadoutTuning t = new LoadoutTuning();
         t.offerPencil = true;
-        list.AddRange(RunLoadout.Options(LoadoutSlot.Pen, t, null));
-        list.AddRange(RunLoadout.Options(LoadoutSlot.Tool, t, new[] { "Bait", "Shield", "Invensible" }));
-        list.AddRange(RunLoadout.Options(LoadoutSlot.Hull, loadout, null));
+        list.AddRange(RunLoadout.Options(LoadoutSlot.Pen, t));
         return list;
     }
 
@@ -839,7 +827,18 @@ public class RunManager : MonoBehaviour
 
     // ---------------- 装备槽 ----------------
 
-    /// <summary>把装备槽的选择应用到各系统：Tool 覆盖技能，Hull 的碰撞体缩放。每帧检查，飞船或技能管理器晚出现时也能补上。</summary>
+    /// <summary>
+    /// 开局写入局外飞机带来的本局数值（T34）：hullTrait = 当前飞机名，hitboxScale = 这架飞机的受击碰撞体缩放（UFO 0.6）。
+    /// </summary>
+    void ApplyShipTraits(RunStats s)
+    {
+        SaveData data = SaveSystem.Data;
+        string ship = data != null ? data.activeShip : null;
+        s.hullTrait = string.IsNullOrEmpty(ship) ? null : ship;
+        s.hitboxScale = shipTraits != null ? Mathf.Max(0.05f, shipTraits.HitboxScaleFor(ship)) : 1f;
+    }
+
+    /// <summary>把本局数值应用到飞船：受击碰撞体缩放（UFO）。每帧检查，飞船或技能管理器晚出现时也能补上。</summary>
     void ApplyLoadout()
     {
         if (skillManager == null)
@@ -851,12 +850,10 @@ public class RunManager : MonoBehaviour
                 FindSkillManager();
             }
         }
-        if (!string.IsNullOrEmpty(Stats.toolSkill) && skillManager != null && skillManager.ActiveSkillName != Stats.toolSkill)
-            skillManager.SwitchSkill(Stats.toolSkill);
         ApplyHitbox();
     }
 
-    /// <summary>UFO Mode：按 RunStats.hitboxScale 缩放飞船的受击碰撞体（挂 PlayerCollider 的物体上的 Collider2D）。</summary>
+    /// <summary>UFO：按 RunStats.hitboxScale 缩放飞船的受击碰撞体（挂 PlayerCollider 的物体上的 Collider2D）。</summary>
     void ApplyHitbox()
     {
         if (player == null) return;
@@ -898,24 +895,21 @@ public class RunManager : MonoBehaviour
         }
     }
 
-    /// <summary>本局装备槽的选择，例如 "PEN: Highlighter   TOOL: Tape Shield   HULL: UFO Mode"。</summary>
+    /// <summary>本局的笔 / 技能 / 飞机，例如 "PEN: Highlighter   SKILL: Tape Shield   SHIP: UFO"（T34：技能、飞机来自主菜单）。</summary>
     public string LoadoutText()
     {
         // 每帧被 HUD 调用：内容没变时返回缓存，避免每帧拼字符串
         string activeSkill = skillManager != null ? skillManager.ActiveSkillName : null;
-        if (loadoutCache != null && cachedPen == Stats.pen && cachedTool == Stats.toolSkill && cachedHull == Stats.hullTrait && cachedActiveSkill == activeSkill)
+        if (loadoutCache != null && cachedPen == Stats.pen && cachedHull == Stats.hullTrait && cachedActiveSkill == activeSkill)
             return loadoutCache;
         cachedPen = Stats.pen;
-        cachedTool = Stats.toolSkill;
         cachedHull = Stats.hullTrait;
         cachedActiveSkill = activeSkill;
-        string tool = !string.IsNullOrEmpty(Stats.toolSkill) ? RunLoadout.ToolLabel(Stats.toolSkill)
-                    : (skillManager != null && !string.IsNullOrEmpty(skillManager.ActiveSkillName) ? RunLoadout.ToolLabel(skillManager.ActiveSkillName) : Loc.Get("run.none"));
-        loadoutCache = Loc.Format("run.loadout", RunLoadout.PenLabel(Stats.pen), tool, RunLoadout.HullLabel(Stats.hullTrait));
+        loadoutCache = Loc.Format("run.loadout", RunLoadout.PenLabel(Stats.pen), RunLoadout.SkillLabel(activeSkill), RunLoadout.ShipLabel(Stats.hullTrait));
         return loadoutCache;
     }
 
-    string loadoutCache, cachedTool, cachedHull, cachedActiveSkill;
+    string loadoutCache, cachedHull, cachedActiveSkill;
     PenType cachedPen;
 
     // ---------------- 结算 ----------------

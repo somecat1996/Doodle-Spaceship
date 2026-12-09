@@ -42,13 +42,12 @@ public class RunStats
     public bool allyBulletsHome = false;   // 策反敌人的子弹追踪敌人（Red Ink）
     public float allyXpMult = 1f;          // 策反中的敌人死亡时的铅笔屑（经验）倍率（Yearbook）
 
-    // ---- 装备槽（Pen / Tool / Hull，只影响本局） ----
+    // ---- 装备槽（T34 起局内只选 Pen；技能、飞机在主菜单选） ----
     public PenType pen = PenType.Pencil;   // 当前的笔（InkSystem 读取；F5 循环切换）
     public bool penChosen = false;         // 是否已在 Pen 槽选过笔
-    public string toolSkill = null;        // 局内选中的文具（技能名，覆盖菜单选的技能）；null = 没选
-    public string hullTrait = null;        // 飞船特性 id（RunLoadout.HullXxx）；null = 没选
+    public string hullTrait = null;        // 本局的飞机（开局写成存档 activeShip，例如 "UFO"；T34 前是局内机身特性 id）
     public int loadoutStep = 0;            // 已完成（或跳过）的槽位数，见 RunLoadout.Order
-    public float hitboxScale = 1f;         // 飞船受击碰撞体缩放（UFO Mode）
+    public float hitboxScale = 1f;         // 飞船受击碰撞体缩放（开局按飞机写入：UFO = RunManager.shipTraits.ufoHitboxScale）
 
     // ---- 第三批：主题模组（和老师巡视联动，见 Run/Batch3/ThemeMods.cs） ----
     public bool actNatural = false;        // 注视期间没被抓：周围的敌方子弹减速（Act Natural）

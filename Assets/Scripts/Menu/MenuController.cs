@@ -52,6 +52,10 @@ public class MenuController : MonoBehaviour
         upgradeShop = GetComponent<ShipUpgradeShop>();
         if (upgradeShop == null) upgradeShop = gameObject.AddComponent<ShipUpgradeShop>();
         upgradeShop.Build(shipsPanel, this);
+        // 飞机自带特点的说明（T34：UFO「受击判定更小」），代码生成在属性行下面
+        ShipTraitNote traitNote = GetComponent<ShipTraitNote>();
+        if (traitNote == null) traitNote = gameObject.AddComponent<ShipTraitNote>();
+        traitNote.Build(shipsPanel);
 
         // 语言切换按钮（代码生成在菜单右上角，点了立即切换并重新加载菜单）
         LanguageToggle.Create(wallet != null ? wallet.canvas : null);

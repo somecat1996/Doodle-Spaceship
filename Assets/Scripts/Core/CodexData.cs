@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// 涂鸦图鉴的数据（T14）：条目目录、解锁和统计（存档 SaveData.codex）、条目图片。
 /// - 敌人：普通敌人按预制体名（InkBlotSmall 算 InkBlot），Boss 按 "Boss:类型名"。遇到（生成）就解锁，记累计击杀和倒戈次数。
-/// - 模组 / 笔 / 文具 / 机身：按 RunMod.id，拿到（选卡、课间给的）就解锁。铅笔是默认笔，一开始就解锁。
+/// - 模组 / 笔：按 RunMod.id，拿到（选卡、课间给的）就解锁。铅笔是默认笔，一开始就解锁。
 /// - 图片：战斗里第一次遇到某种敌人时，把它身上最大的那张精灵存成 PNG（persistentDataPath/codex/），菜单里读出来显示，
 ///   这样预制体敌人（菜单场景里没有它们的资源引用）也能显示真实的样子；还没存过时显示占位涂鸦。
 /// </summary>
@@ -68,9 +68,8 @@ public static class CodexData
             case Category.Gear:
                 LoadoutTuning t = new LoadoutTuning();
                 t.offerPencil = true;
-                foreach (RunMod m in RunLoadout.Options(LoadoutSlot.Pen, t, null)) list.Add(new Entry { category = c, key = m.id, mod = m });
-                foreach (RunMod m in RunLoadout.Options(LoadoutSlot.Tool, t, new[] { "Bait", "Shield", "Invensible" })) list.Add(new Entry { category = c, key = m.id, mod = m });
-                foreach (RunMod m in RunLoadout.Options(LoadoutSlot.Hull, t, null)) list.Add(new Entry { category = c, key = m.id, mod = m });
+                // T34：只列笔（旧存档里的 tool_ / hull_ 键留着不读）
+                foreach (RunMod m in RunLoadout.Options(LoadoutSlot.Pen, t)) list.Add(new Entry { category = c, key = m.id, mod = m });
                 break;
         }
         return list;

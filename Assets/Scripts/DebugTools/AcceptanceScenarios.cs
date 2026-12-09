@@ -766,6 +766,69 @@ public static class AcceptanceScenarios
         Check(b.IsAway, "§44 " + what + ": IsAway false while Away");
     }
 
+    // ================= §45 局内只选笔（T34） =================
+
+    /// <summary>
+    /// §45：开局连升 3 级：第 1 次是笔卡（PEN），第 2、3 次是普通模组（或兜底卡），全程没有 TOOL / HULL 卡；
+    /// 技能 = 存档 activeSkill（局内不再覆盖）；activeShip = UFO 时受击碰撞体缩放 0.6，Rocket 时 1。
+    /// </summary>
+    public static IEnumerator LoadoutPenOnly()
+    {
+        SmokeScenarios.ResetFlags();
+        SmokeScenarios.autoPick = false;
+        SaveData data = SaveSystem.Data;
+        ShipSave ufo = data.GetShip(RunLoadout.ShipUfo);
+        SkillSave shield = data.GetSkill("Shield");
+        if (ufo == null || shield == null) { Fail("§45 save has no UFO / Shield"); yield break; }
+        ufo.unlocked = true;
+        shield.unlocked = true;
+        SaveSystem.SelectShip(RunLoadout.ShipUfo);
+        SaveSystem.SelectSkill("Shield");
+        yield return SmokeScenarios.Load("Main");
+        RunManager rm = RunManager.Instance;
+        if (rm == null) { Fail("§45 no RunManager"); yield break; }
+        SkillManager sm = UnityEngine.Object.FindAnyObjectByType<SkillManager>();
+        float want = rm.shipTraits.ufoHitboxScale;
+        Check(rm.Stats.hullTrait == RunLoadout.ShipUfo, "§45 hullTrait should be the menu ship UFO, got " + rm.Stats.hullTrait);
+        Check(Mathf.Abs(rm.Stats.hitboxScale - want) < 1e-3f && Mathf.Abs(want - 0.6f) < 1e-3f, "§45 UFO hitboxScale " + rm.Stats.hitboxScale + " (tuning " + want + ")");
+        yield return Wait(0f, () => Mathf.Abs(rm.HitboxApplied - want) < 1e-3f, 10f, "§45 UFO hitbox applied to the collider");
+
+        for (int i = 0; i < 3; i++)
+        {
+            rm.DebugGainLevel();
+            yield return Wait(0f, () => rm.IsChoosing, 10f, "§45 level up " + (i + 1) + " opens cards");
+            RunUI ui = UnityEngine.Object.FindAnyObjectByType<RunUI>();
+            IList<RunMod> cards = ui != null ? ui.CurrentChoices : null;
+            if (cards == null || cards.Count == 0) { Fail("§45 no cards on level up " + (i + 1)); yield break; }
+            string ids = "";
+            foreach (RunMod m in cards)
+            {
+                ids += m.id + " ";
+                Check(!m.id.StartsWith("tool_") && !m.id.StartsWith("hull_") && m.slotLabel != "TOOL" && m.slotLabel != "HULL", "§45 TOOL / HULL card " + m.id + " on level up " + (i + 1));
+                if (i == 0) Check(m.slotLabel == "PEN" && m.id.StartsWith("pen_"), "§45 first level up has a non-pen card " + m.id);
+                else Check(m.slotLabel != "PEN", "§45 pen card again on level up " + (i + 1) + ": " + m.id);
+            }
+            Check(i == 0 ? rm.CurrentSlot == LoadoutSlot.Pen : !rm.CurrentSlot.HasValue, "§45 level up " + (i + 1) + " slot " + rm.CurrentSlot);
+            Note("level up " + (i + 1) + ": " + ids);
+            ui.PickIndex(0);
+            yield return Wait(0f, () => !rm.IsChoosing, 10f, "§45 card " + (i + 1) + " picked");
+            yield return SmokeScenarios.WaitReal(0.1f);
+        }
+        Check(rm.Stats.penChosen && rm.Stats.pen != PenType.Pencil, "§45 the first pick did not set the pen (" + rm.Stats.pen + ")");
+        Check(sm != null && sm.ActiveSkillName == "Shield", "§45 skill should stay the menu skill Shield, got " + (sm != null ? sm.ActiveSkillName : "no SkillManager"));
+        Check(rm.LoadoutText().Contains(RunLoadout.ShipLabel(RunLoadout.ShipUfo)), "§45 loadout text has no ship: " + rm.LoadoutText());
+
+        // Rocket：不缩放
+        SaveSystem.SelectShip("Rocket");
+        yield return SmokeScenarios.Load("Main");
+        rm = RunManager.Instance;
+        Check(rm != null && rm.Stats.hullTrait == "Rocket" && Mathf.Abs(rm.Stats.hitboxScale - 1f) < 1e-4f, "§45 Rocket: hullTrait " + (rm != null ? rm.Stats.hullTrait + " scale " + rm.Stats.hitboxScale : "-"));
+        yield return Wait(0.5f);
+        Check(rm != null && Mathf.Abs(rm.HitboxApplied - 1f) < 1e-4f, "§45 Rocket hitbox applied " + (rm != null ? rm.HitboxApplied : 0f));
+        SmokeScenarios.autoPick = true;
+        Note("LoadoutPenOnly done");
+    }
+
     // ================= T30 第 4 页敌人 =================
 
     /// <summary>T30：开关默认关，各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>

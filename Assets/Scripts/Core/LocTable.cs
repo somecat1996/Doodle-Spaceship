@@ -61,7 +61,7 @@ public static class LocTable
         A("codex.title", "涂鸦图鉴", "Doodle Book");
         A("codex.tab.enemies", "敌人", "Enemies");
         A("codex.tab.mods", "模组", "Mods");
-        A("codex.tab.gear", "笔 / 文具 / 机身", "Pens / Tools / Hulls");
+        A("codex.tab.gear", "笔", "Pens");
         A("codex.close", "合上", "CLOSE");
         A("codex.count", "已发现 {0} / {1}", "Found {0} / {1}");
         A("codex.stats", "累计击杀：{0}\n累计倒戈：{1}", "Total kills: {0}\nTimes turned: {1}");
@@ -166,16 +166,12 @@ public static class LocTable
         A("run.pick_one", "挑一张便利贴", "Pick one sticky note");
         A("run.more", "{0}  （还有 {1} 次）", "{0}  (+{1} more)");
         A("run.super_subtitle", "超级模组！挑一张粉色便利贴", "SUPER MOD! Pick one pink note");
-        A("run.loadout", "笔：{0}   文具：{1}   机身：{2}", "PEN: {0}   TOOL: {1}   HULL: {2}");
+        A("run.loadout", "笔：{0}   技能：{1}   飞机：{2}", "PEN: {0}   SKILL: {1}   SHIP: {2}");
         A("run.none", "无", "none");
         A("run.summary", "等级 {0}   {1}\n模组：{2}", "LEVEL {0}   {1}\nMODS: {2}");
         A("slot.pen", "笔", "PEN");
-        A("slot.tool", "文具", "TOOL");
-        A("slot.hull", "机身", "HULL");
         A("slot.super", "超级", "SUPER");
         A("slot.sub.pen", "选一支笔", "Pick your pen");
-        A("slot.sub.tool", "选一件文具（右键使用）", "Pick your tool (right click)");
-        A("slot.sub.hull", "给这局的飞船挑个特性", "Pick a hull trait for this run");
 
         A("tag.ink", "墨水", "INK");
         A("tag.reflect", "反弹", "REFLECT");
@@ -186,9 +182,7 @@ public static class LocTable
         A("tag.bullet", "子弹", "BULLET");
         A("tag.teacher", "老师", "TEACHER");
         A("tag.super", "超级", "SUPER");
-        A("tag.tool", "文具", "TOOL");
         A("tag.pen", "笔", "PEN");
-        A("tag.hull", "机身", "HULL");
         A("tag.bonus", "奖励", "BONUS");
 
         // ---- 第一批模组 ----
@@ -227,15 +221,14 @@ public static class LocTable
         Mod("pen_fountain", "钢笔", "不反弹。碰到墨线的敌人受 1 点伤害。", "Fountain Pen", "No bounce. Enemies touching the ink take 1 damage.");
         Mod("pen_highlighter", "荧光笔", "子弹沿着线滑到一端再飞出去。", "Highlighter", "Bullets slide along the line and fly out its end.");
         Mod("pen_correctiontape", "修正带", "白墙：挡住敌人和子弹。留得更久，更费墨。", "Correction Tape", "Wall: stops enemies and bullets. Lasts longer, costs more ink.");
-        // ---- 装备槽：文具（技能） ----
-        Mod("tool_Bait", "纸团", "扔出一个诱饵，子弹和敌人都追着它跑。", "Paper Ball", "Throw a bait. Bullets and enemies chase it.");
-        Mod("tool_Shield", "胶带护盾", "获得护盾。", "Tape Shield", "Gain shield points.");
-        Mod("tool_Invensible", "修正液", "短时间内无敌。", "Correction Fluid", "Become invincible for a short time.");
-        A("tool.generic_desc", "右键使用这个技能。", "Use this skill with right click.");
-        // ---- 装备槽：机身（描述带参数） ----
-        Mod("hull_paper_plane", "纸飞机", "墨水 {0}，生命上限 {1}。", "Paper Plane", "{0} ink, {1} max HP.");
-        Mod("hull_ufo_mode", "UFO 模式", "能被打中的范围变小（{0}）。", "UFO Mode", "Smaller hitbox ({0}).");
-        Mod("hull_pencil_tank", "铅笔坦克", "生命上限 {0}，墨水 {1}。", "Pencil Tank", "{0} max HP, {1} ink.");
+        // ---- 菜单技能 / 飞机的显示名（T34：结算和 HUD 的"笔 / 技能 / 飞机"一行；原局内文具 / 机身卡已删除） ----
+        A("skill.Bait.name", "纸团", "Paper Ball");
+        A("skill.Shield.name", "胶带护盾", "Tape Shield");
+        A("skill.Invensible.name", "修正液", "Correction Fluid");
+        A("ship.Rocket.name", "火箭", "Rocket");
+        A("ship.Plane.name", "飞机", "Plane");
+        A("ship.UFO.name", "UFO", "UFO");
+        A("ship.ufo.trait", "受击判定更小", "Smaller hitbox");
         // ---- 兜底奖励卡（T6，描述带参数） ----
         Mod("fallback_heal", "课间零食", "回复 {0} 点生命。", "Snack Break", "Restore {0} health.");
         Mod("fallback_coins", "午饭钱", "+{0} 金币。", "Lunch Money", "+{0} coins.");

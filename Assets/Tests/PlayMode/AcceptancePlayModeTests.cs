@@ -93,4 +93,5 @@ public class AcceptancePlayModeTests
     [UnityTest, Timeout(300000)] public IEnumerator T30_Page4EnemySwitch() { return Run("Page4EnemySwitch"); }
     [UnityTest, Timeout(300000)] public IEnumerator T30_Page4EnemyFight() { return Run("Page4EnemyFight"); }
     [UnityTest, Timeout(300000)] public IEnumerator S44_SelfHitStun() { return Run("SelfHitStun"); }
+    [UnityTest, Timeout(300000)] public IEnumerator S45_LoadoutPenOnly() { return Run("LoadoutPenOnly"); }
 }

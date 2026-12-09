@@ -52,7 +52,8 @@ public class DebugPanel : MonoBehaviour
     // Mods
     string modSearch = "";
     int modFilter; // 0 全部 1 普通 2 超级 3 装备
-    static readonly string[] ModFilters = { "All", "Normal", "Super", "Loadout" };
+    static readonly string[] ModFilters = { "All", "Normal", "Super", "Pens" };
+    SkillManager skillCache; // Mods 页状态行显示当前技能（T34）
     List<RunMod> modCache;
 
     // Enemies
@@ -331,7 +332,10 @@ public class DebugPanel : MonoBehaviour
         GUILayout.EndHorizontal();
 
         RunStats s = rm.Stats;
-        GUILayout.Label("Pen: " + s.pen + "   Tool: " + (s.toolSkill ?? "-") + "   Hull: " + (s.hullTrait ?? "-"));
+        if (skillCache == null) skillCache = FindAnyObjectByType<SkillManager>();
+        SkillManager sm = skillCache;
+        GUILayout.Label("Pen: " + s.pen + "   Skill: " + (sm != null && !string.IsNullOrEmpty(sm.ActiveSkillName) ? sm.ActiveSkillName : "-") +
+                        "   Ship: " + (s.hullTrait ?? "-") + (s.hitboxScale != 1f ? " (hitbox x" + s.hitboxScale.ToString("0.##") + ")" : ""));
 
         string q = (modSearch ?? "").Trim().ToLowerInvariant();
         int superStart = RunModLibrary.All.Count;

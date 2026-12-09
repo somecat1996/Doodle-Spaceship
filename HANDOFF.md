@@ -65,7 +65,7 @@
 - `Loc`：`Get(key[, fallback])`、`Format(key, args)`、`FormatOr`、`En(key)`（英文，日志用）、`BossName(boss)`（`boss.<类型名>`）、`Language` / `IsChinese` / `SetLanguage` / `ToggleLanguage`、事件 `LanguageChanged`。查找顺序：当前语言 → 英文 → fallback → key（并警告一次）。
 - `LocTable`：`A(key, 中文, 英文)` 普通文字；`S(英文原文, key, 中文)` 场景里写死的文字；`Mod(id, 中文名, 中文描述, 英文名, 英文描述)` 生成 `mod.<id>.name/.desc`。
 - 语言存在 `SaveData.language`（"zh-CN" / "en"，旧存档 → 中文）。菜单右上角的 `LanguageToggle`（`MenuController` 生成）点一下切换并重新加载菜单，立即生效；战斗中没有切换入口。
-- `RunMod.displayName` / `description` 是按 id 查表的属性，数字参数放 `descArgs`；`EnglishName` 给日志用。`RunLoadout.PenLabel/ToolLabel/HullLabel` 是界面名，`PenName/ToolName/HullName` 是英文名。
+- `RunMod.displayName` / `description` 是按 id 查表的属性，数字参数放 `descArgs`；`EnglishName` 给日志用。`RunLoadout.PenLabel` / `SkillLabel`（`skill.<技能名>.name`）/ `ShipLabel`（`ship.<飞机名>.name`）是界面名，`PenName` / `SkillName` 是英文名（T34 删掉了 Tool / Hull 的卡片和名字）。
 
 ### 墨线 `Assets/Scripts/Ink/`
 - `InkSystem`：单例 `InkSystem.Instance`，进入场景时用 `[RuntimeInitializeOnLoadMethod]` 自动创建（场景里已有就不重复创建）。
@@ -129,9 +129,10 @@
   - 模组：Overtime 拖堂（时长 +2）、Study Group 学习小组（上限 +1）、Leaky Pen 漏墨钢笔（爆开伤害 +1、半径 ×1.25，`RunStats.allyBurstDamageBonus` / `allyBurstRadiusMult`），都要 Graffiti Turn，各 2 层。
 - **超级模组**（`Run/Batch3/RunSuperMods.cs` + `SuperModRunner.cs`）：升到 `RunManager.superModLevels`（默认 10/20/30）级时那次升级改为粉色便利贴三选一（`RunStats.pendingSuperPicks`，**F6** 直接给一次）；每个只能选一次。Doodle Master（子弹 1 秒后变友方，`BasicBullet.TurnFriendly`；刷怪间隔走 `GameController.ModSpawnIntervalMultiplier`）、One-Stroke Art（画圈留下 `LoopZone` 倒戈区）、Ruler & Compass（`InkStroke.Straighten`，直线反弹伤害翻倍）、Carbon Copy（`CarbonCopyClone` 镜像分身 + 镜像墨线；子弹用 `TargetService.GetAimTarget(from, seed)` 在玩家和分身间二选一）、Passed Note Network（前置 Passing Notes，在 ThemeMods 里）。
   - 子弹新钩子：`BasicBullet.CopyActive(list)`（激活子弹登记表，代替 FindObjectsByType）、`Age`、`AimSeed`、`Slow(factor, duration)`、`TurnFriendly(homing, tint)`；`InkSystem.CurrentStroke`；`HealthManager.Shield`。
-- 结算面板显示 "LEVEL n   PEN/TOOL/HULL" 和 "MODS: ..."；Restart 后清空。
-- **装备槽**（`RunLoadout.cs`，task/loadout-pens）：第 1/2/3 次升级依次选 Pen / Tool / Hull（`RunStats.loadoutStep`；没有可选项的槽跳过，例如没解锁技能时跳过 Tool），之后才抽普通模组。卡片复用 `RunMod`，带 `slotLabel`，不在 `RunModLibrary` 里。数值在 `RunManager.loadout`（`LoadoutTuning`）。
-  - Pen → `RunStats.pen`；Tool → `RunStats.toolSkill`，由 `SkillManager.SwitchSkill` 覆盖菜单技能；Hull → `RunStats.hullTrait`（Paper Plane / UFO Mode 缩放受击碰撞体 `hitboxScale` / Pencil Tank）。
+- 结算面板显示 "LEVEL n   PEN / SKILL / SHIP"（`run.loadout`：笔、菜单技能、菜单飞机，T34）和 "MODS: ..."；Restart 后清空。
+- **装备槽**（`RunLoadout.cs`，task/loadout-pens；**T34 起局内只剩 Pen**）：第 1 次升级选笔（`RunStats.loadoutStep`，`RunLoadout.Order` = { Pen }），之后抽普通模组。卡片复用 `RunMod`，带 `slotLabel`（"PEN"），不在 `RunModLibrary` 里。数值在 `RunManager.loadout`（`LoadoutTuning`）。
+  - Pen → `RunStats.pen`。**技能和飞机只在主菜单选**：技能 = 存档 `activeSkill`（局内不再覆盖，`RunStats.toolSkill` 已删除）；`RunStats.hullTrait` 开局写成存档 `activeShip`（飞机名）。
+  - 飞机自带的特点在 `RunManager.shipTraits`（`ShipTraitTuning`）：UFO 开局 `RunStats.hitboxScale` = `ufoHitboxScale`（0.6），`RunManager.ApplyHitbox` 缩放受击碰撞体（`HitboxApplied` 是已应用的值）。菜单 UFO 属性面板下多一行「受击判定更小」（`Menu/ShipTraitNote.cs`，`RunLoadout.ShipTraitText`，代码生成）。旧的 Paper Plane / Pencil Tank 已删除；图鉴旧存档里的 `tool_` / `hull_` 键留着不读。
   - RunMod 前置条件"需要某支笔"：在 prerequisites 里写 `RunModLibrary.PenReq(PenType.Highlighter)`（即 `"pen:highlighter"`，`RunStats.Has` 按当前笔判断）。
 
 ### 老师巡视 `Assets/Scripts/Classroom/`
@@ -164,7 +165,7 @@
 - `ShipSaveData`：墨水上限和墨水恢复的等级。
 
 ### 每局记录与调参 `Assets/Scripts/Debug/`
-- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔、文具和飞船特性：一局结束时从 `RunManager.Stats`（`pen`、`penChosen`、`toolSkill`、`hullTrait`）读取，记到 `pen` / `tool` / `hullTrait` 字段，CSV 里各占一列。倒戈统计（T10）：`alliesTurned`、`killsByAlly`、`allyKillsByType`、`allyDamageToEnemies` / `allyDamageToBoss`、`allyBursts` / `allyBurstHits`。
+- `RunLogger`（Main 场景自动创建 `[RunLog]` 物体）：只订阅事件、轮询只读状态，不改玩法。一局结束（`GameController.IsEnded`；最后一页 `Finished` 算通关，否则算死亡）时把 `RunRecord` 写成 `persistentDataPath/runs/run_时间戳_结果.json`。墨线长度读 `InkSystem.TotalInkDrawn`；击杀来源靠 `OnBulletHitTarget` 和同帧的 `OnEnemyKilled` 匹配，画圈击杀在 `OnLoopClosed` 里改判。笔：一局结束时从 `RunManager.Stats`（`pen`、`penChosen`）读取；`tool` 记菜单技能、`hullTrait` 记飞机名（T34，CSV 列名不变）。倒戈统计（T10）：`alliesTurned`、`killsByAlly`、`allyKillsByType`、`allyDamageToEnemies` / `allyDamageToBoss`、`allyBursts` / `allyBurstHits`。
 - `TuningPanel`：**F9** 开关的 OnGUI 面板，显示页码、时长、等级、同屏敌人和子弹数；三个本局有效的倍率：刷怪间隔（`GameController.SpawnIntervalMultiplier` → `SpawnDirector.SetIntervalMultiplier`）、普通敌人生命、墨水上限（乘到 `RunStats.inkCapacityMult`）。面板打开时设置 `InkSystem.ExternalInputBlock`，不能画线。
 - 编辑器菜单 Tools/Doodle：Open Run Logs / Summarize Run Logs（`RunLogCsv` 汇总成 runs/summary.csv，每局一行）。
 - 新增的统计钩子：`PlayerCollider.TakeHit(d, kind, source)`（后两个参数可省略，只用于统计；老师传 "Teacher"，激光传 "Laser"）。新敌人如果自己写子弹碰撞回调，请在扣血前调用 `CombatEvents.RaiseBulletHitTarget`，否则它的反弹击杀会算进 "other"。
@@ -186,7 +187,7 @@
 - 鼠标移动 = 飞船移动；**左键按住画线**；**右键放技能**；`Esc` 暂停；选卡时 `1/2/3` 选卡。
 - 调试：`F1` 墨线开关；`F2` 老师巡视开关；`F3` 立即升级；`F4` 跳到本页 Boss；`Shift+F4` 第 2、3 页 Boss 轮流；`Shift+1~9` 跳到第 n 页 Boss；`F5` 循环切换笔；`F6` 超级模组选择；`F7` 循环强制精英词缀；`F8` 模拟被老师抓（扔粉笔擦）；`F9` 调参面板；`F10` 当前 Boss 立即露出弱点。课间：`1/2/3` 选、`Backspace` 返回。
 - **调试面板（T19）：**按 `` ` `` 或 `F12` 打开 / 关闭（`DebugTools/DebugPanel.cs`，只在编辑器和 Development Build 里自动生成，英文界面）。打开时屏蔽画线和技能，默认暂停游戏（"Pause on open" 可关）。页签：
-  - **Mods**：搜索 / 筛选（普通、超级、装备）全部模组，`+` 获得或叠层、`-` 移除一层（用新 RunStats 重放其余模组）；"Max all normal mods" 一键拿满普通模组；"Pen: next" 切笔，装备卡（笔 / 文具 / 机身）也在列表里。
+  - **Mods**：搜索 / 筛选（普通、超级、装备）全部模组，`+` 获得或叠层、`-` 移除一层（用新 RunStats 重放其余模组）；"Max all normal mods" 一键拿满普通模组；"Pen: next" 切笔，笔卡也在列表里（筛选 "Pens"）；状态行 Pen / Skill / Ship（T34）。
   - **Enemies**：选任意敌人（含第二、三批），在随机落点生成或切到 "Spawn" 后在游戏画面里点哪生成哪；可选是否播放降落、强制精英词缀；"Ally" 模式点敌人让它倒戈，"Turn ALL to allies" 全部倒戈（无视上限）；"Kill" 模式点哪个移除哪个；清敌人 / 清子弹。
   - **Boss**：跳到第 n 页 Boss；立即露出弱点；"Self-hit stun"（模拟被自己的激光打中，T33）；设置本体血量；打断墨水瓶第 n 条触手 / 铅笔母舰第 n 个炮台；橡皮王立即冲刺撞墙。
   - **Timing**：模拟被抓（1–5 个板擦）、老师立即巡视、立即升级、立即进课间、立即翻页（跳过课间）、游戏速度 0.25 / 0.5 / 1 / 2、暂停时单步 1 / 10 帧。
@@ -278,6 +279,7 @@
 | T31 | `task/perf-followup` | 偶发卡顿帧定位并修好，打击反馈特效上限 300；报告在仓库外 `_reports/perf-T31.md` | 不需要人工验收 |
 | T32 | `task/code-review-sweep-5` | 检查 T29–T31，修 2 处：倒戈敌人一次冲刺撞红笔可能算两次；翻页 / 课间时假子弹和涂改带没清掉。新增设计点 79–86 | PLAYTEST "第 5 次试玩脚本" |
 | T33 | `task/boss-selfhit-stun` | 铅笔母舰 / 红笔老师被自己反射回来的激光 / 叉打中：激光照常播完，先晕 2.5 秒（星星 + 横幅）再离场；调试面板 "Self-hit stun" | 第 44 节，自动 S44_SelfHitStun |
+| T34 | `task/loadout-menu-only` | 局内只选笔：去掉 Tool / Hull 槽；技能用菜单的，UFO 飞机自带受击判定 ×0.6（菜单面板有说明）；结算"笔 / 技能 / 飞机" | 第 45 节，自动 S45_LoadoutPenOnly |
 
 以上全部只做过编译检查，还没在 Unity 里跑过。试玩路线见 `PLAYTEST.md` 的"第 2 次试玩脚本"（T1–T7）和"第 3 次试玩脚本"（T9–T18，末尾有合并验收时待 Lin 决定的设计点）。
 
