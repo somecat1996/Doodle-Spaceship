@@ -1007,19 +1007,24 @@ public static class AcceptanceScenarios
         // ③ 正常刷怪：记下每只敌人降落时的位置
         HashSet<int> seen = new HashSet<int>();
         int bad = 0;
+        gc.SpawnIntervalMultiplier = 0.15f; // 刷快一点，25 秒内看足够多的出生点
         gc.SpawningEnabled = true;
         float until = Time.time + 25f;
         float realEnd = Time.realtimeSinceStartup + 40f;
         while (Time.time < until && Time.realtimeSinceStartup < realEnd && seen.Count < 40)
         {
-            foreach (BasicEnemy e in SmokeScenarios.Enemies())
+            // 降落中的敌人不在 TargetService 里（脚本被禁用），所以直接找 EnemyDropIn 组件；FadeScale 方式下它就在落点
+            foreach (EnemyDropIn d in UnityEngine.Object.FindObjectsByType<EnemyDropIn>(FindObjectsSortMode.None))
             {
-                if (e == null || !e.IsDropping || !seen.Add(e.GetInstanceID())) continue;
-                float d = EdgeDistance(raw, e.transform.position);
-                if (d < margin) { bad++; Fail("§47 " + e.name + " spawned " + d.ToString("0.00") + " from the edge at " + (Vector2)e.transform.position); }
+                if (d == null || !seen.Add(d.gameObject.GetInstanceID())) continue;
+                float dist = EdgeDistance(raw, d.transform.position);
+                if (dist < margin) { bad++; Fail("§47 " + d.name + " spawned " + dist.ToString("0.00") + " from the edge at " + (Vector2)d.transform.position); }
             }
+            foreach (BasicEnemy e in SmokeScenarios.Enemies())
+                if (e != null && seen.Contains(e.gameObject.GetInstanceID())) UnityEngine.Object.Destroy(e.gameObject); // 看过的落地就移除，免得场上敌人上限挡住刷怪
             yield return null;
         }
+        gc.SpawnIntervalMultiplier = 1f;
         Check(seen.Count >= 5, "§47 only " + seen.Count + " enemies spawned in 25s");
         Note("SpawnMargin: " + seen.Count + " spawns checked, worst random " + worst.ToString("0.00") + ", bad " + bad);
     }
@@ -1045,12 +1050,13 @@ public static class AcceptanceScenarios
             PageBoss b = pd.CurrentBoss;
             BossWeakPointCycle c = b != null ? b.GetComponent<BossWeakPointCycle>() : null;
             if (b == null || c == null) { Fail("§48 " + id + " has no boss / weak point cycle"); continue; }
-            yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 20f, "§48 " + id + " present");
-            yield return Wait(2.5f); // 入场
-            if (b == null) { Fail("§48 " + id + " gone after entry"); continue; }
+            // 入场结束前就调短（第一次计时在入场结束后才开始）
             b.moveVariety.enabled = true;
             b.moveVariety.minDuration = 1.5f;
             b.moveVariety.maxDuration = 2.5f;
+            yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Present, 20f, "§48 " + id + " present");
+            yield return Wait(2.5f); // 入场
+            if (b == null) { Fail("§48 " + id + " gone after entry"); continue; }
             bool upperHalf = id == BossRegistry.InklingId || id == BossRegistry.PencilCarrierId;
             float worstOut = 0f, lowest = float.MaxValue;
             float until = Time.time + 16f;

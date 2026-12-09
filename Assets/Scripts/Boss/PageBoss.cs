@@ -89,6 +89,12 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
         return true;
     }
 
+    /// <summary>直接换到某种移动方式（例如当前方式在新阶段不能用了）。</summary>
+    protected void ForceMoveMode(int mode)
+    {
+        if (moveSwitcher.SetMode(moveVariety, mode)) OnMoveModeChanged();
+    }
+
     /// <summary>换了移动方式时调用：子类在这里重建路线等。</summary>
     protected virtual void OnMoveModeChanged() { }
 
