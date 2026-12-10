@@ -83,7 +83,7 @@
 - 接口（定义在 `BasicEnemy.cs`）：`Damage`、`Enemy.SetPosition`、`Enity.Hurt`、`Sensor.Activate`。
 - `BasicEnemy`：飞到 `endPosition` 就位，之后朝向 Bait 或玩家。**死亡的统一入口是 `BasicEnemy.Die()`**（protected，生成烟雾并销毁自身），血量走 `Hurt(int)`。
 - 倒戈敌人找目标用 `TargetService.NearestHostileTarget`（返回 Transform，同时考虑原阵营普通敌人和 Boss 本体 / 部位）；`NearestHostileEnemy` 仍只返回 BasicEnemy。
-- 子类：`BasicShooter` → `EnemyBallShooter`、`EnemyPrism`、`EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）、`EnemyDog`（不射击，进入约 3 单位感应范围后蓄力冲刺，优先冲诱饵；冲刺撞敌人造成友伤；碰到墨线按法线反射，有冷却防抖；用 `SensorCollider` 感应）。
+- 子类（`BasicEnemy` 是 abstract，完整继承关系见 3a）：`BasicShooter` → `ChargeShooter`（蓄力动画）→ `EnemyBallShooter`、`EnemyPrism` → `EnemySpread`；另有 `EnemyLaser`（可被墨线反射）、`EnemyEraser`（橡皮怪：贴线擦掉整笔）、`EnemyInkShield`（墨盾怪：只吃反弹子弹、画圈和激光）、`EnemyDog`（不射击，进入约 3 单位感应范围后蓄力冲刺，优先冲诱饵；冲刺撞敌人造成友伤；碰到墨线按法线反射，有冷却防抖；用 `SensorCollider` 感应）。
 - **降落入场（T4，`Enemy/EnemyDropIn.cs`）**：刷怪（`GameController.GenerateOneEnemy`）和 Boss 召唤（Inkling / EraserKing）都调 `EnemyDropIn.Spawn(prefab, 旧出生点, 落点)`。落点由 `EnemyDropIn.PickLanding` 限制在出生区域 `EnemyDropIn.SpawnArea()` 内（T37：`endRange` 向内缩 `spawnEdgeMargin` 1.2，不贴边；关掉降落时的就位点、调试面板随机落点也走它；调试面板"点哪生成哪"只夹到 `PlayArea`），离玩家至少 `minPlayerDistance`。T21 起默认 `style = FadeScale`：敌人就在落点，`appearDuration`（1 秒）内由 `appearStartScale`（1.8）缩到 1、所有 SpriteRenderer / LineRenderer 透明度 0 → 1，脚下淡阴影（`appearShadow`）；`style = Fall` 是旧方式：落点先出现阴影由小变大（`shadowDuration` 0.9 秒），最后 0.3 秒敌人从上方落下。结束时扬灰 + 轻微震屏（`shakeCooldown` 内只震一次）。降落期间敌人脚本被禁用（不在 TargetService 里）、所有 Collider2D 关闭、`BasicEnemy.IsDropping = true`；落地后 `BasicEnemy.FinishDropIn()` 原地就位。参数在 `GameController.dropIn`（`DropInSettings`，`enabled` 关掉恢复旧的飞入）。遍历全部敌人的代码（`FindObjectsByType<BasicEnemy>` 会找到禁用的脚本）要跳过 `IsDropping`。分裂出的小墨渍 / Layered 分身仍用 `SetPosition` 弹开，不降落。
 - 敌人在 `OnEnable/OnDisable` 向 `TargetService` 注册；被击杀时发 `CombatEvents.OnEnemyKilled`（飞出范围和清场不发）。
 - 阵营：`BasicEnemy.Faction`（`Enemy` / `Ally`）。倒戈由 `EnemyFaction.Flip(enemy, duration)` 挂组件实现（染红、到时恢复）；子弹和碰撞是否伤玩家统一问 `CombatRules`（`IsFriendlyToPlayer`、`IgnoreHitOn`、`BulletBonusVsEnemy`、`BulletPierce`、`AllyBulletsHome`）。
@@ -117,7 +117,7 @@
 - `CombatEvents`（静态事件）：`OnEnemyKilled(pos, enemy)`、`OnLevelUp(level)`、`OnBulletReflected(bullet, first)`、`OnLoopClosed(polygon, enemies)`、`OnModPicked(mod)`、`OnBulletHitTarget(target, bullet)`（子弹打中敌人/Boss，扣血前）、`OnPlayerDamaged(amount, kind, source)`（玩家受伤，kind = Bullet / Collision / Teacher / Laser / Other）；倒戈相关（T10）：`OnEnemyTurned(enemy)`、`OnAllyDamage(ally, target, amount, boss)`、`OnAllyKill(victim, ally)`（在同一次的 OnEnemyKilled 之前）、`OnAllyBurst(enemy, pos, hits)`；发事件用 `RaiseXxx`，订阅方在 OnDestroy 里取消订阅。
 - `RunManager`（单例 `RunManager.Instance`，在 Main 场景自动创建）：铅笔屑经验（`PencilShaving`，靠近约 2 单位被吸）、升级、便利贴三选一（`RunUI`）。`IsChoosing` 为 true 时 `timeScale = 0`，并禁用 InkSystem 和 SkillManager，选完后下一帧才恢复。**F3** 立即升级。`RunStats` 存本局的各项倍率，`ApplyInkStats` 每帧把它写进 InkSystem。
 - **兜底奖励卡**（`RunFallbackCards`，T6）：普通模组抽不满一组（包括全部拿满）时，`RunManager.NextChoices` 用兜底卡补齐：Snack Break 回血、Lunch Money 金币、Spare Cartridge 墨水上限倍率，浅蓝色便利贴，可无限次选，不进 `RunModLibrary`、不出现在结算 MODS 列表。数值在 `RunManager.fallbackCards`（`FallbackCardTuning`：enabled、healAmount 1、coins 20、inkCapacityBonus 0.1）。
-- `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、名字和描述（走本地化表 mod.<id>.name/.desc）、前置条件、最大层数、`Apply(RunStats)`），`Draw(stats, count, rng)` 抽卡。
+- `RunMod` / `RunModLibrary`：纯 C# 模组定义（id、名字和描述（走本地化表 mod.<id>.name/.desc）、前置条件、最大层数、`Apply(RunStats)`，可继承覆写 `OnApply` / `IsAvailable`），`Draw(stats, count, rng)` 抽卡（和超级模组共用 `RunMod.DrawFrom`）。运行时效果组件继承 `RunModEffect`（见 3a）。
   - 第一批：Long Refill、Quick-Dry Ink、Thick Marker → Speed Strip → Split Nib、Loop Practice → Blackout、Paper Armor（最多 3 层）。
   - 第二批（倒戈，T35 起都要先选辣条笔）：辣条 → 加辣（Red Ink）/ Whole Class → Yearbook；Heavy Ink → Bleed Through；Graze Refill；Paper Armor → Double Tape。
   - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
@@ -172,12 +172,12 @@
 - 新增的统计钩子：`PlayerCollider.TakeHit(d, kind, source)`（后两个参数可省略，只用于统计；老师传 "Teacher"，激光传 "Laser"）。新敌人如果自己写子弹碰撞回调，请在扣血前调用 `CombatEvents.RaiseBulletHitTarget`，否则它的反弹击杀会算进 "other"。
 
 ### 玩家 `Assets/Scripts/Player/`
-- `PlayerController`（Rocket / Plane / UFO 子类）：飞船实时跟随鼠标。胶水（`Glue(maxSpeed, duration)`）里限速；离开胶水后以 `glueCatchUpSpeed`（18）追上鼠标，不瞬移（T15）。`IsLagging` 时 `IntendedPosition` 是鼠标位置，TeacherPatrol 按它判断"移动"，飞船自己追鼠标不算动。
+- `PlayerController`（abstract；Rocket / Plane / UFO 子类，见 3a）：飞船实时跟随鼠标。胶水（`Glue(maxSpeed, duration)`）里限速；离开胶水后以 `glueCatchUpSpeed`（18）追上鼠标，不瞬移（T15）。`IsLagging` 时 `IntendedPosition` 是鼠标位置，TeacherPatrol 按它判断"移动"，飞船自己追鼠标不算动。
 - `PlayerCollider`（受击 + 无敌时间 1 秒；**非碰撞伤害走 `PlayerCollider.TakeHit(int)`，会遵守无敌**）、`HealthManager`（生命和护盾 UI；`Damage(int)` 本身不检查无敌）。
 
 ### 技能 `Assets/Scripts/Skill/`
 - `SkillManager`：**右键**释放（`skillMouseButton` 默认 1），只看冷却，不扣金币；暂停时不释放，选卡期间被 RunManager 禁用。
-- `SkillBait` / `Bait`（tag `Bait`，吸引子弹和敌人朝向）、`SkillShield`、`SkillInvensible`。
+- `SkillBait` / `Bait`（tag `Bait`，吸引子弹和敌人朝向）、`SkillShield`、`SkillInvensible`，都继承 `SkillBase`（冷却和遮罩在基类，见 3a）。
 
 ### 菜单 `Assets/Scripts/Menu/`
 - `MenuController`、`Ships` / `AttributeController` / `AttributeUI`（属性星级，`AttributeUI.Upgrade`）、`Props` / `PropController`（技能商店）。全部读写 `SaveSystem`。
@@ -237,6 +237,49 @@
   - 比较 tag 用 `CompareTag`，不要用 `.tag ==`（后者每次分配一个字符串）。
   - 经常找不到组件的地方用 `TryGetComponent`。
   - 每帧遍历子弹 / 敌人用 `BasicBullet.CopyActive`、`TargetService.CopyEnemies` 配复用的列表。
+
+## 3a. 代码架构 / 如何扩展（基类整理）
+
+五类玩法对象各有一个基类，新增内容时继承它、覆写少量扩展点即可。基类和扩展点都写了中文 `/// <summary>` 注释，下面是索引。
+**Unity 注意事项**：MonoBehaviour 的类名必须等于文件名；不要改名或移动已有脚本（`.meta` 的 GUID 绑着预制体 / 场景）；序列化字段（public / `[SerializeField]`）不改名不改类型，确需改名加 `[FormerlySerializedAs("旧名")]`。基类里的 Unity 消息方法（`Start` / `Update` / `OnEnable` / `OnTriggerEnter2D` 等）是 `virtual` 的，子类一律写 `protected override`，不要再写同名的私有方法（会静默覆盖基类的那个）。
+
+| 类别 | 基类（文件） | 继承它的类 | 主要扩展点 |
+| --- | --- | --- | --- |
+| 敌人 | `BasicEnemy`（abstract，`Enemy/BasicEnemy.cs`） | `BasicShooter` → `ChargeShooter`（abstract，`Enemy/ChargeShooter.cs`）→ `EnemyBallShooter`、`EnemyPrism` → `EnemySpread` / `EnemyLaser` / `EnemyEraser` / `EnemyInkShield`；`EnemyDog`；`EnemyBookKnight`、`EnemyInkBlot`、`EnemyThumbtackMiner`；`Batch3Enemy`（abstract）→ `EnemyWhiteOut` / `EnemyCalculator` / `EnemyGlueStick` / `EnemyTapeRacer` / `EnemyMultipleChoice` | `Move()`、`Update()`、`Start()`、`OnTriggerEnter2D`（子类自己写）；工具：`Hurt` / `HurtFrom` / `HurtByAlly`、`Die(killed)`、`GiveMoney`、`FacingTarget`、`Rotate`、`CheckRange`。`BasicShooter`：`Shoot()`、`SpawnBullet()`；`ChargeShooter`：蓄力动画 + 动画事件开火；`Batch3Enemy`：`Tick(dt)`（必须）、`PickWanderPoint`、`CurrentWanderSpeed`、`OnMoved`、`UpdateVisual`、`FireStraight` |
+| Boss | `PageBoss`（abstract，`Boss/PageBoss.cs`） | `EraserKing`、`Inkling`、`PencilCarrier`、`RedPenGrader` | 必须：`DisplayName`、`Damage()`、`Die()`；受伤：`OnBodyDamaged`、`AcceptBodyHit`、`BodyHittable`、`OnTriggerEnter2D`（默认子弹 → `BossDamage.HitByBullet`）；画圈：`OverlapsLoop`、`AimTransform`；弱点流程：`CanLeavePage`、`AllowForcedExpose`、`WeakPointLookFor`、`OnLeavingPage`、`OnReturnedToPage`、`SelfHitStunFor`、`OnSelfHitStunStart`；移动轮换：`MoveModeWeights`、`MoveModeName`、`OnMoveModeChanged` + `TickMoveMode`；工具：`InitBodyHealth`、`FinishDefeat`、`AddMoney`、`SpawnSmokeBurst`、`RequestWeakPointExpose` |
+| 模组 | `RunMod`（纯 C#，`Run/RunMod.cs`）+ `RunModEffect`（abstract MonoBehaviour，`Run/RunModEffect.cs`） | `RunMod`：普通模组、兜底卡、笔卡直接 new；`RunSuperMods.SuperRunMod`（超级模组）。`RunModEffect`：`ThemeMods`、`SuperModRunner` | `RunMod`：构造时给 `apply` 委托，或子类覆写 `OnApply(stats)`、`IsAvailable(stats)`；`RunMod.Find` / `RunMod.DrawFrom` 给模组库共用。`RunModEffect`：`Awake()`（先 `base.Awake()`）、`Stats`、`run` |
+| 技能 | `SkillBase`（abstract，`Skill/SkillBase.cs`） | `SkillBait`、`SkillShield`、`SkillInvensible` | `TryActivate()`（必须，放出了返回 true）、`InitStats(settings)`（必须，冷却 "cooling" 基类已读）、`Start()`；冷却计时、遮罩、`Enable` / `Available` / `Init` 在基类 |
+| 飞船 | `PlayerController`（abstract，`Player/PlayerController.cs`） | `Rocket`、`Plane`、`UFO` | `Turning()`（贴图朝向，UFO 覆写成左右倾斜）；移动、胶水、登记 TargetService 在基类 |
+
+**新增一个敌人**
+1. 选父类：会开枪的继承 `BasicShooter`（有蓄力动画、在动画事件里开火的继承 `ChargeShooter`，或直接继承 `EnemyPrism` 复用三棱镜的预制体和动画，覆写 `ShootPrism`）；在场上游走、写攻击逻辑的继承 `Batch3Enemy`（只需实现 `Tick`）；完全自定义的继承 `BasicEnemy`，覆写 `Update` / `Move`，自己写 `OnTriggerEnter2D`（先 `CombatRules.IgnoreHitOn`，扣血 `HurtFrom`，给钱 `GiveMoney`）。
+2. 有预制体的：放 `Assets/Prefabs/Enemy/`，加进 Main 场景 `GameController.enemyList`。没有预制体的：仿照 `Batch2Enemies` / `Batch3Enemies` / `Page4Enemies` 用代码生成模板，经 `ExtraEnemyRoster.Merge` 追加。
+3. 在 `Spawn/SpawnSettings.DefaultRules` 加一行刷怪规则（解锁时间、权重；查不到规则时默认权重 1.5）。
+4. 图鉴：`Core/CodexData.cs` 的名字列表、`Menu/CodexIcons.cs` 的图标，`Core/LocTable.cs` 填中英文。
+5. 需要的话在 `DebugTools/AcceptanceScenarios.cs` 加一个自动验收场景。
+
+**新增一个 Boss**
+1. 新建 `XxxBoss : PageBoss`：实现 `DisplayName`、`Damage()`、`Die()`（`if (IsDead) return; IsDead = true;` 取消攻击，然后 `FinishDefeat(smoke, 圈数, 半径, moneyOnDefeat)`），`Awake` 里 `InitBodyHealth(血量)`。
+2. 写一个 `public static PageBoss Spawn(BossSpawnContext ctx)` 用代码创建物体并挂上组件（参考 `PencilCarrier.Spawn`），在 `BossRegistry` 的静态构造里 `Register("XxxBoss", XxxBoss.Spawn)`。
+3. 在 `PageConfig.CreateDefaults` 里把某页的 `bossId` 改成它（或像红笔一样加开关）。
+4. `Update` 里 `WeakPointBusy` 时暂停攻击 / 移动；按需覆写受伤、弱点流程、移动轮换的扩展点；部位实现 `IBossTarget`，受伤后调 `ReportPartDamage`。
+5. 本地化名字、图鉴、`AcceptanceScenarios` 的 Boss 场景照已有 Boss 补齐。
+
+**新增一个模组**
+1. 在 `RunModLibrary` 加 id 常量，`Build()` 里 `new RunMod(id, 英文名, 英文描述, T(标签), T(前置) 或 null, 叠加上限, s => 改 RunStats)`；需要新的倍率 / 开关时加到 `RunStats`。
+2. `LocTable` 填 `mod.<id>.name` / `mod.<id>.desc`（中英文），`CodexIcons` 给涂鸦（EditMode 测试 `CodexIcons_EveryModHasDoodle` 会检查）。
+3. 效果只是改数值的到此为止。需要每帧逻辑 / 订阅事件的：写一个 `RunModEffect` 子类读 `Stats` 的开关，在 `RunManager.Awake` 里 `AddComponent`（参考 `ThemeMods`）。
+4. 一类模组有共同的选中逻辑时，继承 `RunMod` 覆写 `OnApply`（参考 `RunSuperMods.SuperRunMod`）。
+
+**新增一个技能**
+1. 新建 `SkillXxx : SkillBase`，实现 `TryActivate()` 和 `InitStats(settings)`。
+2. 在 Main 场景技能栏复制一个技能图标物体，挂上新组件、设好 `coolingMask`，加进 `SkillManager.skillList`（name 与存档一致）。
+3. `SaveSystem` 默认存档里加技能（价格、`SkillStat`），旧存档迁移会补上；菜单技能商店（`Props`）加对应 UI。`LocTable` 填名字。
+
+**新增一种飞船**
+1. 新建 `Xxx : PlayerController`（文件名 = 类名），需要不同的朝向表现时覆写 `Turning()`。
+2. 复制一个飞船预制体，换上新组件和贴图（设好 `playerSprite`、`smoke`）。
+3. `SaveSystem` 默认存档加飞船，`ShipSaveData` 加墨水默认值，菜单 `Ships.shipPrefabs` 加属性卡，Main 场景 `GameController.shipPrefabs` 加预制体（按飞船名生成）；自带特性在 `RunLoadout` 里按飞船名处理（参考 UFO）。`LocTable` 填 `ship.<名字>.name`。
 
 ## 4. 待办与已知问题
 

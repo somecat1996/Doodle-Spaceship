@@ -2,27 +2,15 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class EnemyPrism : BasicShooter
+/// <summary>
+/// 三棱镜：蓄力动画结束时（动画事件 ShootPrism）发射一颗直线子弹。
+/// 散弹 / 激光 / 橡皮 / 墨盾敌人都复用它的预制体和蓄力动画，覆写 ShootPrism 改变开火方式。
+/// </summary>
+public class EnemyPrism : ChargeShooter
 {
-    public override void Shoot()
-    {
-        shootTimer += Time.deltaTime;
-        if (shootTimer >= shootTime && canShoot)
-        {
-            shootTimer = 0;
-            animator.SetTrigger("Charge");
-            canShoot = false;
-        }
-    }
-
-    // 改为 virtual：散弹/激光敌人复用同一套蓄力动画，在动画事件里各自开火
+    /// <summary>动画事件：开火（扩展点）。散弹、激光敌人在这里各自开火。</summary>
     public virtual void ShootPrism()
     {
         SpawnBullet();
-    }
-
-    public void CanShoot()
-    {
-        canShoot = true;
     }
 }

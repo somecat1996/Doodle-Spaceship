@@ -3,13 +3,18 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 技能释放只看冷却（Available），不再花金币；技能的解锁价格在 SkillSave.price 里，只在菜单购买时使用
+/// <summary>SkillManager 调用技能的接口。新技能一般继承 SkillBase，不必直接实现它。</summary>
 interface SkillController
 {
+    /// <summary>释放技能（不可用时什么都不做）。</summary>
     public void Enable();
+    /// <summary>开局按存档设置技能数值。</summary>
     public void Init(SkillSave settings);
+    /// <summary>是否可以释放（不在冷却中）。</summary>
     public bool Available();
 }
 
+/// <summary>场景里配置的一个技能：名字（与存档 SkillSave.name 对应）和技能图标物体。</summary>
 [System.Serializable]
 public struct SkillPrefab
 {
@@ -17,6 +22,10 @@ public struct SkillPrefab
     public GameObject prefab;
 }
 
+/// <summary>
+/// 战斗场景的技能管理：按名字启用本局技能（菜单里选的），右键时释放（只看冷却）。
+/// 技能本身见 SkillBase 及其子类。
+/// </summary>
 public class SkillManager : MonoBehaviour
 {
     public SkillPrefab[] skillList;
@@ -60,6 +69,7 @@ public class SkillManager : MonoBehaviour
         }
     }
 
+    /// <summary>启用名为 name 的技能（显示图标，之后右键释放它）。</summary>
     public void ActiveSkill(string name)
     {
         GameObject go;
@@ -91,6 +101,7 @@ public class SkillManager : MonoBehaviour
         ActiveSkill(name);
     }
 
+    /// <summary>按存档设置对应技能的数值（冷却、持续时间等）。</summary>
     public void InitSkill(SkillSave settings)
     {
         GameObject go;

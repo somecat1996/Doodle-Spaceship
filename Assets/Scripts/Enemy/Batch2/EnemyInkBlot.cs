@@ -91,7 +91,7 @@ public class EnemyInkBlot : BasicEnemy
         ApplyScale();
     }
 
-    void Update()
+    protected override void Update()
     {
         if (player == null)
         {

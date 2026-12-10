@@ -75,7 +75,7 @@ public class EnemyBookKnight : BasicEnemy
             if (r != book) { bodySprite = r; break; }
     }
 
-    void Update()
+    protected override void Update()
     {
         if (player == null)
         {

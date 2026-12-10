@@ -3,36 +3,69 @@ using System.Collections.Generic;
 using UnityEngine;
 
 
+/// <summary>能对碰到的对象造成接触伤害（子弹、敌人、Boss、玩家碰撞体都实现它）。</summary>
 interface Damage
 {
+    /// <summary>这次接触造成的伤害值。</summary>
     public int Damage();
 }
 
+/// <summary>可以被指定入场就位点的敌人（旧的"飞入"入场；分裂出的分身仍在用）。</summary>
 interface Enemy
 {
+    /// <summary>开始行动，并从当前位置飞到 p 就位。</summary>
     public void SetPosition(Vector3 p);
 }
 
+/// <summary>有血量、能被扣血的实体（敌人、诱饵）。</summary>
 interface Enity
 {
+    /// <summary>扣 d 点血；血量归零时自行处理死亡。</summary>
     public void Hurt(int d);
 }
 
+/// <summary>带感应器的敌人（狗）：SensorCollider 发现目标时调用。</summary>
 interface Sensor
 {
+    /// <summary>感应到目标：朝 dest 发起行动（例如蓄力冲刺）。</summary>
     public void Activate(Vector3 dest);
 }
 
-public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
+/// <summary>
+/// 所有普通敌人的抽象基类（Boss 不继承它，见 PageBoss）。
+///
+/// 负责所有敌人共用的部分：
+///  - 生命周期：OnEnable / OnDisable 向 TargetService 登记；第一次启用时发 SpawnInitialized（纸页加血、精英词缀）。
+///  - 入场：EnemyDropIn 降落结束调 FinishDropIn，或旧方式 SetPosition 飞到就位点；IsDropping 期间脚本被禁用。
+///  - 受伤 / 死亡：Hurt → Die（统一入口，发击杀事件、放烟雾、销毁）；倒戈伤害走 HurtByAlly / HurtFrom 做统计。
+///  - 阵营：Faction（倒戈由 EnemyFaction 设置），朝向目标统一用 FacingTarget。
+///
+/// 扩展点（新增一个敌人时按需覆写）：
+///  - Move()：每帧移动 / 朝向。默认"飞到 endPosition 就位，之后朝向诱饵或玩家"。入场阶段一般调 base.Move()。
+///  - Update()：整体的每帧流程。默认"玩家没了就移除自己，已激活就 Move()"。需要开火、感应等时覆写，并自己调 Move()。
+///  - Start()：初始化（覆写时先调 base.Start()，它会取得 player 和 animator）。
+///  - OnTriggerEnter2D：基类不处理碰撞。子类自己写受击（参考 BasicShooter / Batch3Enemy），
+///    先问 CombatRules.IgnoreHitOn，扣血用 HurtFrom，加钱用 GiveMoney。
+///  - OnEnable / OnDisable：覆写时必须调 base（登记 TargetService）。
+/// 更省事的做法是继承已有的中间基类：会开枪的继承 BasicShooter（或带蓄力动画的 ChargeShooter），
+/// 游走型的继承 Batch3Enemy（只需写 Tick）。
+/// </summary>
+public abstract class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
 {
+    [Tooltip("血量（纸页系统会按页加血）")]
     public int health = 1;
+    [Tooltip("碰到玩家 / 其他敌人时造成的接触伤害")]
     public int damage = 1;
 
+    [Tooltip("旧的飞入入场速度（世界单位/秒）")]
     public int speed = 5;
+    [Tooltip("离原点超过这个距离就移除（不算击杀）")]
     public float range = 15;
 
+    [Tooltip("被子弹 / 玩家碰到时给的金币")]
     public int money = 0;
 
+    [Tooltip("死亡时放的烟雾预制体（走对象池）")]
     public GameObject smoke;
 
     [Tooltip("能否被辣条圈住倒戈（T35）；Boss 等应设为 false")]
@@ -54,8 +87,9 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
     protected Vector3 endPosition;
     protected bool activated = false;
     protected bool inPosition = false;
-    // Start is called before the first frame update
-    protected void Start()
+
+    /// <summary>初始化：取得玩家和 Animator。子类覆写时先调 base.Start()。</summary>
+    protected virtual void Start()
     {
         player = TargetService.Player;
         animator = GetComponent<Animator>();
@@ -95,8 +129,8 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         return player != null ? player.transform : null;
     }
 
-    // Update is called once per frame
-    void Update()
+    /// <summary>每帧流程：玩家没了就移除自己（不算击杀）；已激活就 Move()。子类可整体覆写。</summary>
+    protected virtual void Update()
     {
         if (player == null)
             Die(false);
@@ -106,6 +140,9 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         }
     }
 
+    /// <summary>
+    /// 每帧移动（扩展点）。默认：还没就位时飞向 endPosition；就位后朝向 FacingTarget；最后检查是否飞出范围。
+    /// </summary>
     protected virtual void Move()
     {
         // 入场：飞到 endPosition。普通刷怪和 Boss 召唤改用 EnemyDropIn 降落后，这一段只剩
@@ -129,6 +166,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         CheckRange();
     }
 
+    /// <summary>扣血（伤害 &gt; 0 时发打击反馈事件）；血量归零时 Die()。</summary>
     public void Hurt(int d)
     {
         health -= d;
@@ -177,9 +215,17 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         Die(false);
     }
 
+    /// <summary>接触伤害（Damage 接口）。</summary>
     public int Damage()
     {
         return damage;
+    }
+
+    /// <summary>给玩家加金币（场上有 GameController 时）。受击给钱统一用它。</summary>
+    protected static void GiveMoney(int amount)
+    {
+        GameController gc = TargetService.GameController;
+        if (gc != null) gc.AddMoney(amount);
     }
 
     /// <summary>
@@ -195,6 +241,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         direction = Vector3.zero;
     }
 
+    /// <summary>旧的入场方式：开始行动，从当前位置飞到 p 就位。</summary>
     public void SetPosition(Vector3 p)
     {
         activated = true;
@@ -203,6 +250,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         Rotate(direction);
     }
 
+    /// <summary>让敌人朝向 d（贴图默认朝 +x）。</summary>
     protected void Rotate(Vector3 d)
     {
         // 方向为零（刚降落时 FinishDropIn 清零、策反后找不到目标）时 Atan(0/0) = NaN，旋转会变成 NaN：保持原朝向
@@ -213,6 +261,7 @@ public class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
             transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan(direction.y / direction.x) * 180 / Mathf.PI);
     }
 
+    /// <summary>飞出 range 时移除自己（不算击杀）。Move 的末尾调用。</summary>
     protected void CheckRange()
     {
         if (transform.position.magnitude > range)

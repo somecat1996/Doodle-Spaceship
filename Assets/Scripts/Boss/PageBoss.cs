@@ -16,7 +16,18 @@ using UnityEngine;
 ///    发出 WeakPointExposeRequested（实例事件）和 CombatEvents.OnBossWeakPointExposeRequested（静态事件），T2 订阅。
 ///  - 带 Enemy 标签的碰撞体：敌方子弹碰到会消失、离开它后激活；玩家碰到会受伤（实现 Damage 接口）。
 ///  - 被击败时先触发 Defeated，再销毁自身。
-/// 新 Boss：继承本类，实现 DisplayName / Damage / Die，Awake 里调 InitBodyHealth，再在 BossRegistry 里注册一个工厂。
+///
+/// 新 Boss 的步骤：继承本类，实现 DisplayName / Damage / Die，Awake 里调 InitBodyHealth，再在 BossRegistry 里注册一个工厂。
+/// 扩展点一览：
+///  - 必须实现：DisplayName（血条名字）、Damage()（接触伤害）、Die()（一般是 if (IsDead) return; IsDead = true; 取消攻击; FinishDefeat(...)）。
+///  - 受伤：OnBodyDamaged（闪烁、给钱、按次数请求露弱点）、AcceptBodyHit（挡下某些方向的伤害）、BodyHittable、
+///    OnTriggerEnter2D（默认：子弹碰到本体 → BossDamage.HitByBullet；需要特殊判定时覆写，参考 EraserKing 的正面格挡）。
+///  - 画圈 / 瞄准：OverlapsLoop、AimTransform。
+///  - 弱点流程（BossWeakPointCycle 驱动）：CanLeavePage、AllowForcedExpose、WeakPointLookFor、OnLeavingPage、
+///    OnReturnedToPage、SelfHitStunFor、OnSelfHitStunStart；子类 Update 在 WeakPointBusy 时应暂停攻击和移动。
+///  - 移动方式轮换：MoveModeWeights、MoveModeName、OnMoveModeChanged，正常移动的帧里调 TickMoveMode。
+///  - 小工具：AddMoney、SpawnSmokeBurst、ReportKilled、RequestWeakPointExpose、FinishDefeat。
+/// 注意 Unity 消息方法：OnEnable / OnDisable / OnTriggerEnter2D 在基类里是 virtual，子类覆写时用 override（前两个要调 base）。
 /// </summary>
 public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
 {
@@ -307,6 +318,19 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     }
     protected virtual void OnDisable() { TargetService.UnregisterBossTarget(this); }
 
+    // ---------------- 本体被子弹碰到 ----------------
+
+    /// <summary>
+    /// 子弹碰到本体的碰撞体：默认交给 BossDamage.HitByBullet 统一结算（本体倍率、统计事件、AcceptBodyHit 过滤）。
+    /// 需要按来向格挡等特殊判定时覆写（参考 EraserKing）。
+    /// </summary>
+    protected virtual void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (IsDead || !collision.CompareTag("Bullet")) return;
+        // 任何阶段都能打到本体，只是伤害很少（bodyDamageMultiplier）
+        BossDamage.HitByBullet(this, collision);
+    }
+
     protected void RaiseDefeated()
     {
         Action<PageBoss> h = Defeated;
@@ -339,5 +363,19 @@ public abstract class PageBoss : MonoBehaviour, Damage, IBossTarget
     {
         if (TargetService.Player != null)
             CombatEvents.RaiseEnemyKilled(p, gameObject);
+    }
+
+    /// <summary>
+    /// 击败的收尾（各 Boss 的 Die 共用）：在当前位置放一圈烟雾、给击败金币、发击杀事件（掉铅笔屑）、
+    /// 触发 Defeated，最后销毁自身（子物体一起销毁）。调用前子类自己设好 IsDead 并取消进行中的攻击。
+    /// </summary>
+    protected void FinishDefeat(GameObject smoke, int smokeRingCount, float smokeRingRadius, int moneyOnDefeat)
+    {
+        Vector3 p = transform.position;
+        SpawnSmokeBurst(smoke, p, smokeRingCount, smokeRingRadius);
+        AddMoney(moneyOnDefeat);
+        ReportKilled(p);
+        RaiseDefeated();
+        Destroy(gameObject);
     }
 }

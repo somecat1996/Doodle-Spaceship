@@ -7,7 +7,12 @@ using UnityEngine;
 ///  - 受击：子弹 / 玩家碰撞扣血（倒戈规则走 CombatRules.IgnoreHitOn，伤害归属走 HurtFrom），画圈由 InkSystem 统一结算。
 ///  - 表现：受击闪红；倒戈时颜色交给 EnemyFaction。
 /// 降落（T4）、精英词缀（EnemyPageScaling）、倒戈标记（T10）都走 BasicEnemy 的通用流程，不需要额外代码。
-/// 子类只覆盖 Tick（每帧，已就位时才调用）和需要的虚方法；不要再写 Update / OnTriggerEnter2D（Unity 只调用最派生类的私有消息方法）。
+/// 扩展点：
+///  - Tick(dt)（必须实现）：每帧、已就位时调用（在移动之后），写攻击逻辑。
+///  - PickWanderPoint(area)：选下一个游走点；CurrentWanderSpeed：当前游走速度；OnMoved(distance)：每次移动之后。
+///  - UpdateVisual(dt)：每帧表现（倒戈时不要改 sr.color）；Awake()：覆写时先调 base.Awake()。
+///  - 发射用 FireStraight；找目标用 AttackTarget / NearestHostileEnemy。
+/// 子类一般不需要再覆写 Update / OnTriggerEnter2D（受击、闪红已统一处理）。
 /// </summary>
 public abstract class Batch3Enemy : BasicEnemy
 {
@@ -34,7 +39,8 @@ public abstract class Batch3Enemy : BasicEnemy
         sr = GetComponentInChildren<SpriteRenderer>();
     }
 
-    void Update()
+    /// <summary>每帧：移动 → 就位后 Tick → 受击闪烁 → UpdateVisual。</summary>
+    protected override void Update()
     {
         if (player == null)
         {
@@ -160,8 +166,7 @@ public abstract class Batch3Enemy : BasicEnemy
         if (collision.CompareTag("Bullet")) CombatEvents.RaiseBulletHitTarget(gameObject, collision.GetComponentInParent<BasicBullet>()); // 统计用
         Damage d = collision.GetComponentInParent<Damage>();
         int dmg = (d != null ? d.Damage() : 1) + CombatRules.BulletBonusVsEnemy(collision);
-        GameController gc = TargetService.GameController;
-        if (gc != null) gc.AddMoney(money);
+        GiveMoney(money);
         flashTimer = flashTime;
         HurtFrom(dmg, collision);
     }

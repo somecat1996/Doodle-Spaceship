@@ -1,21 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// 第 2 页 Boss：墨水瓶章鱼 "INKLING"。由 PageDirector 按 PageConfig.bossId 通过 BossRegistry 生成（id "Inkling"）。
-///
-/// 一个打翻的墨水瓶（代码生成的涂鸦贴图），停在纸面中上部不动，瓶口伸出 tentacleCount 条墨水触手：
-///  伤害模型见 PageBoss：本体（生命 bodyHealth）任何阶段都能受伤，但只吃 × bodyDamageMultiplier 的伤害（最少 1）；
-///  触手是部位，吃正常伤害。血条只显示本体。子弹、画圈、激光、被反弹 / 倒戈的 Dog 冲撞都按这套规则结算。
-///  第一阶段：每条触手是独立的受击部位（InklingTentacle）：
-///           生命 tentacleHealth，被打中闪烁，每 shootInterval 秒从末端吐一颗追踪墨点子弹
-///           （BallShooter 的子弹染成墨色，走对象池，可以被墨线反弹）；打断后缩回，留下一摊墨迹，并请求露出一次弱点。
-///  第二阶段：所有触手都断了 → Enraged = true（血条变色、名字后显示 ENRAGED）；
-///           每 splashInterval 秒朝随机方向喷一团墨，盖住约 splashScreenFraction 的纸面 splashDuration 秒（只挡视线）；
-///           每 summonInterval 秒召唤 summonCount 只 Dog。
-///           被墨线反弹或倒戈的 Dog 撞到瓶身会伤害本体；累计撞 dogRamsToExpose 次请求露出一次弱点（瓶塞，T2 实现）。
-/// 所有对象都是代码创建的，不改场景和预制体。
-/// </summary>
 /// <summary>墨水瓶按已断触手数升级攻击的一档（T22）。</summary>
 [System.Serializable]
 public class InklingRageStep
@@ -44,6 +29,21 @@ public class InklingRageStep
     }
 }
 
+/// <summary>
+/// 第 2 页 Boss：墨水瓶章鱼 "INKLING"。由 PageDirector 按 PageConfig.bossId 通过 BossRegistry 生成（id "Inkling"）。
+///
+/// 一个打翻的墨水瓶（代码生成的涂鸦贴图），停在纸面中上部不动，瓶口伸出 tentacleCount 条墨水触手：
+///  伤害模型见 PageBoss：本体（生命 bodyHealth）任何阶段都能受伤，但只吃 × bodyDamageMultiplier 的伤害（最少 1）；
+///  触手是部位，吃正常伤害。血条只显示本体。子弹、画圈、激光、被反弹 / 倒戈的 Dog 冲撞都按这套规则结算。
+///  第一阶段：每条触手是独立的受击部位（InklingTentacle）：
+///           生命 tentacleHealth，被打中闪烁，每 shootInterval 秒从末端吐一颗追踪墨点子弹
+///           （BallShooter 的子弹染成墨色，走对象池，可以被墨线反弹）；打断后缩回，留下一摊墨迹，并请求露出一次弱点。
+///  第二阶段：所有触手都断了 → Enraged = true（血条变色、名字后显示 ENRAGED）；
+///           每 splashInterval 秒朝随机方向喷一团墨，盖住约 splashScreenFraction 的纸面 splashDuration 秒（只挡视线）；
+///           每 summonInterval 秒召唤 summonCount 只 Dog。
+///           被墨线反弹或倒戈的 Dog 撞到瓶身会伤害本体；累计撞 dogRamsToExpose 次请求露出一次弱点（瓶塞，T2 实现）。
+/// 所有对象都是代码创建的，不改场景和预制体。
+/// </summary>
 public class Inkling : PageBoss
 {
     [Header("基础")]
@@ -810,13 +810,6 @@ public class Inkling : PageBoss
 
     // ===================== 本体受伤 =====================
 
-    void OnTriggerEnter2D(Collider2D collision)
-    {
-        if (IsDead || !collision.CompareTag("Bullet")) return;
-        // 任何阶段都能打到本体，只是伤害很少（PageBoss.bodyDamageMultiplier）
-        BossDamage.HitByBullet(this, collision);
-    }
-
     protected override void OnBodyDamaged(int applied, BossHitInfo hit)
     {
         flashTimer = flashTime;
@@ -841,12 +834,7 @@ public class Inkling : PageBoss
     {
         if (IsDead) return;
         IsDead = true;
-        Vector3 p = transform.position;
-        SpawnSmokeBurst(smoke, p, 5, 0.8f);
-        AddMoney(moneyOnDefeat);
-        ReportKilled(p);
-        RaiseDefeated();
-        Destroy(gameObject); // 触手、墨迹、墨团都是子物体，一起销毁
+        FinishDefeat(smoke, 5, 0.8f, moneyOnDefeat); // 触手、墨迹、墨团都是子物体，一起销毁
     }
 
     Transform puddleRoot; // 墨迹留在纸面上：不能是 Boss 的子物体，否则会跟着弱点离场 / 抖动一起移动
