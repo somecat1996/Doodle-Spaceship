@@ -29,26 +29,37 @@ public static class RunSuperMods
         }
     }
 
+    /// <summary>按 id 找超级模组；没有时 null。</summary>
     public static RunMod Get(string id)
     {
-        foreach (RunMod m in All)
-            if (m.id == id) return m;
-        return null;
+        return RunMod.Find(All, id);
     }
 
     static string[] T(params string[] s) { return s; }
 
+    /// <summary>
+    /// 超级模组：只能选一次，卡片是粉色便利贴、右上角标 SUPER；选中时除了自身效果，还消耗一次待弹出的超级模组选择。
+    /// （RunMod 子类的示例：覆写 OnApply 加上一类模组共有的选中逻辑。）
+    /// </summary>
+    class SuperRunMod : RunMod
+    {
+        public SuperRunMod(string id, string name, string desc, string[] tags, string[] prereq, Action<RunStats> apply)
+            : base(id, name, desc, tags, prereq, 1, apply)
+        {
+            slotLabel = SlotLabel;
+            noteColor = NoteColor;
+        }
+
+        protected override void OnApply(RunStats s)
+        {
+            base.OnApply(s);
+            if (s.pendingSuperPicks > 0) s.pendingSuperPicks--; // 消耗一次待弹出的超级模组选择
+        }
+    }
+
     static RunMod Super(string id, string name, string desc, string[] tags, string[] prereq, Action<RunStats> apply)
     {
-        // 选中时消耗一次待弹出的超级模组选择
-        RunMod m = new RunMod(id, name, desc, tags, prereq, 1, s =>
-        {
-            if (apply != null) apply(s);
-            if (s.pendingSuperPicks > 0) s.pendingSuperPicks--;
-        });
-        m.slotLabel = SlotLabel;
-        m.noteColor = NoteColor;
-        return m;
+        return new SuperRunMod(id, name, desc, tags, prereq, apply);
     }
 
     static List<RunMod> Build()
@@ -75,17 +86,6 @@ public static class RunSuperMods
     /// <summary>不重复地随机抽最多 count 个可用的超级模组（已选过的、前置不满足的不出现）。</summary>
     public static List<RunMod> Draw(RunStats stats, int count, Random rng)
     {
-        List<RunMod> pool = new List<RunMod>();
-        foreach (RunMod m in All)
-            if (m.IsAvailable(stats)) pool.Add(m);
-        for (int i = pool.Count - 1; i > 0; i--)
-        {
-            int j = rng.Next(i + 1);
-            RunMod tmp = pool[i];
-            pool[i] = pool[j];
-            pool[j] = tmp;
-        }
-        if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);
-        return pool;
+        return RunMod.DrawFrom(All, stats, count, rng);
     }
 }

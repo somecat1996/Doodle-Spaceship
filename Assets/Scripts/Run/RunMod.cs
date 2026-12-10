@@ -2,9 +2,18 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// 局内模组定义（纯 C#，不用 ScriptableObject）。
+/// 局内模组定义（纯 C#，不用 ScriptableObject），也是所有模组 / 升级卡的基类。
 /// 名称和描述走本地化表：key 为 mod.<id>.name / mod.<id>.desc（LocTable），表里没有时用构造时给的英文。
 /// 描述里的数字（机身、兜底卡）放在 descArgs，表里用 {0} {1} 占位。
+///
+/// 模组分两半：
+///  - 数据和"选中时做什么"：本类。选中时 Apply 把效果写进 RunStats（一般只是改倍率、打开开关），并记一层。
+///  - 持续生效的运行时逻辑（需要每帧跑、订阅事件的）：写成 RunModEffect 的子类，挂在 RunManager 上，读 RunStats 的开关。
+///
+/// 扩展点：
+///  - 简单模组：直接 new RunMod(id, 英文名, 英文描述, 标签, 前置, 叠加上限, s => 改 RunStats)，加进模组库的 Build 列表。
+///  - 需要额外选中逻辑的一类模组：继承本类覆写 OnApply（参考 RunSuperMods.SuperRunMod），
+///    或覆写 IsAvailable 加额外的出现条件（覆写时先调 base）。
 /// </summary>
 public class RunMod
 {
@@ -57,24 +66,61 @@ public class RunMod
         this.apply = apply;
     }
 
-    /// <summary>把效果写进本局属性，并记一层。</summary>
+    /// <summary>把效果写进本局属性（OnApply），并记一层。</summary>
     public void Apply(RunStats stats)
     {
-        if (apply != null) apply(stats);
+        OnApply(stats);
         stats.AddStack(id);
     }
 
-    /// <summary>是否可以被抽到：前置全部满足，且没到叠加上限。</summary>
-    public bool IsAvailable(RunStats stats)
+    /// <summary>选中时的效果（扩展点）。默认执行构造时给的 apply 委托。</summary>
+    protected virtual void OnApply(RunStats stats)
+    {
+        if (apply != null) apply(stats);
+    }
+
+    /// <summary>是否可以被抽到（扩展点）：前置全部满足，且没到叠加上限。</summary>
+    public virtual bool IsAvailable(RunStats stats)
     {
         if (stats.GetStacks(id) >= maxStacks) return false;
         foreach (string p in prerequisites)
             if (!stats.Has(p)) return false;
         return true;
     }
+
+    // ---------------- 模组库共用的工具（RunModLibrary、RunSuperMods） ----------------
+
+    /// <summary>在 list 里按 id 找模组；没有时 null。</summary>
+    public static RunMod Find(IList<RunMod> list, string id)
+    {
+        foreach (RunMod m in list)
+            if (m.id == id) return m;
+        return null;
+    }
+
+    /// <summary>从 list 里不重复地随机抽最多 count 个当前可用（IsAvailable）的模组：Fisher-Yates 洗牌后取前 count 个。</summary>
+    public static List<RunMod> DrawFrom(IList<RunMod> list, RunStats stats, int count, Random rng)
+    {
+        List<RunMod> pool = new List<RunMod>();
+        foreach (RunMod m in list)
+            if (m.IsAvailable(stats)) pool.Add(m);
+
+        for (int i = pool.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            RunMod tmp = pool[i];
+            pool[i] = pool[j];
+            pool[j] = tmp;
+        }
+        if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);
+        return pool;
+    }
 }
 
-/// <summary>模组库：第一批 8 个 + 第二批 8 个模组。</summary>
+/// <summary>
+/// 普通模组库（升级三选一、课间商店从这里抽）。新增模组：加一个 id 常量，在 Build 里 new RunMod(...)，
+/// 再在 LocTable 里填 mod.&lt;id&gt;.name / mod.&lt;id&gt;.desc 的中英文。
+/// </summary>
 public static class RunModLibrary
 {
     public const string LongRefill = "long_refill";
@@ -116,11 +162,10 @@ public static class RunModLibrary
         }
     }
 
+    /// <summary>按 id 找普通模组；没有时 null。</summary>
     public static RunMod Get(string id)
     {
-        foreach (RunMod m in All)
-            if (m.id == id) return m;
-        return null;
+        return RunMod.Find(All, id);
     }
 
     static string[] T(params string[] s) { return s; }
@@ -204,19 +249,6 @@ public static class RunModLibrary
     /// <summary>不重复地随机抽最多 count 个可用模组。</summary>
     public static List<RunMod> Draw(RunStats stats, int count, Random rng)
     {
-        List<RunMod> pool = new List<RunMod>();
-        foreach (RunMod m in All)
-            if (m.IsAvailable(stats)) pool.Add(m);
-
-        // Fisher-Yates 洗牌后取前 count 个
-        for (int i = pool.Count - 1; i > 0; i--)
-        {
-            int j = rng.Next(i + 1);
-            RunMod tmp = pool[i];
-            pool[i] = pool[j];
-            pool[j] = tmp;
-        }
-        if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);
-        return pool;
+        return RunMod.DrawFrom(All, stats, count, rng);
     }
 }

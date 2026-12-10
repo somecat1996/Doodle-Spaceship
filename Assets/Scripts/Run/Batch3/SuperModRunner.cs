@@ -12,7 +12,7 @@ using UnityEngine;
 ///                分身被击中后消失 cloneRespawnTime 秒。
 /// Passed Note Network 的效果在 ThemeMods 里（和老师巡视在一起）。
 /// </summary>
-public class SuperModRunner : MonoBehaviour
+public class SuperModRunner : RunModEffect
 {
     [Header("Doodle Master")]
     [Tooltip("敌方子弹飞行多少秒后变成友方")]
@@ -55,7 +55,6 @@ public class SuperModRunner : MonoBehaviour
     public bool mirrorAroundCamera = true;
     public float mirrorAxisX = 0f;
 
-    RunManager run;
     readonly List<BasicBullet> bullets = new List<BasicBullet>();
     readonly List<LoopZone> zones = new List<LoopZone>();
     readonly List<Vector2> straightA = new List<Vector2>();
@@ -71,14 +70,12 @@ public class SuperModRunner : MonoBehaviour
     InkStroke mirrorSource;
     InkStroke mirror;
 
-    RunStats Stats { get { return run != null ? run.Stats : null; } }
-
     /// <summary>当前的分身（没有或已消失时为 null）。</summary>
     public CarbonCopyClone Clone { get { return clone != null && clone.gameObject.activeSelf ? clone : null; } }
 
-    void Awake()
+    protected override void Awake()
     {
-        run = GetComponent<RunManager>();
+        base.Awake();
         CombatEvents.OnLoopClosed += HandleLoopClosed;
         CombatEvents.OnBulletReflected += HandleBulletReflected;
     }

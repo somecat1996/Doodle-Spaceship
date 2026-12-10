@@ -12,7 +12,7 @@ using UnityEngine;
 ///               （飞船跟随鼠标，画线必然移动）。做法是临时改 TeacherPatrol 的公开参数 catchWhileDrawing / moveThresholdPerSecond，
 ///               注视结束时还原。
 /// </summary>
-public class ThemeMods : MonoBehaviour
+public class ThemeMods : RunModEffect
 {
     [Header("Act Natural")]
     [Tooltip("减速范围（世界单位，以飞船为中心）")]
@@ -30,7 +30,6 @@ public class ThemeMods : MonoBehaviour
     [Tooltip("在注视中画线后，本次注视的移动阈值临时改成这个值（单位/秒，足够大 = 不会因移动被抓）")]
     public float coveredMoveThreshold = 100000f;
 
-    RunManager run;
     bool looking;
     bool caughtThisLook;
     int deskCoverUsed;
@@ -44,8 +43,6 @@ public class ThemeMods : MonoBehaviour
 
     readonly List<BasicBullet> bullets = new List<BasicBullet>();
 
-    RunStats Stats { get { return run != null ? run.Stats : null; } }
-
     /// <summary>本页 Desk Cover 已用次数（调试/HUD 用）。</summary>
     public int DeskCoverUsed { get { return deskCoverUsed; } }
 
@@ -55,9 +52,9 @@ public class ThemeMods : MonoBehaviour
         CombatRules.EnemyFireHeld = false;
     }
 
-    void Awake()
+    protected override void Awake()
     {
-        run = GetComponent<RunManager>();
+        base.Awake();
         CombatRules.EnemyFireHeld = false;
         TeacherPatrol.OnPatrolWarning += HandleWarning;
         TeacherPatrol.OnPatrolLookStart += HandleLookStart;
