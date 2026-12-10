@@ -2,16 +2,35 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>玩家飞船：开局按存档设置血量、护盾、速度、加速度。</summary>
 interface Player
 {
     public void Init(int h, int s, float sp, float ac);
 }
 
-public class PlayerController : MonoBehaviour, Player
+/// <summary>
+/// 飞船（Rocket / Plane / UFO）的抽象基类：每种飞船是一个子类，挂在各自的飞船预制体根上。
+///
+/// 负责所有飞船共用的部分：
+///  - 移动：默认实时跟随鼠标（followMouseDirectly，限制在镜头内，用不含震屏的镜头位置换算）；关掉时用旧的惯性移动。
+///  - 胶水减速（Glue / IsGlued / IsLagging）：被胶水粘住时限速，离开后按 glueCatchUpSpeed 追上鼠标。
+///  - 登记：OnEnable / OnDisable 向 TargetService 登记玩家；血量显示交给 HealthManager。
+///  - 朝向：根据平滑后的移动速度 currentSpeedVector 转动贴图 playerSprite。
+///
+/// 扩展点（新增一种飞船）：
+///  - Turning()：贴图朝向。默认机头朝移动方向；UFO 覆写成左右倾斜。
+///  - 飞船的数值（血量、速度、墨水上限 / 恢复）在存档默认值（SaveSystem、ShipSaveData）里按飞船名配置；
+///    飞船自带的特性（例如 UFO 的受击判定缩小）在 RunLoadout 里按飞船名处理。
+/// 新飞船的步骤见 HANDOFF "代码架构 / 如何扩展"。
+/// </summary>
+public abstract class PlayerController : MonoBehaviour, Player
 {
+    [Tooltip("惯性移动模式：离鼠标多近开始减速")]
     public float decelerateRange = 1f;
 
+    [Tooltip("飞船贴图（子物体，带 PlayerCollider），朝向由 Turning 控制")]
     public GameObject playerSprite;
+    [Tooltip("坠毁时的烟雾预制体")]
     public GameObject smoke;
     public HealthManager healthManager;
     
@@ -69,6 +88,7 @@ public class PlayerController : MonoBehaviour, Player
         healthManager = GameObject.FindGameObjectWithTag("HealthManager").GetComponent<HealthManager>();
     }
 
+    /// <summary>开局设置：血量、护盾、速度、加速度（同时初始化 HealthManager 的显示）。</summary>
     public void Init(int h, int s, float sp, float ac)
     {
         health = h;
@@ -78,7 +98,7 @@ public class PlayerController : MonoBehaviour, Player
         healthManager.Initiate(health, shield);
     }
 
-    // Update is called once per frame
+    // 每帧：实时跟随鼠标，或旧的惯性移动
     void Update()
     {
         if (followMouseDirectly)
@@ -198,6 +218,7 @@ public class PlayerController : MonoBehaviour, Player
     [Tooltip("朝向平滑系数，越大转向越跟手")]
     public float turnSmoothing = 15f;
 
+    /// <summary>根据当前移动速度 currentSpeedVector 转动贴图（扩展点）。默认机头朝移动方向。</summary>
     protected virtual void Turning()
     {
         if (currentSpeedVector.x > 0)
@@ -206,11 +227,13 @@ public class PlayerController : MonoBehaviour, Player
             playerSprite.transform.rotation = Quaternion.Euler(0, 0, Vector2.Angle(Vector2.up, currentSpeedVector));
     }
 
+    /// <summary>平滑后的移动方向 / 速度（长度不超过 1）。诱饵技能用它决定飞出方向。</summary>
     public Vector3 CurrentSpeed()
     {
         return currentSpeedVector;
     }
 
+    /// <summary>坠毁：放烟雾并销毁飞船。</summary>
     public void Die()
     {
         ObjectPool.Spawn(smoke, transform.position, transform.rotation);

@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// 主菜单的飞船选择面板：按名字管理每艘飞船的属性卡（AttributeController），左右翻页、选中、购买。
+/// shipPrefabs 里的 name 要和存档里的飞船名（ShipSave.name，例如 "Rocket"）一致。
+/// </summary>
 public class Ships : MonoBehaviour
 {
     public ShipPrefab[] shipPrefabs;
