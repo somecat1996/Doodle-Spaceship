@@ -1,72 +1,45 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 
-public class SkillBait : MonoBehaviour, SkillController
+/// <summary>
+/// 诱饵技能：在飞船位置放出一个诱饵（Bait），沿飞船移动方向的垂直方向飞出并绕圈。
+/// 敌人、子弹优先瞄准诱饵（TargetService.NearestBait）。诱饵血量来自存档 "health"，存在时间 = 冷却时间。
+/// </summary>
+public class SkillBait : SkillBase
 {
-    public Image coolingMask;
-
+    [Tooltip("诱饵预制体（带 Bait 组件）")]
     public GameObject bait;
 
-    float coolingTime;
-    float coolingTimer;
-    bool available;
     GameObject player;
     int health;
-    // Start is called before the first frame update
-    void Start()
+
+    protected override void Start()
     {
         player = TargetService.Player; // 飞船预制体的根和子物体 Sprite 都是 Player 标签：按标签找可能拿到子物体
-
-        coolingTimer = 0;
-        available = true;
+        base.Start();
     }
 
-    // Update is called once per frame
-    void Update()
-    {
-        if (!available)
-        {
-            coolingTimer += Time.deltaTime;
-
-            coolingMask.fillAmount = 1 - coolingTimer / coolingTime;
-
-            if (coolingTimer >= coolingTime)
-            {
-                coolingTimer = 0;
-                available = true;
-            }
-        }
-    }
-
-    public void Enable()
+    protected override bool TryActivate()
     {
         if (player == null) player = TargetService.Player; // Start 时飞船可能还没生成
-        if (available && player != null)
-        {
-            GameObject newBait = Instantiate(bait, player.transform.position, player.transform.rotation);
-            PlayerController pc = player.GetComponent<PlayerController>();
-            Vector3 currentSpeed = pc != null ? pc.CurrentSpeed() : Vector3.zero;
-            Vector3 targetSpeed;
-            if (Random.Range(0, 2) == 0)
-                targetSpeed = new Vector3(currentSpeed.y, -currentSpeed.x, 0);
-            else
-                targetSpeed = new Vector3(-currentSpeed.y, currentSpeed.x, 0);
-            newBait.GetComponent<Bait>().Init(targetSpeed, health, coolingTime);
+        if (player == null) return false;
 
-            available = false;
-        }
+        GameObject newBait = Instantiate(bait, player.transform.position, player.transform.rotation);
+        PlayerController pc = player.GetComponent<PlayerController>();
+        Vector3 currentSpeed = pc != null ? pc.CurrentSpeed() : Vector3.zero;
+        // 随机朝飞船速度的左侧或右侧飞出
+        Vector3 targetSpeed;
+        if (Random.Range(0, 2) == 0)
+            targetSpeed = new Vector3(currentSpeed.y, -currentSpeed.x, 0);
+        else
+            targetSpeed = new Vector3(-currentSpeed.y, currentSpeed.x, 0);
+        newBait.GetComponent<Bait>().Init(targetSpeed, health, coolingTime);
+        return true;
     }
 
-    public void Init(SkillSave settings)
+    protected override void InitStats(SkillSave settings)
     {
-        coolingTime = settings.GetStat("cooling", coolingTime);
         health = Mathf.RoundToInt(settings.GetStat("health", health));
-    }
-
-    public bool Available()
-    {
-        return available;
     }
 }

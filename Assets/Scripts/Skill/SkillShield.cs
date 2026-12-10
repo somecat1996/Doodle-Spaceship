@@ -1,60 +1,29 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 
-public class SkillShield : MonoBehaviour, SkillController
+/// <summary>
+/// 护盾技能：给飞船加若干层护盾（HealthManager.AddShield）。层数来自存档 "number"。
+/// </summary>
+public class SkillShield : SkillBase
 {
-    public Image coolingMask;
-
-    float coolingTime;
-    float coolingTimer;
-    bool available;
     HealthManager health;
     int shieldNum;
-    // Start is called before the first frame update
-    void Start()
+
+    protected override void Start()
     {
         health = GameObject.FindGameObjectWithTag("HealthManager").GetComponent<HealthManager>();
-
-        coolingTimer = 0;
-        available = true;
+        base.Start();
     }
 
-    // Update is called once per frame
-    void Update()
+    protected override bool TryActivate()
     {
-        if (!available)
-        {
-            coolingTimer += Time.deltaTime;
-
-            coolingMask.fillAmount = 1 - coolingTimer / coolingTime;
-
-            if (coolingTimer >= coolingTime)
-            {
-                coolingTimer = 0;
-                available = true;
-            }
-        }
+        health.AddShield(shieldNum);
+        return true;
     }
 
-    public void Enable()
+    protected override void InitStats(SkillSave settings)
     {
-        if (available)
-        {
-            health.AddShield(shieldNum);
-            available = false;
-        }
-    }
-
-    public void Init(SkillSave settings)
-    {
-        coolingTime = settings.GetStat("cooling", coolingTime);
         shieldNum = Mathf.RoundToInt(settings.GetStat("number", shieldNum));
-    }
-
-    public bool Available()
-    {
-        return available;
     }
 }
