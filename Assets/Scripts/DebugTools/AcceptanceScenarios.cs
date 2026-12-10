@@ -762,7 +762,11 @@ public static class AcceptanceScenarios
         float stunned = Time.time - t0;
         Check(stunned >= stun * 0.9f, "§44 " + what + ": stun lasted only " + stunned.ToString("0.00") + "s (want " + stun + ")");
         Check(c.Current == BossWeakPointCycle.State.LeaveWarning, "§44 " + what + ": after stun expected LeaveWarning, got " + c.Current);
-        Check(!b.SelfHitStunned && GameObject.Find("BossSelfHitStars") == null, "§44 " + what + ": stun flag / stars left after the stun");
+        // 分开检查、带上细节：这一条在 12-09 的全量运行里失败过一次（之后单独跑 5 次、组合跑 2 次都通过，没能复现），下次失败时能看出是哪一样没清掉
+        Check(!b.SelfHitStunned, "§44 " + what + ": stun flag still set after the stun (state " + c.Current + ", frame " + Time.frameCount + ")");
+        GameObject leftStars = GameObject.Find("BossSelfHitStars");
+        Check(leftStars == null, "§44 " + what + ": stun stars left after the stun" + (leftStars != null
+            ? " (children " + leftStars.transform.childCount + ", at " + (Vector2)leftStars.transform.position + ", boss at " + (Vector2)b.transform.position + ", state " + c.Current + ", frame " + Time.frameCount + ")" : ""));
         yield return Wait(0f, () => c.Current == BossWeakPointCycle.State.Away, 10f, "§44 " + what + " away");
         Check(b.IsAway, "§44 " + what + ": IsAway false while Away");
     }
@@ -1007,7 +1011,11 @@ public static class AcceptanceScenarios
         // ③ 正常刷怪：记下每只敌人降落时的位置
         HashSet<int> seen = new HashSet<int>();
         int bad = 0;
-        gc.SpawnIntervalMultiplier = 0.15f; // 刷快一点，25 秒内看足够多的出生点
+        // 刷快一点，25 秒内看足够多的出生点。要改调参面板（F9）上的倍率：TuningPanel 每帧把自己的倍率写回 GameController，
+        // 直接设 gc.SpawnIntervalMultiplier 下一帧就被改回 1
+        TuningPanel tuning = UnityEngine.Object.FindAnyObjectByType<TuningPanel>();
+        if (tuning != null) tuning.spawnIntervalMultiplier = 0.15f;
+        gc.SpawnIntervalMultiplier = 0.15f;
         gc.SpawningEnabled = true;
         float until = Time.time + 25f;
         float realEnd = Time.realtimeSinceStartup + 40f;
@@ -1022,8 +1030,10 @@ public static class AcceptanceScenarios
             }
             foreach (BasicEnemy e in SmokeScenarios.Enemies())
                 if (e != null && seen.Contains(e.gameObject.GetInstanceID())) UnityEngine.Object.Destroy(e.gameObject); // 看过的落地就移除，免得场上敌人上限挡住刷怪
+            SmokeScenarios.Tick(); // 无敌 + 加速（和 Wait 一样；手写的循环不调就没有无敌）
             yield return null;
         }
+        if (tuning != null) tuning.spawnIntervalMultiplier = 1f;
         gc.SpawnIntervalMultiplier = 1f;
         Check(seen.Count >= 5, "§47 only " + seen.Count + " enemies spawned in 25s");
         Note("SpawnMargin: " + seen.Count + " spawns checked, worst random " + worst.ToString("0.00") + ", bad " + bad);
@@ -1071,6 +1081,7 @@ public static class AcceptanceScenarios
                     worstOut = Mathf.Max(worstOut, Mathf.Max(outX, outY));
                     lowest = Mathf.Min(lowest, p.y);
                 }
+                SmokeScenarios.Tick(); // 无敌 + 加速：不调的话玩家 16 秒没有无敌，会被 Boss 打死，之后 PageDirector 停止、后面的 Boss 生成不了
                 yield return null;
             }
             if (b == null || b.IsDead) { Fail("§48 " + id + " died / vanished while moving"); continue; }
