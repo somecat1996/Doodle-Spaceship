@@ -705,13 +705,6 @@ public class PencilCarrier : PageBoss
 
     // ===================== 本体受伤 =====================
 
-    void OnTriggerEnter2D(Collider2D collision)
-    {
-        if (IsDead || !collision.CompareTag("Bullet")) return;
-        // 任何阶段都能打到本体，只是伤害很少（PageBoss.bodyDamageMultiplier）
-        BossDamage.HitByBullet(this, collision);
-    }
-
     protected override void OnBodyDamaged(int applied, BossHitInfo hit)
     {
         flashTimer = flashTime;
@@ -738,12 +731,7 @@ public class PencilCarrier : PageBoss
         if (IsDead) return;
         IsDead = true;
         if (laser != null) laser.Cancel();
-        Vector3 p = transform.position;
-        SpawnSmokeBurst(smoke, p, 6, 1f);
-        AddMoney(moneyOnDefeat);
-        ReportKilled(p);
-        RaiseDefeated();
-        Destroy(gameObject); // 炮台、激光都是子物体，一起销毁
+        FinishDefeat(smoke, 6, 1f, moneyOnDefeat); // 炮台、激光都是子物体，一起销毁
     }
 
     void OnDestroy()

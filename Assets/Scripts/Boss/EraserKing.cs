@@ -634,7 +634,8 @@ public class EraserKing : PageBoss
 
     // ===================== 受伤 =====================
 
-    void OnTriggerEnter2D(Collider2D collision)
+    /// <summary>子弹碰到本体：只有从背后打中才结算伤害，正面挡下并弹飞子弹残影。</summary>
+    protected override void OnTriggerEnter2D(Collider2D collision)
     {
         if (IsDead || !collision.CompareTag("Bullet")) return;
 
@@ -711,24 +712,8 @@ public class EraserKing : PageBoss
     {
         if (IsDead) return;
         IsDead = true;
-
-        Vector3 p = transform.position;
-        if (smoke != null)
-        {
-            ObjectPool.Spawn(smoke, p, Quaternion.identity);
-            for (int i = 0; i < 4; i++)
-            {
-                float a = i * Mathf.PI * 0.5f + 0.4f;
-                ObjectPool.Spawn(smoke, p + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.6f, Quaternion.identity);
-            }
-        }
-        if (gameController == null) gameController = TargetService.GameController;
-        if (gameController != null && moneyOnDefeat > 0) gameController.AddMoney(moneyOnDefeat);
-        if (TargetService.Player != null)
-            CombatEvents.RaiseEnemyKilled(p, gameObject); // 局内成长：掉铅笔屑（Boss 不是 BasicEnemy，按 0 金币算基础经验）
-
-        RaiseDefeated();
-        Destroy(gameObject);
+        // 中心一团 + 半径 0.6 的 4 团烟雾、击败金币、掉铅笔屑、Defeated、销毁
+        FinishDefeat(smoke, 4, 0.6f, moneyOnDefeat);
     }
 
     public override int Damage()

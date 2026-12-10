@@ -763,12 +763,6 @@ public class RedPenGrader : PageBoss
 
     // ===================== 受伤 / 死亡 =====================
 
-    void OnTriggerEnter2D(Collider2D collision)
-    {
-        if (IsDead || !collision.CompareTag("Bullet")) return;
-        BossDamage.HitByBullet(this, collision);
-    }
-
     protected override void OnBodyDamaged(int applied, BossHitInfo hit)
     {
         flashTimer = flashTime;
@@ -792,12 +786,7 @@ public class RedPenGrader : PageBoss
         if (IsDead) return;
         IsDead = true;
         CancelAttacks();
-        Vector3 p = transform.position;
-        SpawnSmokeBurst(smoke, p, 6, 1.2f);
-        AddMoney(moneyOnDefeat);
-        ReportKilled(p);
-        RaiseDefeated();
-        Destroy(gameObject);
+        FinishDefeat(smoke, 6, 1.2f, moneyOnDefeat);
     }
 
     void OnDestroy()

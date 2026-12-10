@@ -52,6 +52,7 @@ public static class BossRegistry
         Register(RedPenGraderId, RedPenGrader.Spawn); // T29：默认不出现，见 Page4Options
     }
 
+    /// <summary>注册（或替换）一个 Boss 工厂：id 填到 PageConfig.bossId 就会在那一页生成这个 Boss。</summary>
     public static void Register(string id, Func<BossSpawnContext, PageBoss> factory)
     {
         if (string.IsNullOrEmpty(id) || factory == null) return;
