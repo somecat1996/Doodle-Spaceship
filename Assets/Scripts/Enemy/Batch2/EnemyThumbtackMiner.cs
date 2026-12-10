@@ -51,7 +51,7 @@ public class EnemyThumbtackMiner : BasicEnemy
         walkPhase = Random.value * 10f;
     }
 
-    void Update()
+    protected override void Update()
     {
         if (player == null)
         {
@@ -223,8 +223,7 @@ public class EnemyThumbtackMiner : BasicEnemy
 
         Damage d = collision.GetComponentInParent<Damage>();
         int dmg = (d != null ? d.Damage() : 1) + CombatRules.BulletBonusVsEnemy(collision);
-        GameController gc = TargetService.GameController;
-        if (gc != null) gc.AddMoney(money);
+        GiveMoney(money);
         flashTimer = flashTime;
         HurtFrom(dmg, collision);
     }

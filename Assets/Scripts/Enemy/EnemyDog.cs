@@ -63,7 +63,8 @@ public class EnemyDog : BasicEnemy, Sensor
     /// <summary>是否已经开始冲刺（蓄力结束）。</summary>
     public bool IsDashing { get { return aggressive && dashCountdown < 0; } }
 
-    void Update()
+    /// <summary>每帧：移动 / 冲刺；没在冲刺时感应诱饵、玩家（倒戈时感应原阵营敌人和 Boss）。</summary>
+    protected override void Update()
     {
         if (player == null)
             Die();

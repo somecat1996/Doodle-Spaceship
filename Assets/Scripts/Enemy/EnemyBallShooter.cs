@@ -2,26 +2,12 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class EnemyBallShooter : BasicShooter
+/// <summary>球形炮：蓄力动画结束时（动画事件 ShootBall）发射一颗子弹。</summary>
+public class EnemyBallShooter : ChargeShooter
 {
-    public override void Shoot()
-    {
-        shootTimer += Time.deltaTime;
-        if (shootTimer >= shootTime && canShoot)
-        {
-            shootTimer = 0;
-            animator.SetTrigger("Charge");
-            canShoot = false;
-        }
-    }
-
+    /// <summary>动画事件：发射。</summary>
     public void ShootBall()
     {
         SpawnBullet();
-    }
-
-    public void CanShoot()
-    {
-        canShoot = true;
     }
 }
