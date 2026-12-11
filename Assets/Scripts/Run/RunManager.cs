@@ -740,7 +740,10 @@ public class RunManager : MonoBehaviour
 
     /// <summary>
     /// 挑倒戈名额并倒戈（T35 从 HandleLoopClosed 抽出来）：圈内能倒戈（canFlip）的普通敌人里，已倒戈的只刷新时间、不占名额；
-    /// 其余按"离圈心近的优先"占名额，名额 = 同时上限 flipCap − 现有倒戈数，再受 maxFlipsPerLoop 限制。
+    /// 其余按"离圈心近的优先"倒戈，一次最多 flipCap 个（再受 maxFlipsPerLoop 限制）。
+    /// 名额满（12-11，PLAYTEST 第 54 条）：空名额 = flipCap − 现有倒戈数，不够时按倒戈先后（EnemyFaction.TurnOrder）挤掉最早倒戈的，
+    /// 先倒戈新的，再让被挤掉的走 BreakAndBurst（墨水爆开、给一次金币、消失）；先后顺序只看倒戈时间，这次圈里刚刷新时间的旧倒戈也可能被挤掉。
+    /// 圈住的超过 flipCap 个时，多出来的照常扣血（不挤掉这次新倒戈的）。
     /// 跳过已死（含本帧刚死的 IsDead）和降落中的敌人。newlyFlipped 不为 null 时把本次新倒戈的敌人加进去（不含只刷新时间的）。
     /// 不检查笔：调用方决定这次画圈要不要倒戈（见 LoopFlipsEnemies）。
     /// </summary>
@@ -767,9 +770,14 @@ public class RunManager : MonoBehaviour
         }
         if (flipCandidates.Count == 0) return;
 
-        int slots = Mathf.Max(0, s.flipCap) - CountAllies();
-        if (maxFlipsPerLoop > 0) slots = Mathf.Min(slots, maxFlipsPerLoop);
-        if (slots <= 0) { flipCandidates.Clear(); return; }
+        int cap = Mathf.Max(0, s.flipCap);
+        int want = Mathf.Min(flipCandidates.Count, cap);
+        if (maxFlipsPerLoop > 0) want = Mathf.Min(want, maxFlipsPerLoop);
+        int free = Mathf.Max(0, cap - CountAllies());
+        displaced.Clear();
+        if (want > free) OldestAllies(want - free, displaced); // 名额满：挤掉最早倒戈的
+        int slots = Mathf.Min(want, free + displaced.Count);
+        if (slots <= 0) { flipCandidates.Clear(); displaced.Clear(); return; }
 
         // 名额不够时优先策反离圈中心近的
         flipCandidates.Sort((a, b) =>
@@ -780,6 +788,22 @@ public class RunManager : MonoBehaviour
             if (EnemyFaction.Flip(e, s.flipDuration) != null && newlyFlipped != null) newlyFlipped.Add(e);
         }
         flipCandidates.Clear();
+        // 新的先倒戈、再爆开旧的：爆开只伤原阵营敌人，不会把刚倒戈的炸死
+        foreach (EnemyFaction f in displaced)
+            if (f != null) f.BreakAndBurst();
+        displaced.Clear();
+    }
+
+    readonly List<EnemyFaction> displaced = new List<EnemyFaction>();
+
+    /// <summary>按倒戈先后（TurnOrder 从小到大）挑出最早倒戈的 n 个（不足 n 个时全给）。</summary>
+    static void OldestAllies(int n, List<EnemyFaction> result)
+    {
+        List<EnemyFaction> all = new List<EnemyFaction>();
+        foreach (EnemyFaction f in FindObjectsByType<EnemyFaction>(FindObjectsSortMode.None))
+            if (f.enabled && f.Remaining > 0f && f.Enemy != null && !f.Enemy.IsDead) all.Add(f);
+        all.Sort((a, b) => a.TurnOrder.CompareTo(b.TurnOrder));
+        for (int i = 0; i < all.Count && result.Count < n; i++) result.Add(all[i]);
     }
 
     /// <summary>

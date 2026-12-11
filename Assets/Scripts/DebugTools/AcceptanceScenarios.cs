@@ -1205,6 +1205,112 @@ public static class AcceptanceScenarios
         Note("AllyCoins done");
     }
 
+    // ================= P54 倒戈名额满：挤掉最早倒戈的（12-11） =================
+
+    /// <summary>
+    /// PLAYTEST 第 54 条：名额（4）满时，辣条再圈新敌人，按倒戈先后挤掉最早倒戈的（墨水爆开、给一次金币、消失），新圈的倒戈、不掉血、不给画圈金币。
+    /// </summary>
+    public static IEnumerator AllyCapReplace()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        RunManager rm = RunManager.Instance;
+        InkSystem ink = InkSystem.Instance;
+        if (gc == null || rm == null || ink == null) { Fail("P54 no GameController / RunManager / InkSystem"); yield break; }
+        gc.SpawningEnabled = false;
+        if (TeacherPatrol.Instance != null) TeacherPatrol.Instance.SetEnabled(false);
+        rm.Stats.pen = PenType.SpicyStrip;
+        rm.Stats.flipCap = 4;
+        rm.Stats.flipDuration = 60f; // 测试期间不会自己到时
+        yield return SmokeScenarios.WaitReal(0.3f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+
+        Rect a = EnemyDropIn.PlayArea();
+        GameObject prefab = Prefab("BallShooter") ?? gc.enemyList[0];
+        // 上排 4 只依次单独圈（倒戈先后 = 0,1,2,3），彼此相距大于爆开半径
+        List<BasicEnemy> old = new List<BasicEnemy>();
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 p = new Vector2(Mathf.Lerp(a.xMin + 1f, a.xMax - 1f, i / 3f), a.yMax - 0.8f);
+            GameObject go = SmokeScenarios.SpawnNoDrop(prefab, p);
+            BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+            if (e == null) { Fail("P54 spawn failed"); yield break; }
+            e.health = 50; e.money = 10 + i;
+            NoFire(e);
+            old.Add(e);
+        }
+        yield return Wait(0.3f);
+        foreach (BasicEnemy e in old)
+        {
+            ink.DebugResolveLoop(Square(e.transform.position, 0.6f));
+            yield return null;
+            Check(e != null && e.IsAlly, "P54 old enemy did not turn");
+        }
+
+        // 下排 2 只一起圈：挤掉最早的两只（old[0]、old[1]），它们各给一次金币；新的两只倒戈、不掉血
+        List<BasicEnemy> fresh = new List<BasicEnemy>();
+        for (int i = 0; i < 2; i++)
+        {
+            Vector2 p = new Vector2(Mathf.Lerp(a.xMin + 2f, a.xMax - 2f, i), a.yMin + 1.2f);
+            GameObject go = SmokeScenarios.SpawnNoDrop(prefab, p);
+            BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+            if (e == null) { Fail("P54 spawn failed"); yield break; }
+            e.health = 50; e.money = 3;
+            NoFire(e);
+            fresh.Add(e);
+        }
+        yield return Wait(0.3f);
+        int wallet = gc.Wallet;
+        int expect = old[0].money + old[1].money;
+        ink.DebugResolveLoop(new List<Vector2> { new Vector2(a.xMin, a.yMin), new Vector2(a.xMax, a.yMin), new Vector2(a.xMax, a.yMin + 2.4f), new Vector2(a.xMin, a.yMin + 2.4f) });
+        Check(old[0] == null || old[0].IsDead, "P54 earliest ally was not replaced");
+        Check(old[1] == null || old[1].IsDead, "P54 second earliest ally was not replaced");
+        Check(old[2] != null && !old[2].IsDead && old[2].IsAlly, "P54 third ally should stay turned");
+        Check(old[3] != null && !old[3].IsDead && old[3].IsAlly, "P54 newest old ally should stay turned");
+        foreach (BasicEnemy e in fresh)
+        {
+            Check(e != null && e.IsAlly, "P54 new looped enemy did not turn with the cap full");
+            Check(e != null && e.health == 50, "P54 new ally lost HP: " + (e != null ? e.health : -1));
+        }
+        Check(gc.Wallet - wallet == expect, "P54 replacing paid " + (gc.Wallet - wallet) + " (want " + expect + ": once per replaced ally, nothing for the new ones)");
+        yield return null;
+        int allies = 0;
+        foreach (EnemyFaction f in UnityEngine.Object.FindObjectsByType<EnemyFaction>(FindObjectsSortMode.None))
+            if (f.enabled && f.Remaining > 0f) allies++;
+        Check(allies == 4, "P54 allies after replacing: " + allies + " (want 4)");
+
+        // 再圈一只：挤掉剩下最早的 old[2]
+        GameObject go2 = SmokeScenarios.SpawnNoDrop(prefab, new Vector2(a.center.x, a.center.y));
+        BasicEnemy one = go2 != null ? go2.GetComponent<BasicEnemy>() : null;
+        if (one == null) { Fail("P54 spawn failed"); yield break; }
+        one.health = 50;
+        NoFire(one);
+        yield return Wait(0.3f);
+        wallet = gc.Wallet;
+        int m2 = old[2].money;
+        ink.DebugResolveLoop(Square(one.transform.position, 0.6f));
+        Check(one.IsAlly, "P54 single new enemy did not turn");
+        Check(old[2] == null || old[2].IsDead, "P54 next earliest ally was not replaced");
+        Check(old[3] != null && !old[3].IsDead && old[3].IsAlly, "P54 newer ally was replaced out of order");
+        Check(gc.Wallet - wallet == m2, "P54 second replace paid " + (gc.Wallet - wallet) + " (want " + m2 + ")");
+        yield return Wait(0.5f);
+        Check(gc.Wallet - wallet == m2, "P54 coins changed after replacing: " + (gc.Wallet - wallet));
+
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) if (e != null) UnityEngine.Object.Destroy(e.gameObject);
+        rm.Stats.flipDuration = new RunStats().flipDuration;
+        gc.SpawningEnabled = true;
+        Note("AllyCapReplace done");
+    }
+
+    /// <summary>不让这只射手开火（流弹打中别的敌人会给钱，干扰金币检查）。</summary>
+    static void NoFire(BasicEnemy e)
+    {
+        BasicShooter s = e as BasicShooter;
+        if (s != null) s.shootTime = 9999f;
+    }
+
     // ================= P37 第 4 页默认内容（12-11） =================
 
     /// <summary>
