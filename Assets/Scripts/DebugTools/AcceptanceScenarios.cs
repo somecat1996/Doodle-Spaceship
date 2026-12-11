@@ -269,7 +269,7 @@ public static class AcceptanceScenarios
 
     // ================= §28 倒戈 =================
 
-    /// <summary>§28：画圈同时倒戈最多 4 个；结束时墨水爆开消失；消失的倒戈敌人不给金币。</summary>
+    /// <summary>§28：画圈同时倒戈最多 4 个；结束时墨水爆开消失；消失时每只给一次金币（= 它的 money，12-11 第 48 条）。</summary>
     public static IEnumerator AllyRules()
     {
         SmokeScenarios.ResetFlags();
@@ -307,6 +307,8 @@ public static class AcceptanceScenarios
         foreach (BasicEnemy e in spawned) if (e != null && e.IsAlly) allies++;
         Check(allies == Mathf.Min(cap, spawned.Count), "§28 one loop turned " + allies + " enemies (cap " + cap + ")");
         int wallet = gc.Wallet;
+        int expectCoins = 0;
+        foreach (BasicEnemy e in spawned) if (e != null && e.IsAlly) expectCoins += e.money;
         float dur = rm.Stats.flipDuration;
         yield return Wait(dur + 1.5f);
         int still = 0, alive = 0;
@@ -318,7 +320,7 @@ public static class AcceptanceScenarios
         }
         Check(still == 0, "§28 " + still + " allies still turned after " + (dur + 1.5f) + "s");
         Check(alive == spawned.Count - allies, "§28 turned enemies should burst and vanish: alive " + alive + ", expected " + (spawned.Count - allies));
-        Check(gc.Wallet == wallet, "§28 vanished allies gave coins (" + wallet + " -> " + gc.Wallet + ")");
+        Check(gc.Wallet - wallet == expectCoins, "§28 bursting allies paid " + (gc.Wallet - wallet) + " coins (want " + expectCoins + ")");
         gc.SpawningEnabled = true;
         Note("AllyRules done");
     }
@@ -1140,6 +1142,67 @@ public static class AcceptanceScenarios
             Check(Loc.Get("codex." + n + ".name", "") != "", "T30 no codex name for " + n);
         }
         Note("Page4EnemySwitch done");
+    }
+
+    // ================= P48 倒戈敌人给钱（12-11） =================
+
+    /// <summary>
+    /// PLAYTEST 第 48 条：辣条圈住的敌人倒戈那一刻不给钱；倒戈结束墨水爆开消失时每只给一次 money（和普通敌人一样），之后不再给。
+    /// 课本骑士护盾碎掉那种提前爆开（BreakAndBurst）也给一次。
+    /// </summary>
+    public static IEnumerator AllyCoins()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        GameController gc = TargetService.GameController;
+        RunManager rm = RunManager.Instance;
+        InkSystem ink = InkSystem.Instance;
+        if (gc == null || rm == null || ink == null) { Fail("P48 no GameController / RunManager / InkSystem"); yield break; }
+        gc.SpawningEnabled = false;
+        if (TeacherPatrol.Instance != null) TeacherPatrol.Instance.SetEnabled(false);
+        rm.Stats.pen = PenType.SpicyStrip;
+        rm.Stats.flipCap = 4;
+        rm.Stats.flipDuration = 2f;
+        yield return SmokeScenarios.WaitReal(0.3f);
+        foreach (BasicEnemy e in SmokeScenarios.Enemies()) UnityEngine.Object.Destroy(e.gameObject);
+        yield return null;
+
+        Rect a = EnemyDropIn.PlayArea();
+        GameObject prefab = Prefab("BallShooter") ?? gc.enemyList[0];
+        List<BasicEnemy> turned = new List<BasicEnemy>();
+        for (int i = 0; i < 3; i++)
+        {
+            // 彼此相距大于爆开半径，场上没有原阵营敌人，倒戈的不开火
+            Vector2 p = new Vector2(Mathf.Lerp(a.xMin + 1f, a.xMax - 1f, i / 2f), a.yMax - 0.8f);
+            GameObject go = SmokeScenarios.SpawnNoDrop(prefab, p);
+            BasicEnemy e = go != null ? go.GetComponent<BasicEnemy>() : null;
+            if (e != null) { e.health = 50; e.money = 7 + i; turned.Add(e); }
+        }
+        if (turned.Count != 3) { Fail("P48 spawned " + turned.Count + " of 3"); yield break; }
+        yield return Wait(0.3f);
+        int wallet = gc.Wallet;
+        ink.DebugResolveLoop(new List<Vector2> { new Vector2(a.xMin, a.yMin), new Vector2(a.xMax, a.yMin), new Vector2(a.xMax, a.yMax), new Vector2(a.xMin, a.yMax) });
+        yield return null;
+        foreach (BasicEnemy e in turned) Check(e != null && e.IsAlly, "P48 looped enemy did not turn");
+        Check(gc.Wallet == wallet, "P48 turning paid coins at turn time (" + wallet + " -> " + gc.Wallet + ")");
+
+        // 第三只提前爆开（同课本骑士护盾碎掉）：马上给它那一份
+        BasicEnemy early = turned[2];
+        EnemyFaction ef = early.GetComponent<EnemyFaction>();
+        if (ef == null) { Fail("P48 no EnemyFaction on a turned enemy"); yield break; }
+        ef.BreakAndBurst();
+        Check(gc.Wallet - wallet == early.money, "P48 early burst paid " + (gc.Wallet - wallet) + " (want " + early.money + ")");
+        ef.BreakAndBurst(); // 再调一次不重复给
+        Check(gc.Wallet - wallet == early.money, "P48 second BreakAndBurst paid again (" + (gc.Wallet - wallet) + ")");
+
+        int expect = turned[0].money + turned[1].money + early.money;
+        yield return Wait(0f, () => (turned[0] == null || turned[0].IsDead) && (turned[1] == null || turned[1].IsDead), 8f, "P48 allies burst");
+        Check(gc.Wallet - wallet == expect, "P48 bursting allies paid " + (gc.Wallet - wallet) + " in total (want " + expect + ")");
+        yield return Wait(1f);
+        Check(gc.Wallet - wallet == expect, "P48 coins changed after the burst: " + (gc.Wallet - wallet) + " (want " + expect + ")");
+        rm.Stats.flipDuration = new RunStats().flipDuration;
+        gc.SpawningEnabled = true;
+        Note("AllyCoins done");
     }
 
     // ================= P37 第 4 页默认内容（12-11） =================
