@@ -26,6 +26,16 @@ public class EnemyFaction : MonoBehaviour
     SpriteRenderer[] outlines;
     SpriteRenderer marker;
 
+    static int turnCounter;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetTurnCounter() { turnCounter = 0; }
+
+    /// <summary>倒戈先后顺序（越小越早）：每次新倒戈时递增，只刷新时间不变。名额满时挤掉最早的（RunManager.FlipEnemiesInLoop，第 54 条）。</summary>
+    public int TurnOrder { get; private set; }
+
+    /// <summary>倒戈中的敌人（不在倒戈状态时可能为 null 或已经变回敌人）。</summary>
+    public BasicEnemy Enemy { get { return enemy; } }
+
     /// <summary>剩余策反时间（秒）；不在策反状态时为 0。</summary>
     public float Remaining { get { return enabled && enemy != null ? remaining : 0f; } }
 
@@ -59,6 +69,7 @@ public class EnemyFaction : MonoBehaviour
                 originalColors[i] = renderers[i].color;
             enemy.Faction = Faction.Ally;
             enabled = true;
+            TurnOrder = ++turnCounter;
             CreateVisuals();
             if (!inherited) CombatEvents.RaiseEnemyTurned(enemy); // 继承来的不重复计数（图鉴、统计、教程）
         }
@@ -201,7 +212,7 @@ public class EnemyFaction : MonoBehaviour
         End();
     }
 
-    /// <summary>提前结束倒戈并墨水爆开（课本骑士护盾碎掉时用）；burstOnEnd 关掉时直接移除。</summary>
+    /// <summary>提前结束倒戈并墨水爆开（课本骑士护盾碎掉、名额满被新倒戈的挤掉时用）；burstOnEnd 关掉时直接移除。</summary>
     public void BreakAndBurst()
     {
         BasicEnemy e = enemy;
