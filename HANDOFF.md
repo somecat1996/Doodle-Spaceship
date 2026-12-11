@@ -155,7 +155,7 @@
 - Boss 按页配置：`PageConfig.bossId`（默认第 2 页 `Inkling`，第 3 页 `PencilCarrier`，其余 `EraserKing`）→ `BossRegistry.Spawn(id, BossSpawnContext)`。Boss 都继承 `PageBoss`（`DisplayName`、`HealthRatio`、`Enraged`、`Defeated` 事件）；加新 Boss = 继承 `PageBoss` + 在 `BossRegistry` 静态构造里 `Register`。**Shift+F4** 在 `debugJumpPageNumbers`（默认 2、3）里轮流跳到那一页的 Boss；**Shift+数字** 直接跳到第 n 页的 Boss。
 - `Inkling`（第 2 页）：倒扣的墨水瓶停在中上部，4 条触手（`InklingTentacle`，各 10 血）是独立受击部位，每 3 秒从末端吐染黑的 BallShooter 子弹（独立对象池）。**T22：**按已断触手数分档升级攻击（`rageByBroken`：吐弹更快、一次多颗扇形、断 2 条起瓶身喷扇形墨点并有 0.5 秒预警，每秒墨点数 1.33 → 2.5 → 3.0 → 3.4 → 第二阶段 3.5）；第一阶段只有打断触手才露出弱点（不按累计伤害，`forcedExposeInPhaseOne` 默认关）。本体 30 血，任何阶段都能受伤（很少）；触手全断进入第二阶段，每 8 秒喷墨团（`InklingSplat`，只挡视线）、每 10 秒召唤 2 只 Dog；被反弹 / 倒戈的 Dog 撞瓶身累计 `dogRamsToExpose`（3）次请求露出弱点。贴图由 `BossDoodle` 程序生成。
 - `PencilCarrier`（第 3 页，task/boss-pencil）：横躺的大铅笔（`PencilDoodle` 程序生成贴图）在纸面上部左右移动，身下 4 个卷笔刀炮台（`PencilTurret`，各 8 血）每 2.5 秒发三棱镜弹（借 Prism 预制体的子弹，走对象池；**T22：**速度 × `prismSpeedMult` 0.5，即 20 → 10；开火前 `turretTelegraph` 0.5 秒显示收缩红圈 + 瞄准线，`ShotTelegraph`）；本体任何阶段都能受伤（很少）；打掉炮台、反射回来的激光打中本体都请求露出弱点。直尺激光（`RulerLaser`）每 10 秒：笔尖朝玩家画 1.5 秒预警线 → 1 秒激光，伤玩家、摧毁经过的炮台、碰墨线反射。第二阶段笔尖朝下、每 4 秒 5 发扇面（开火前 `fanTelegraph` 0.6 秒预警，每发一条瞄准线）、激光 6 秒一次；本体 40 血，被反射回来的激光打本体（两个阶段）原始伤害 5 × 本体倍率。激光折线计算在 `Enemy/LaserPath.cs`（EnemyLaser 也改用它）。
-- `EraserKing`：第 1、4 页。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝；激光、冲撞也按来向判断，画圈不判断）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）；受到 `dashHitsToTrigger`（8）次攻击后蓄力冲刺（T22；背面命中和正面挡下都算，冲刺 / 发晕 / 离场期间不计，冲刺后清零；旧的每 12 秒冲刺 `enableTimedDash` 默认关），撞到活动范围边缘发晕 2.5 秒（T1 新增）。反弹子弹背面命中累计 5 次、撞墙发晕各请求一次露出弱点。
+- `EraserKing`：第 1 页（第 4 页只在调试面板关掉红笔老师开关时出现，12-11 起第 4 页默认是红笔老师）。复用 Eraser 预制体并放大约 3 倍；在上、中、下三行来回移动；只有背面能受伤（正面挡弹并闪蓝；激光、冲撞也按来向判断，画圈不判断）；擦墨线和正面扫过的子弹；每 6 秒召唤 2 只 BallShooter（上限 6）；半血后狂暴（" - ENRAGED"，移速约翻倍）；受到 `dashHitsToTrigger`（8）次攻击后蓄力冲刺（T22；背面命中和正面挡下都算，冲刺 / 发晕 / 离场期间不计，冲刺后清零；旧的每 12 秒冲刺 `enableTimedDash` 默认关），撞到活动范围边缘发晕 2.5 秒（T1 新增）。反弹子弹背面命中累计 5 次、撞墙发晕各请求一次露出弱点。
 
 ### 存档 `Assets/Scripts/Save/`
 - `SaveSystem`（静态）：唯一的存档入口，JSON 存在 `persistentDataPath/save.json`，写入是原子的（`.tmp` 替换，旧文件留 `.bak`）。常用：`Data`、`Coins`、`SetCoins`、`TryBuyShip`、`TryBuySkill`、`TryUpgradeShipStat`、`GetUpgradePrice`、`SelectShip`、`SelectSkill`、`Save`、`DeleteSave`。
@@ -211,9 +211,11 @@
   EditMode 把 `PlayMode` 换成 `EditMode`。结果看 xml 里 `<test-run ... passed= failed=>`，失败原因在 `<failure><message>`；`[Smoke]` 开头的日志是进度。本机一次：EditMode 约 10 秒、PlayMode 约 2 分钟（不含首次导入）。
 - 跑完 Unity 可能顺手改写 `ProjectSettings/TimeManager.asset`、`SceneTemplateSettings.json`（新版本的格式），不用提交。
 
-### 第 4 页新内容的开关 `Pages/Page4Options.cs`（T29、T30，默认全关）
+### 第 4 页新内容的开关 `Pages/Page4Options.cs`（T29、T30；12-11 起默认全开，PLAYTEST 第 37 条）
 - `RedPenBoss`：第 4 页 Boss 换成 `Boss/RedPenGrader`，试卷上多红笔痕迹。`Enemies`：`TapeRacer`、`MultipleChoice` 加入第 4 页刷怪（进入第 4 页时生效）。
-- 在调试面板 Boss / Enemies 页勾选，退出 Play 恢复关闭。默认打开：把 `Page4Options` 里的 `DefaultXxx` 改成 true（`RedPenSwitch`、`Page4EnemySwitch` 两个测试检查"默认关"，要跟着改）。
+- 默认值只看 `Page4Options` 里的 `DefaultRedPenBoss` / `DefaultEnemies`（现在都是 true）。在调试面板 Boss / Enemies 页可以取消勾选，本次运行里重开一局也保持关闭，退出 Play / 重启游戏恢复默认（打开）。
+- 不存档：PlayerPrefs 和存档里都没有这两个开关，不会被旧存档盖掉。`PageDirector.useRedPenBoss` / `usePage4Enemies` 保持 false（读取时和静态值取或，勾上等于强制打开，调试面板就关不掉了）。
+- 测试：`RedPenSwitch`、`Page4EnemySwitch` 检查"默认开"并对比关 / 开两种状态，`Page4Defaults`（P37）检查不碰开关时第 4 页就是红笔老师 + 两种新敌人。
 - 两种敌人总在 `enemyList` 里（调试面板能生成），靠 `SpawnSettings.DefaultRules` 里的权重 0 保证不刷出来，**不要删那两行**：查不到规则的敌人会用默认权重 1.5。
 - 选择题的假子弹是 `FakeBullets`（没有碰撞体，不是 `BasicBullet`），所有子弹系统都看不到它；需要清子弹的地方要另外调 `FakeBullets.ClearAll()`。
 
@@ -318,8 +320,8 @@
 | T26 | `task/code-review-sweep-4` | 第四轮代码审查（T19–T24）：修 1 个（橡皮王离场预警期间攒冲刺次数、回场就冲刺），4 个待定点；PLAYTEST 第 4 次脚本补 T23–T24 | 第 43 节 |
 | T27 | `task/acceptance-tests` | 自动验收测试：PlayMode +11、EditMode +1（共 PlayMode 16、EditMode 5），ACCEPTANCE 第 20–43 节 40 条标〔自动〕，PLAYTEST 末尾人工验收精简清单（36 条） | ACCEPTANCE 开头的提示 |
 | T28 | `task/perf-stress` | 性能压力测试（300+ 子弹、30+ 敌人、60 秒，Explicit 不进 Run All）+ 3 个安全优化（CompareTag、TryGetComponent、胶水痕包围盒）：每帧 GC 42.5 → 17.5 KB；报告在仓库外 `_reports/perf-T28.md` | 不需要人工验收（冒烟测试全过） |
-| T29 | `task/boss-redpen` | 第 4 页 Boss 红笔阅卷老师，`Page4Options.RedPenBoss` 默认关 | 第 5 次试玩脚本 |
-| T30 | `task/enemies-page4` | 第 4 页敌人：涂改带小车、选择题方框（`Enemy/Page4/`），`Page4Options.Enemies` 默认关 | 第 5 次试玩脚本 |
+| T29 | `task/boss-redpen` | 第 4 页 Boss 红笔阅卷老师，`Page4Options.RedPenBoss`（12-11 起默认开，`task/page4-defaults`） | 第 5 次试玩脚本 |
+| T30 | `task/enemies-page4` | 第 4 页敌人：涂改带小车、选择题方框（`Enemy/Page4/`），`Page4Options.Enemies`（12-11 起默认开，`task/page4-defaults`） | 第 5 次试玩脚本 |
 | T31 | `task/perf-followup` | 偶发卡顿帧定位并修好，打击反馈特效上限 300；报告在仓库外 `_reports/perf-T31.md` | 不需要人工验收 |
 | T32 | `task/code-review-sweep-5` | 检查 T29–T31，修 2 处：倒戈敌人一次冲刺撞红笔可能算两次；翻页 / 课间时假子弹和涂改带没清掉。新增设计点 79–86 | PLAYTEST "第 5 次试玩脚本" |
 | T33 | `task/boss-selfhit-stun` | 铅笔母舰 / 红笔老师被自己反射回来的激光 / 叉打中：激光照常播完，先晕 2.5 秒（星星 + 横幅）再离场；调试面板 "Self-hit stun" | 第 44 节，自动 S44_SelfHitStun |
