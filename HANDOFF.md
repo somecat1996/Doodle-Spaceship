@@ -123,7 +123,7 @@
   - 第三批主题模组（老师巡视，`Run/Batch3/ThemeMods.cs`，只订阅 TeacherPatrol 的事件）：Act Natural → Desk Cover → Passing Notes。Passing Notes 通过 `CombatRules.EnemyFireHeld` / `HoldFire(enemy)` 让敌人停火（`BasicShooter.SpawnBullet`、激光、课本骑士、图钉怪里各有一行检查）。
 - **倒戈（T10；T35 改由辣条触发）**：用辣条画圈时，`InkSystem.ResolveLoop` 先调 `RunManager.FlipEnemiesInLoop` 挑名额（离圈心近的优先，名额 = `flipCap` − 现有倒戈数，再受 `maxFlipsPerLoop` 限制），被选中的挂 `EnemyFaction`、这次不掉血不给钱，其余照常扣血；然后设 `LoopFlipsResolved`，随后的 `OnLoopClosed` 不再重复处理。`RunStats.flipOnLoop`（调试开关）= 旧规则（先扣血，活下来的倒戈）。Graffiti Turn 模组已删（常量 `RunModLibrary.GraffitiTurn` 标了 Obsolete）。One-Stroke Art 的 `LoopZone` 不看笔、不受上限限制。时长 `RunStats.flipDuration`（6 秒）、同时上限 `flipCap`（默认 4）；其余参数都在 `RunManager.ally`（`AllySettings`，`AllySettings.Current` 读取）。
   - 统一标记：染蓝（`allyColor` / `tintStrength`）+ 身后放大剪影描边 + 头顶小星星（`AllyVisualPiece`，主人倒戈结束或被复制出来时自毁），最后 `blinkTime` 秒闪烁。
-  - 结束时 `burstOnEnd`（默认开）：`AllyInkBurst.Explode` 对半径内原阵营敌人 `HurtByAlly`、对 Boss 本体/部位走 `TakeBossHit`（来源 Other，弱点不吃），特效 `AllyInkBurstFx`（对象池），然后 `BasicEnemy.Vanish()`（不算击杀，照常掉铅笔屑）。关掉 = 变回敌人。
+  - 结束时 `burstOnEnd`（默认开）：`AllyInkBurst.Explode` 对半径内原阵营敌人 `HurtByAlly`、对 Boss 本体/部位走 `TakeBossHit`（来源 Other，弱点不吃），特效 `AllyInkBurstFx`（对象池），然后 `BasicEnemy.Vanish()`（不算击杀，照常掉铅笔屑）。爆开消失前 `EnemyFaction.PayBurstCoins` 给一次金币 = 这只敌人的 `money`（12-11 第 48 条：倒戈那一刻不给，到时爆开 / 骑士护盾碎掉 `BreakAndBurst` 时给，每只只给一次；倒戈期间被打死的按原来的受击规则给，不再多给）。关掉 = 变回敌人，不给。
   - 伤害归属约定：倒戈敌人的子弹设 `BasicBullet.Shooter`；敌人的受击回调用 `HurtFrom(d, collider)`（是倒戈子弹就走 `HurtByAlly`）；冲撞 / 激光 / 爆开直接 `HurtByAlly(d, ally)`；打 Boss 时自己发 `CombatEvents.RaiseAllyDamage`。新敌人照这个写，倒戈统计才完整。
   - 各敌人：射手类朝最近敌人/Boss 部位开火；Dog 反复冲撞（`dogDashTime` 后停下重找目标）；墨渍冲撞；课本骑士 = 飞船旁的移动护盾（`knightBlocks` 发后碎掉提前爆开）；图钉怪在敌人最密处加速布雷；橡皮怪追着擦敌方子弹（没子弹时开火）。
   - 模组：Overtime 拖堂（时长 +2）、Study Group 学习小组（上限 +1）、Leaky Pen 漏墨钢笔（爆开伤害 +1、半径 ×1.25，`RunStats.allyBurstDamageBonus` / `allyBurstRadiusMult`），都要辣条，各 2 层。
@@ -341,7 +341,7 @@
 - **离场期间任何画圈都算用掉弱点机会**（包括在别处画圈清子弹）：Lin 已确认保持现状。
 - **中文字体**：`LegacyRuntime.ttf` 本身没有中文字形，中文靠操作系统的字体回退。Windows / macOS 一般正常；如果某台机器上中文显示成方块，需要导入一个带中文的开源字体并设为 `UIFont.Default`。
 - **Boss 出场前和 Boss 战期间老师不巡视**（T9）：普通阶段剩余不到 `PageDirector.teacherQuietBeforeBoss`（默认 8 秒）时、以及清场阶段开始时挂起 TeacherPatrol，挂起时取消已排队、未落地的粉笔擦；翻页后恢复。所以正常流程里板擦打 Boss 的伤害（`bossDamage`）只有 F8 调试时才会出现。
-- **倒戈数值全部未试玩**（T10）：爆开伤害 2 / 半径 1.3、骑士挡 6 发、上限 4 都是估的；倒戈敌人现在结束时消失而不是变回敌人，经济（少一次击杀的金币）和节奏要试玩确认。待 Lin 定的点见 ACCEPTANCE "设计上可能不同" 第 39–43 条。
+- **倒戈数值全部未试玩**（T10）：爆开伤害 2 / 半径 1.3、骑士挡 6 发、上限 4 都是估的；倒戈敌人现在结束时消失而不是变回敌人，经济（12-11 起爆开时补一次金币）和节奏要试玩确认。待 Lin 定的点见 ACCEPTANCE "设计上可能不同" 第 39–43 条。
 - 一局中途直接关窗（Alt+F4）现在也会结算本局金币（T9，`GameController.OnApplicationQuit`）。
 - 菜单购买飞船和技能没反应的问题已在 `task/fix-menu-buy`（12 月 3 日合并）修复，第 1 次试玩没有再报告；第 2 次试玩顺带确认。
 - `HealthManager.Damage` 不检查无敌，外部伤害请走 `PlayerCollider.TakeHit`。

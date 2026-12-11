@@ -209,7 +209,7 @@ public abstract class BasicEnemy : MonoBehaviour, Damage, Enemy, Enity
         else Hurt(d);
     }
 
-    /// <summary>移除（不算击杀：不掉经验、不给钱），播放烟雾。倒戈结束墨水爆开后用。</summary>
+    /// <summary>移除（不算击杀：不掉经验，这里也不给钱），播放烟雾。倒戈结束墨水爆开后用（爆开的金币由 EnemyFaction 在调用前给一次）。</summary>
     public void Vanish()
     {
         Die(false);

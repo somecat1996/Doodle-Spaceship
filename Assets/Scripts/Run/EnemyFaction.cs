@@ -11,7 +11,7 @@ public enum Faction
 /// <summary>
 /// 策反状态（T35 起由辣条画圈触发，原第二批模组 Graffiti Turn；T10 扩充）。由 RunManager / LoopZone 在画圈时按需挂到敌人身上。
 /// 负责：剩余时间倒计时、统一的倒戈标记（身体染蓝墨水色 + 蓝色描边 + 头顶小星星，快结束时闪烁）、
-/// 到时结束：默认"墨水爆开"（AllyInkBurst：伤害周围原阵营敌人和 Boss，然后消失）；
+/// 到时结束：默认"墨水爆开"（AllyInkBurst：伤害周围原阵营敌人和 Boss，然后消失），消失时给一次金币（PayBurstCoins，12-11 第 48 条）；
 /// AllySettings.burstOnEnd 关掉时恢复成 Enemy 阵营和原颜色（旧行为）。
 /// 阵营本身记在 BasicEnemy.Faction 上，供子弹、玩家碰撞、TargetService 快速判断。
 /// 参数见 AllySettings（RunManager.ally）。
@@ -194,6 +194,7 @@ public class EnemyFaction : MonoBehaviour
             e.Faction = Faction.Ally; // 爆开结算时仍算自己人（不被自己的爆开波及、统计算倒戈伤害）
             AllyInkBurst.Explode(e);
             e.Faction = Faction.Enemy;
+            PayBurstCoins(e);
             e.Vanish();
             return;
         }
@@ -204,7 +205,7 @@ public class EnemyFaction : MonoBehaviour
     public void BreakAndBurst()
     {
         BasicEnemy e = enemy;
-        if (e == null) return;
+        if (e == null || e.IsDead) return; // 已经爆开 / 死了：不重复爆开、不重复给钱
         End();
         if (AllySettings.Current.burstOnEnd && e.health > 0)
         {
@@ -212,7 +213,21 @@ public class EnemyFaction : MonoBehaviour
             AllyInkBurst.Explode(e);
             e.Faction = Faction.Enemy;
         }
+        PayBurstCoins(e);
         e.Vanish();
+    }
+
+    /// <summary>
+    /// 倒戈敌人爆开消失时给的金币（12-11，PLAYTEST 第 48 条）：数额 = 这只敌人的 money，和普通敌人挨一下给的一样，没有折扣。
+    /// 只在"倒戈结束、墨水爆开消失"这一刻给（到时爆开、课本骑士护盾碎掉、名额满被挤掉），倒戈那一刻不给（画圈时就不给）。
+    /// 每只只给一次：调用后紧接着 Vanish（Die 有 dead 标记，敌人随即销毁）；已经死了（IsDead / 血量 ≤ 0）的不给——
+    /// 倒戈期间被打死的，按它原来的受击规则给钱，不会再多给这一笔。burstOnEnd 关掉时倒戈结束是变回敌人，不消失，也不给。
+    /// </summary>
+    static void PayBurstCoins(BasicEnemy e)
+    {
+        if (e == null || e.IsDead || e.health <= 0 || e.money <= 0) return;
+        GameController gc = TargetService.GameController;
+        if (gc != null) gc.AddMoney(e.money);
     }
 
     /// <summary>策反结束：恢复 Enemy 阵营和原颜色（不爆开）。</summary>
