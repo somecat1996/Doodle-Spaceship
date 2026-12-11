@@ -97,10 +97,10 @@ public class PageDirector : MonoBehaviour
     [Tooltip("Boss 相对原预制体的放大倍数")]
     public float bossScaleMultiplier = 3f;
 
-    [Header("第 4 页新内容（默认关闭，见 Page4Options）")]
-    [Tooltip("第 4 页的 Boss 换成红笔阅卷老师（T29）")]
+    [Header("第 4 页新内容（默认打开，由 Page4Options.DefaultXxx 决定；这里勾上只是额外强制打开）")]
+    [Tooltip("强制打开：第 4 页的 Boss 换成红笔阅卷老师（T29）。默认已由 Page4Options 打开，保持不勾，调试面板才能关掉")]
     public bool useRedPenBoss = false;
-    [Tooltip("涂改带小车、选择题方框加入第 4 页的刷怪表（T30）")]
+    [Tooltip("强制打开：涂改带小车、选择题方框加入第 4 页的刷怪表（T30）。默认已由 Page4Options 打开，保持不勾，调试面板才能关掉")]
     public bool usePage4Enemies = false;
 
     [Header("老师")]

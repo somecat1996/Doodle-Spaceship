@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 第 4 页 Boss（方案 A，默认不启用，见 Page4Options / PageDirector.useRedPenBoss）：红笔阅卷老师 "RED PEN TEACHER"。
+/// 第 4 页 Boss（方案 A；12-11 起默认启用（PLAYTEST 第 37 条），调试面板可关，见 Page4Options）：红笔阅卷老师 "RED PEN TEACHER"。
 /// BossRegistry id "RedPenGrader"。一支斜放的大红笔（笔尖朝左下，笔帽套在笔尾），在纸面上方左右移动。
 ///
 ///  伤害模型见 PageBoss：本体 × bodyDamageMultiplier；部位（两个笔帽卡扣 + 笔夹）正常伤害。

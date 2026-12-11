@@ -537,14 +537,17 @@ public static class AcceptanceScenarios
     }
 
 
-    // ================= T29 红笔老师（默认关闭） =================
+    // ================= T29 红笔老师（12-11 起默认打开，第 37 条） =================
 
-    /// <summary>T29：开关关着时第 4 页还是橡皮王，图鉴里没有红笔老师；开关打开后第 4 页是红笔老师。</summary>
+    /// <summary>T29：开关默认打开；在调试面板关掉后第 4 页还是橡皮王，图鉴里没有红笔老师；再打开后第 4 页是红笔老师。</summary>
     public static IEnumerator RedPenSwitch()
     {
         SmokeScenarios.ResetFlags();
         yield return SmokeScenarios.Load("Main");
-        Check(!Page4Options.RedPenBoss, "T29 red pen switch is on by default");
+        Check(Page4Options.RedPenBoss, "T29 red pen switch is off by default (should be on since 12-11)");
+        Page4Options.RedPenBoss = false; // 同调试面板的勾选框
+        yield return SmokeScenarios.Load("Main"); // 重开一局：关掉的状态在本次运行里保持
+        Check(!Page4Options.RedPenBoss, "T29 switch turned off but came back on after reload");
         foreach (CodexData.Entry e in CodexData.Entries(CodexData.Category.Enemies))
             Check(e.key != "Boss:RedPenGrader", "T29 codex lists Red Pen with the switch off");
         yield return ToBoss(3);
@@ -555,7 +558,7 @@ public static class AcceptanceScenarios
         yield return ToBoss(3);
         bool red = PageDirector.Instance.CurrentBoss is RedPenGrader;
         PageBoss got = PageDirector.Instance.CurrentBoss;
-        Page4Options.RedPenBoss = false;
+        Page4Options.RedPenBoss = true; // 恢复默认（开）
         Check(red, "T29 switch on: page 4 boss is " + got);
         Note("RedPenSwitch done");
     }
@@ -1107,21 +1110,21 @@ public static class AcceptanceScenarios
 
     // ================= T30 第 4 页敌人 =================
 
-    /// <summary>T30：开关默认关，各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>
+    /// <summary>T30：开关默认开（12-11，第 37 条）；关掉时各页刷怪表里两种敌人权重为 0；打开后只有第 4 页多出它们，其他规则一条不变。</summary>
     public static IEnumerator Page4EnemySwitch()
     {
         SmokeScenarios.ResetFlags();
         yield return SmokeScenarios.Load("Main");
-        Check(!Page4Options.Enemies, "T30 switch is on by default");
+        Check(Page4Options.Enemies, "T30 switch is off by default (should be on since 12-11)");
         GameController gc = TargetService.GameController;
         PageDirector pd = PageDirector.Instance;
         for (int page = 0; page < pd.PageCount; page++)
         {
             PageConfig cfg = new PageConfig();
-            SpawnSettings off = cfg.BuildSpawnSettings(gc.spawnSettings, page);
-            Page4Options.Enemies = true;
-            SpawnSettings on = cfg.BuildSpawnSettings(gc.spawnSettings, page);
             Page4Options.Enemies = false;
+            SpawnSettings off = cfg.BuildSpawnSettings(gc.spawnSettings, page);
+            Page4Options.Enemies = true; // 恢复默认（开）
+            SpawnSettings on = cfg.BuildSpawnSettings(gc.spawnSettings, page);
             foreach (GameObject p in gc.enemyList)
             {
                 if (p == null) continue;
@@ -1137,6 +1140,48 @@ public static class AcceptanceScenarios
             Check(Loc.Get("codex." + n + ".name", "") != "", "T30 no codex name for " + n);
         }
         Note("Page4EnemySwitch done");
+    }
+
+    // ================= P37 第 4 页默认内容（12-11） =================
+
+    /// <summary>
+    /// PLAYTEST 第 37 条：新开一局不碰任何开关，第 4 页 Boss 是红笔阅卷老师，刷怪表里有涂改带小车和选择题方框，
+    /// 图鉴列出它们；调试面板的两个开关仍然能关掉、再打开。
+    /// </summary>
+    public static IEnumerator Page4Defaults()
+    {
+        SmokeScenarios.ResetFlags();
+        yield return SmokeScenarios.Load("Main");
+        Check(Page4Options.RedPenBoss, "P37 red pen boss is not on by default");
+        Check(Page4Options.Enemies, "P37 page 4 enemies are not on by default");
+        PageDirector pd = PageDirector.Instance;
+        Check(pd != null && !pd.useRedPenBoss && !pd.usePage4Enemies, "P37 PageDirector force-on fields should stay off (defaults come from Page4Options)");
+        GameController gc = TargetService.GameController;
+        SpawnSettings p4 = new PageConfig().BuildSpawnSettings(gc.spawnSettings, 3);
+        foreach (string n in Page4Enemies.Names)
+        {
+            Check(p4.GetRule(n).weight > 0f, "P37 page 4 spawn weight of " + n + " is " + p4.GetRule(n).weight);
+            bool listed = false;
+            foreach (CodexData.Entry e in CodexData.Entries(CodexData.Category.Enemies)) if (e.key == n) listed = true;
+            Check(listed, "P37 codex does not list " + n);
+        }
+        bool redListed = false;
+        foreach (CodexData.Entry e in CodexData.Entries(CodexData.Category.Enemies)) if (e.key == "Boss:RedPenGrader") redListed = true;
+        Check(redListed, "P37 codex does not list the Red Pen Teacher");
+
+        // 调试面板的两个开关：关掉、再打开
+        Page4Options.RedPenBoss = false;
+        Page4Options.Enemies = false;
+        Check(!Page4Options.RedPenBoss && !Page4Options.Enemies, "P37 debug switches cannot turn the page 4 content off");
+        Check(new PageConfig().BuildSpawnSettings(gc.spawnSettings, 3).GetRule(Page4Enemies.Names[0]).weight == 0f, "P37 page 4 enemies still spawn with the switch off");
+        Page4Options.RedPenBoss = true;
+        Page4Options.Enemies = true;
+        Check(Page4Options.RedPenBoss && Page4Options.Enemies, "P37 debug switches cannot turn the page 4 content back on");
+
+        yield return ToBoss(3);
+        PageBoss got = PageDirector.Instance.CurrentBoss;
+        Check(got is RedPenGrader, "P37 page 4 boss by default is " + got);
+        Note("Page4Defaults done");
     }
 
     static EnemyTapeRacer SpawnRacer(Vector2 at)

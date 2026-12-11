@@ -1,14 +1,17 @@
 using UnityEngine;
 
 /// <summary>
-/// 第 4 页新内容的开关（12-07，等 Lin 决定），默认全部关闭；关着时玩法和以前完全一样。
-/// 在调试面板（` 或 F12）里打开，本次运行里重开一局也保持；退出 Play 模式 / 重启游戏恢复关闭。
-/// 想默认打开：把 DefaultXxx 改成 true（或改 PageDirector 上对应字段的默认值）。
+/// 第 4 页新内容的开关。12-11 Lin 定了（PLAYTEST 第 37 条）：默认全部打开——第 4 页 Boss 是红笔阅卷老师，
+/// 涂改带小车、选择题方框加入第 4 页刷怪表。
+/// 在调试面板（` 或 F12）里可以关掉 / 再打开，本次运行里重开一局也保持；退出 Play 模式 / 重启游戏恢复默认（打开）。
+/// 不存档：PlayerPrefs / 存档里没有这两个开关，所以不会有旧存档把它们盖回关闭。
+/// 默认值只看这里的 DefaultXxx；PageDirector 上的 useRedPenBoss / usePage4Enemies 保持 false，
+/// 它们只是"在 Inspector 里额外强制打开"用（读取时两者取或），设成 true 会让调试面板关不掉。
 /// </summary>
 public static class Page4Options
 {
-    static readonly bool DefaultRedPenBoss = false;
-    static readonly bool DefaultEnemies = false;
+    static readonly bool DefaultRedPenBoss = true;
+    static readonly bool DefaultEnemies = true;
 
     static bool redPenBoss;
     static bool enemies;
